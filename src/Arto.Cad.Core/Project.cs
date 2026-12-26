@@ -19,7 +19,7 @@ public static class Project
         new("sheet.title", "Drawing", "Drawing title"), new("sheet.number", "Drawing", "Drawing no."),
         new("sheet.revision", "Drawing", "Revision"), new("sheet.stage", "Drawing", "Stage"), new("sheet.date", "Drawing", "Date"),
         new("sheet.drawn", "Drawing", "Drawn by"), new("sheet.checked", "Drawing", "Checked by"),
-        new("sheet.approved", "Drawing", "Approved by"),
+        new("sheet.approved", "Drawing", "Approved by"), new(North.Key, "Drawing", "North (° from up)"),
         new("firm.name", "Firm", "Firm name"), new("firm.address", "Firm", "Address"), new("firm.phone", "Firm", "Phone"),
         new("firm.email", "Firm", "Email"), new("firm.website", "Firm", "Website"),
         new("firm.registration", "Firm", "Registration no.")
@@ -33,7 +33,7 @@ public static class Project
     public static void Set(Drawing drawing, string key, string value)
     {
         var field = Field(key) ?? throw new InvalidOperationException($"There is no field {key}.");
-        var clean = Clean(value);
+        var clean = field.Key == North.Key ? North.Written(Clean(value)) : Clean(value);
         if (clean == Get(drawing, field.Key)) return;
         if (clean.Length == 0) drawing.Info.Remove(field.Key);
         else drawing.Info[field.Key] = clean;

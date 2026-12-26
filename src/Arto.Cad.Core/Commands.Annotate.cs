@@ -172,9 +172,9 @@ public static partial class Commands
                     var at = At("Specify the centre of the north point");
                     yield return at;
                     if (at.Entered) yield break;
-                    var toward = new Prompt(Ask.Point, "Specify north <up>") { From = at.Point };
+                    var toward = new Prompt(Ask.Point, "Specify north <the drawing's north>") { From = at.Point };
                     yield return toward;
-                    var (p, way) = (at.Point, Toward(at.Point, toward));
+                    var (p, way) = (at.Point, toward.Entered ? North.Way(s.Drawing) : Toward(at.Point, toward));
                     var side = way.Left;
                     if (kind == "North")
                     {

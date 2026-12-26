@@ -31,6 +31,33 @@ internal static class TitleBlock
         };
         var row = 6 * Mm;
         var table = strip.Bottom - rows.Length * row;
+        if (North.IsDefined(drawing))
+        {
+            // Above the sheet's particulars, turned as north lies on the drawing.
+            var (radius, middle) = (7 * Mm, strip.MidX);
+            table -= 2 * radius + 9 * Mm;
+            canvas.DrawLine(strip.Left, table, strip.Right, table, rule);
+            var centre = table + radius + 6 * Mm;
+            canvas.Save();
+            canvas.RotateDegrees((float)North.Angle(drawing), middle, centre);
+            canvas.DrawCircle(middle, centre, radius, rule);
+            using (var half = new SKPathBuilder())
+            {
+                half.MoveTo(middle, centre - radius);
+                half.LineTo(middle + radius * 0.6f, centre + radius * 0.75f);
+                half.LineTo(middle, centre + radius * 0.3f);
+                half.Close();
+                using var path = half.Detach();
+                canvas.DrawPath(path, ink);
+            }
+            canvas.DrawLine(middle, centre - radius, middle - radius * 0.6f, centre + radius * 0.75f, rule);
+            canvas.DrawLine(middle - radius * 0.6f, centre + radius * 0.75f, middle, centre + radius * 0.3f, rule);
+            using var mark = new SKFont(font ?? SKTypeface.Default, 9) { Embolden = true };
+            canvas.DrawText("N", middle, centre - radius - 2, SKTextAlign.Center, mark, ink);
+            canvas.Restore();
+            table = strip.Bottom - rows.Length * row - (2 * radius + 9 * Mm);
+        }
+        var foot = strip.Bottom - rows.Length * row;
 
         canvas.Save();
         canvas.ClipRect(new SKRect(strip.Left, strip.Top, strip.Right, table));
@@ -57,7 +84,7 @@ internal static class TitleBlock
         using var value = new SKFont(font ?? SKTypeface.Default, 8);
         for (var i = 0; i < rows.Length; i++)
         {
-            var top = table + i * row;
+            var top = foot + i * row;
             canvas.DrawLine(strip.Left, top, strip.Right, top, rule);
             canvas.DrawText(rows[i].Label, x, top + row - 2 * Mm, SKTextAlign.Left, small, ink);
             canvas.Save();

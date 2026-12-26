@@ -185,3 +185,9 @@ The first ARTO CAD window you open is the one it works on.
 Each door and window is given a code and a number when it is placed. The code (`D1`, `W1`) is shared by all of one
 size and design. The number (`GF-D03`) is its own, counted by floor. Both are under **Properties** and are kept in the
 DXF. Changing the code there changes it for all of that design. `RENUMBER` (`RN`) closes gaps.
+
+## North
+
+The arrow at the top right of the drawing shows north. Drag it to turn it, or press it to type the angle or pick two
+points; `NORTH` does the same from the command bar. The angle is in degrees clockwise from the top of the sheet. Once
+set, the title plate shows the same arrow, and North symbols point that way unless you pick another direction.

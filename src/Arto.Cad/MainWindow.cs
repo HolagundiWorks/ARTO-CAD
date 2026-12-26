@@ -167,6 +167,10 @@ internal sealed partial class MainWindow : Window
         drawing.Children.Add(head);
         Grid.SetRow(canvas, 1);
         drawing.Children.Add(canvas);
+        // At the top right, as AutoCAD has its view cube, clear of the pane's strip.
+        northDial = new NorthDial(session, Run) { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 8, 56, 0) };
+        Grid.SetRow(northDial, 1);
+        drawing.Children.Add(northDial);
         Grid.SetRow(bar, 1);
         drawing.Children.Add(bar);
         var levels = new ScrollViewer
@@ -199,6 +203,8 @@ internal sealed partial class MainWindow : Window
         $"<Border xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" Background=\"{{ThemeResource EstiLayer}}\" Padding=\"{padding}\" />");
 
     /// <summary>Starts a command chosen from a menu or a pane, ending whatever was running.</summary>
+    private NorthDial northDial = null!;
+
     private void Run(string[] words)
     {
         session.Cancel();
@@ -361,6 +367,7 @@ internal sealed partial class MainWindow : Window
         leftPane.Refresh();
         ShowProperties();
         settingsBar.Refresh();
+        northDial.Refresh();
         rightPane.Refresh();
         RefreshViews();
         Title = $"{(session.Drawing.Version != savedVersion ? "• " : "")}{(path is null ? "Untitled" : Path.GetFileName(path))} - ARTO CAD";
