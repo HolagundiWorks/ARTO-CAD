@@ -22,7 +22,7 @@ dotnet build ArtoCad.slnx
 
 | Work | Commands and short forms |
 | --- | --- |
-| Building | TAB, WALL `WA`, DOOR `DR`, WINDOW `WIN`, GRID `GR`, COLUMN `COL`, BEAM `BM`, LEVEL `LVL`, LEVELMARK `LM`, STAIR `ST`, LIBRARY `LIB` |
+| Building | TAB, WALL `WA`, DOOR `DR`, WINDOW `WIN`, GRID `GR`, COLUMN `COL`, BEAM `BM`, LINTEL `LT`, TRACE, LEVEL `LVL`, LEVELMARK `LM`, STAIR `ST`, LIBRARY `LIB` |
 | Draw | LINE `L`, PLINE `PL`, RECTANG `REC`, CIRCLE `C`, ARC `A`, ELLIPSE `EL`, TEXT `T`, MTEXT `MT`, HATCH `H` |
 | Change | ERASE `E`, MOVE `M`, COPY `CO`, ROTATE `RO`, SCALE `SC`, MIRROR `MI`, OFFSET `O`, TRIM `TR`, EXTEND `EX`, FILLET `F`, CHAMFER `CHA`, STRETCH `S`, ARRAY `AR`, JOIN `J`, EXPLODE `X`, MATCHPROP `MA` |
 | Blocks | BLOCK `B`, INSERT `I` |
@@ -50,9 +50,13 @@ dotnet build ArtoCad.slnx
 
 ## Discipline tabs and level tabs
 
-- The tabs beside the menu show one discipline: All layers, Working drawing, Electrical, Plumbing or Site plan. A tab hides
+- The tabs beside the menu show one discipline: All layers, Working drawing, Electrical, Plumbing, Structural or Site plan. A tab hides
   the other layers from view and from plots; the drawing keeps them. It also picks the layer to draw on. `TAB` does the same
   from the command line.
+- The **Structural** tab shows walls, columns, beams, lintels and the grid. `BEAM` draws beams; `LINTEL` puts a lintel over
+  each door and window picked (or `ALL`), as thick as the wall and bearing 150 mm on each side, on layer S-LINT.
+- **Trace** shows another floor, another discipline, or both, faded under what you are drawing. It can be snapped to but
+  not changed. `LEVEL Trace` and `TRACE` do the same.
 - The tabs at the bottom are the floors, then the sections and elevations. Each is a space of its own.
 - Define them on the Levels step of Project details (the Levels button by the tabs), or with `LEVEL New`. A name with
   Section or Elevation in it is a view; any other is a floor.

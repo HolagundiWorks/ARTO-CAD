@@ -26,6 +26,32 @@ public sealed class ViewTests
     }
 
     [Fact]
+    public void Another_floor_and_another_discipline_show_underneath()
+    {
+        var session = Run("LINE 0,0 1000,0", "", "LEVEL New Ground 0", "LEVEL New First 3000", "TAB Plumbing", "LINE 0,0 0,500", "",
+            "LEVEL Trace Ground");
+        var drawing = session.Drawing;
+        // The ground floor's wall is on a layer the plumbing tab reads against.
+        Assert.Equal(["Ground"], drawing.Entities.Where(drawing.Traced).Select(e => e.Level));
+        Assert.True(session.Script(["LEVEL Trace Off", "LIBRARY FURN-Desk 0,0", "", "TRACE Working"]).Ok);
+        Assert.Equal(["A-FURN"], drawing.Entities.Where(drawing.Traced).Select(e => e.Layer));
+        Assert.DoesNotContain(drawing.Entities.Where(drawing.Editable), e => e.Layer == "A-FURN");
+    }
+
+    [Fact]
+    public void Lintels_span_the_openings_and_show_on_the_structural_tab()
+    {
+        var session = Run("WALL 0,0 6000,0", "", "DOOR 2000,0 2000,500", "", "WINDOW 4500,0", "", "LINTEL ALL ", "LINTEL ALL ");
+        var drawing = session.Drawing;
+        var lintels = drawing.Entities.OfType<PolyEntity>().Where(e => e.Layer == "S-LINT").ToList();
+        Assert.Equal(2, lintels.Count);
+        Assert.Equal(900 + 300, lintels[0].Vertices[1].P.X - lintels[0].Vertices[0].P.X, 3);
+        Assert.True(session.Script(["TAB Structural"]).Ok);
+        Assert.Equal(2, drawing.Entities.Count(e => e.Layer == "S-LINT" && drawing.Visible(e)));
+        Assert.DoesNotContain(drawing.Entities.Where(drawing.Visible), e => e.Layer is "A-DOOR" or "A-GLAZ");
+    }
+
+    [Fact]
     public void Floor_lines_are_drawn_in_sections_and_elevations()
     {
         var session = Run("LINE 0,0 8000,0", "", "LEVEL New Ground 0", "LEVEL New First 3000", "LEVEL New Section-A 0");

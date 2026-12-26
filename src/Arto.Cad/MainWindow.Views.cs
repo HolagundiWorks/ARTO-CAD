@@ -11,6 +11,39 @@ internal sealed partial class MainWindow
     private readonly StackPanel levelTabs = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
     private string levelsShown = "-";
 
+    private readonly DropDownButton trace = new() { Height = 28, MinHeight = 28, Padding = new(8, 0, 8, 0), Margin = new(8, 0, 0, 0) };
+
+    /// <summary>The button that chooses the floor and the discipline shown faded underneath.</summary>
+    private DropDownButton Tracer()
+    {
+        trace.FontSize = TextSizes.Body;
+        AutomationProperties.SetName(trace, "Trace another floor or discipline");
+        var menu = new MenuFlyout();
+        // Filled when opened, so that it lists the levels there are.
+        menu.Opening += (_, _) =>
+        {
+            var drawing = session.Drawing;
+            menu.Items.Clear();
+            void Choice(string group, string text, bool chosen, string[] command)
+            {
+                var item = new RadioMenuFlyoutItem { Text = text, GroupName = group, IsChecked = chosen, MinHeight = 28 };
+                item.Click += (_, _) => { Run(command); Refresh(); };
+                menu.Items.Add(item);
+            }
+            menu.Items.Add(new MenuFlyoutItem { Text = "Floor", IsEnabled = false });
+            Choice("floor", "Off", drawing.TraceLevel.Length == 0, ["LEVEL", "Trace", "Off"]);
+            foreach (var level in drawing.Levels.Where(l => !l.Name.Equals(drawing.CurrentLevel, StringComparison.OrdinalIgnoreCase)))
+                Choice("floor", level.Name, level.Name.Equals(drawing.TraceLevel, StringComparison.OrdinalIgnoreCase), ["LEVEL", "Trace", level.Name]);
+            menu.Items.Add(new MenuFlyoutSeparator());
+            menu.Items.Add(new MenuFlyoutItem { Text = "Discipline", IsEnabled = false });
+            Choice("discipline", "Off", drawing.TraceTab.Length == 0, ["TRACE", "Off"]);
+            foreach (var tab in Disciplines.Tabs.Where(t => t.Name != drawing.Tab))
+                Choice("discipline", tab.Title, tab.Name == drawing.TraceTab, ["TRACE", tab.Name]);
+        };
+        trace.Flyout = menu;
+        return trace;
+    }
+
     private static ToggleButton ViewTab(string text, string name, Action run)
     {
         var tab = new ToggleButton
@@ -30,7 +63,10 @@ internal sealed partial class MainWindow
         if (disciplineTabs.Children.Count == 0)
             foreach (var tab in Disciplines.Tabs)
                 disciplineTabs.Children.Add(ViewTab(tab.Title, tab.Name, () => { Run(["TAB", tab.Name]); Refresh(); }));
+        if (!disciplineTabs.Children.Contains(trace)) disciplineTabs.Children.Add(Tracer());
         foreach (var tab in disciplineTabs.Children.OfType<ToggleButton>()) tab.IsChecked = (string)tab.Tag == drawing.Tab;
+        var under = new[] { drawing.TraceLevel, drawing.TraceTab }.Where(t => t.Length > 0).ToArray();
+        trace.Content = under.Length == 0 ? "Trace" : $"Trace: {string.Join(" + ", under)}";
 
         // Floors from the lowest up, then the sections and elevations in the order they were made.
         var levels = drawing.Levels.Where(l => !Levels.IsView(l.Name)).OrderBy(l => l.Elevation)

@@ -12,7 +12,7 @@ public static class LayerMap
         new("A-FURN", 6), new("A-ANNO-TEXT", 3), new("A-ANNO-DIMS", 5), new("A-ANNO-PATT", 9),
         new("A-GRID", 8, LineType: "CENTER"), new("A-GRID-IDEN", 8), new("A-STRS", 2), new("A-ROOF", 1), new("A-CLNG", 3), new("A-ROOM", 3),
         new("A-ELEV", 4), new("A-SECT", 1), new("A-LIFT", 2), new("A-DEMO", 1, LineType: "DASHED"), new("A-EXIST", 8),
-        new("A-ANNO-TTLB", 7), new("S-COLS", 1), new("S-BEAM", 30, LineType: "HIDDEN"), new("S-FOOT", 30),
+        new("A-ANNO-TTLB", 7), new("S-COLS", 1), new("S-BEAM", 30, LineType: "HIDDEN"), new("S-LINT", 30, LineType: "DASHED"), new("S-FOOT", 30),
         new("E-LITE", 6), new("E-POWR", 2), new("P-FIXT", 6), new("P-PIPE", 4), new("M-HVAC", 140),
         new("A-LEVL", 8, LineType: "CENTER"), new("L-SITE", 3), new("C-PROP", 1, LineType: "PHANTOM")
     ];
@@ -23,7 +23,7 @@ public static class LayerMap
         (["HATCH", "PATT"], "A-ANNO-PATT"), (["DIM"], "A-ANNO-DIMS"), (["TEXT", "TXT", "NOTE", "LABEL"], "A-ANNO-TEXT"),
         (["TITLE", "BORDER", "TTLB", "TBLK"], "A-ANNO-TTLB"), (["ELEV"], "A-ELEV"), (["SECT"], "A-SECT"),
         (["GRID", "CENTRE", "CENTER", "AXIS"], "A-GRID"), (["STAIR", "STRS"], "A-STRS"), (["LIFT", "ELEVATOR"], "A-LIFT"),
-        (["DEMO"], "A-DEMO"), (["EXIST"], "A-EXIST"), (["BEAM"], "S-BEAM"), (["FOOT", "FOUND", "PLINTH"], "S-FOOT"),
+        (["DEMO"], "A-DEMO"), (["EXIST"], "A-EXIST"), (["BEAM"], "S-BEAM"), (["LINTEL", "LINT"], "S-LINT"), (["FOOT", "FOUND", "PLINTH"], "S-FOOT"),
         (["COLUMN", "COLS"], "A-COLS"), (["DOOR"], "A-DOOR"), (["WINDOW", "GLAZ", "WIN"], "A-GLAZ"), (["WALL"], "A-WALL"),
         (["ROOF"], "A-ROOF"), (["CEIL", "CLNG"], "A-CLNG"), (["ROOM", "AREA"], "A-ROOM"), (["FURN"], "A-FURN"),
         (["FLOOR", "FLOR", "SLAB", "TILE"], "A-FLOR"), (["LIGHT", "LITE"], "E-LITE"), (["ELEC", "POWER", "SWITCH", "SOCKET"], "E-POWR"),

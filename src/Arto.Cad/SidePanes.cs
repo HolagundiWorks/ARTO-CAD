@@ -95,7 +95,7 @@ internal sealed partial class LeftPane : UserControl
         var elements = new (string Icon, string Text, string Command)[]
         {
             ("wall", "Wall", "WALL"), ("door", "Door", "DOOR"), ("window", "Window", "WINDOW"), ("column", "Column", "COLUMN"),
-            ("beam", "Beam", "BEAM"), ("grid", "Grid", "GRID"), ("stair", "Stair", "STAIR"), ("levels", "Levels", "LEVEL"),
+            ("beam", "Beam", "BEAM"), ("lintel", "Lintel", "LINTEL"), ("grid", "Grid", "GRID"), ("stair", "Stair", "STAIR"), ("levels", "Levels", "LEVEL"),
             ("levelmark", "Level mark", "LEVELMARK")
         };
         var stack = new StackPanel { Spacing = 4, Padding = new(4) };

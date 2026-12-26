@@ -412,14 +412,18 @@ public sealed class Drawing
     /// <summary>The discipline tab being looked at. It is not kept in the file, and undo leaves it alone.</summary>
     public string Tab { get; set; } = "All";
     public bool InTab(string layer) => Disciplines.Shows(Tab, layer);
+    /// <summary>Another discipline shown faded under the tab being looked at, or empty. Not kept in the file.</summary>
+    public string TraceTab { get; set; } = "";
     // What is on every level belongs to the floors, not to sections and elevations.
-    private bool OnLevel(Entity e) => (e.Level == "" || e.Level == EveryLevel && !Arto.Cad.Levels.IsView(CurrentLevel)
-        || e.Level.Equals(CurrentLevel, StringComparison.OrdinalIgnoreCase)) && InTab(e.Layer);
+    private bool OnCurrent(Entity e) => e.Level == "" || e.Level == EveryLevel && !Arto.Cad.Levels.IsView(CurrentLevel)
+        || e.Level.Equals(CurrentLevel, StringComparison.OrdinalIgnoreCase);
+    private bool OnLevel(Entity e) => OnCurrent(e) && InTab(e.Layer);
     public bool Visible(Entity e) => OnLevel(e) && LayerOf(e.Layer).Visible;
     public bool Editable(Entity e) => OnLevel(e) && LayerOf(e.Layer) is { Visible: true, Locked: false };
     /// <summary>Shown faded from another level: it can be snapped to but not changed.</summary>
-    public bool Traced(Entity e) => TraceLevel.Length > 0 && !OnLevel(e) && InTab(e.Layer) && e.Level.Equals(TraceLevel, StringComparison.OrdinalIgnoreCase)
-        && LayerOf(e.Layer).Visible;
+    public bool Traced(Entity e) => (TraceLevel.Length > 0 || TraceTab.Length > 0) && !OnLevel(e)
+        && (OnCurrent(e) || e.Level.Equals(TraceLevel, StringComparison.OrdinalIgnoreCase))
+        && (InTab(e.Layer) || TraceTab.Length > 0 && Disciplines.Shows(TraceTab, e.Layer)) && LayerOf(e.Layer).Visible;
     public Entity? Find(int id) => Entities.FirstOrDefault(e => e.Id == id);
 
     public void SetLayer(Layer layer)

@@ -9,7 +9,7 @@ public static class Disciplines
     public static readonly IReadOnlyList<DisciplineTab> Tabs =
     [
         new("All", "All layers", ""), new("Working", "Working drawing", "A-WALL"), new("Electrical", "Electrical", "E-LITE"),
-        new("Plumbing", "Plumbing", "P-PIPE"), new("Site", "Site plan", "L-SITE")
+        new("Plumbing", "Plumbing", "P-PIPE"), new("Structural", "Structural", "S-BEAM"), new("Site", "Site plan", "L-SITE")
     ];
 
     // What a services drawing is read against.
@@ -18,6 +18,10 @@ public static class Disciplines
             "A-ANNO-TEXT", "A-ANNO-TTLB", "A-LEVL"];
     private static readonly string[] Site =
         ["0", "A-WALL", "A-ROOF", "A-GRID", "A-GRID-IDEN", "A-ANNO-TEXT", "A-ANNO-DIMS", "A-ANNO-TTLB", "A-LEVL"];
+
+    // What the frame is read against.
+    private static readonly string[] Frame =
+        ["0", "A-WALL", "A-COLS", "A-GRID", "A-GRID-IDEN", "A-ANNO-TEXT", "A-ANNO-DIMS", "A-ANNO-TTLB", "A-LEVL"];
 
     public static bool Shows(string tab, string layer)
     {
@@ -29,6 +33,7 @@ public static class Disciplines
             "Working" => !Starts("E-") && !Starts("P-") && !Starts("M-") && !Starts("L-") && !Starts("C-"),
             "Electrical" => In(Background) || Starts("E-") || Starts("M-"),
             "Plumbing" => In(Background) || Starts("P-"),
+            "Structural" => In(Frame) || Starts("S-"),
             "Site" => In(Site) || Starts("L-") || Starts("C-"),
             _ => true
         };
@@ -39,7 +44,8 @@ public static class Disciplines
         drawing.Tab = tab.Name;
         if (tab.Layer.Length == 0) return;
         var standard = LayerMap.Standard.First(l => l.Name == tab.Layer);
-        if (drawing.Layers.All(l => !l.Name.Equals(tab.Layer, StringComparison.OrdinalIgnoreCase))) drawing.SetLayer(standard);
+        // Looking at a tab is not a change to be saved.
+        if (drawing.Layers.All(l => !l.Name.Equals(tab.Layer, StringComparison.OrdinalIgnoreCase))) drawing.Layers.Add(standard);
         drawing.CurrentLayer = tab.Layer;
     }
 }
@@ -138,6 +144,13 @@ public static class Levels
 
 public static partial class Commands
 {
+    private static IEnumerable<Prompt> TraceDiscipline(Session s)
+    {
+        var which = new Prompt(Ask.Word, "Discipline to show faded underneath", ["Off", .. Disciplines.Tabs.Select(t => t.Name)]);
+        yield return which;
+        if (!which.Entered) s.Drawing.TraceTab = which.Keyword == "Off" ? "" : which.Keyword;
+    }
+
     private static IEnumerable<Prompt> Tab(Session s)
     {
         var which = new Prompt(Ask.Word, "Tab to show", [.. Disciplines.Tabs.Select(t => t.Name)]);

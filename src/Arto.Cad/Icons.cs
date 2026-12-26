@@ -19,6 +19,7 @@ internal static partial class Icons
         ["window"] = "F0 M 3 9 H 29 V 23 H 3 Z M 5 11 V 15 H 27 V 11 Z M 5 17 V 21 H 27 V 17 Z",
         ["column"] = "F0 M 7 7 H 25 V 25 H 7 Z M 9 9 V 23 H 23 V 9 Z M 13 13 H 19 V 19 H 13 Z",
         ["beam"] = "F0 M 2 12 H 30 V 20 H 2 Z M 4 14 V 18 H 9 V 14 Z M 11 14 V 18 H 16 V 14 Z M 18 14 V 18 H 23 V 14 Z M 25 14 V 18 H 28 V 14 Z",
+        ["lintel"] = "F1 M 2 8 H 30 V 14 H 2 Z M 4 16 H 10 V 28 H 4 Z M 22 16 H 28 V 28 H 22 Z",
         ["grid"] = "F1 M 9 2 H 11 V 30 H 9 Z M 21 2 H 23 V 30 H 21 Z M 2 9 H 30 V 11 H 2 Z M 2 21 H 30 V 23 H 2 Z",
         ["stair"] = "F1 M 3 28 V 22 H 10 V 16 H 17 V 10 H 24 V 4 H 29 V 6 H 26 V 12 H 19 V 18 H 12 V 24 H 5 V 28 Z",
         ["levels"] = "F1 M 3 6 H 29 V 8 H 3 Z M 3 15 H 29 V 17 H 3 Z M 3 24 H 29 V 26 H 3 Z",

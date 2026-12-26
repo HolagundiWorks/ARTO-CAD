@@ -140,6 +140,42 @@ public static partial class Commands
         }
     }
 
+    /// <summary>A lintel over each door and window picked: the wall's thickness, bearing 150 mm on each side.</summary>
+    private static IEnumerable<Prompt> Lintel(Session s)
+    {
+        var mm = 0.001 / s.Drawing.MetresPerUnit;
+        var objects = Objects();
+        yield return objects;
+        var openings = Chosen(s, objects).OfType<InsertEntity>()
+            .Where(i => i.Layer.Equals("A-DOOR", StringComparison.OrdinalIgnoreCase) || i.Layer.Equals("A-GLAZ", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (openings.Count == 0) throw new InvalidOperationException("Pick doors or windows, or ALL.");
+        var placed = 0;
+        foreach (var opening in openings)
+        {
+            var (width, thickness) = OpeningSize(s.Drawing, opening, 230 * mm);
+            var half = Pt.Polar(opening.Rotation, width / 2 + 150 * mm);
+            var side = half.Unit.Left * (thickness / 2);
+            var at = opening.At;
+            // One lintel to an opening.
+            if (s.Drawing.Entities.OfType<PolyEntity>().Any(p => p.Level == opening.Level && p.Layer.Equals("S-LINT", StringComparison.OrdinalIgnoreCase)
+                && p.Vertices.Count == 4 && ((p.Vertices[0].P + p.Vertices[2].P) * 0.5).DistanceTo(at) < mm)) continue;
+            s.Drawing.Add(new PolyEntity([new(at - half - side), new(at + half - side), new(at + half + side), new(at - half + side)], true)
+                { Layer = EnsureLayer(s, "S-LINT", 30, "DASHED"), Level = opening.Level });
+            placed++;
+        }
+        s.Say($"{placed} lintels placed.");
+    }
+
+    // A wall opening's block is named for its width and thickness; any other is measured.
+    private static (double Width, double Thickness) OpeningSize(Drawing drawing, InsertEntity opening, double usual)
+    {
+        var pieces = opening.Block.Split('_');
+        double Size(string text) => double.Parse(text.Replace('P', '.'), CultureInfo.InvariantCulture);
+        if (pieces is ["DOOR" or "WINDOW", var w, var t]) return (Size(w), Size(t));
+        var x = drawing.Blocks[opening.Block].Entities.SelectMany(e => Geo.Flatten(e.Curves(drawing))).Select(p => p.X).ToList();
+        return ((x.Max() - x.Min()) * Math.Abs(opening.ScaleX), usual);
+    }
+
     /// <summary>The standard layer, added to a drawing that does not have it.</summary>
     private static string EnsureLayer(Session s, string name, int color, string lineType = LineTypes.Continuous)
     {
