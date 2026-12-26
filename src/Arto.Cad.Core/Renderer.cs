@@ -60,6 +60,14 @@ public static class Renderer
         using var face = new SKFont(font ?? SKTypeface.Default);
         var chosen = selection as HashSet<int> ?? [.. selection];
         var patterns = new Dictionary<string, SKPathEffect?>();
+        var faded = false;
+        // The traced level lies underneath, and is not plotted.
+        if (!style.Paper)
+        {
+            faded = true;
+            foreach (var entity in drawing.Entities.Where(drawing.Traced)) Draw(entity, false, false);
+            faded = false;
+        }
         foreach (var entity in drawing.Entities.Where(drawing.Visible)) Draw(entity, chosen.Contains(entity.Id), false);
         foreach (var entity in preview) Draw(entity, false, true);
         foreach (var effect in patterns.Values) effect?.Dispose();
@@ -69,6 +77,7 @@ public static class Renderer
             var layer = drawing.LayerOf(entity.Layer == "" ? drawing.CurrentLayer : entity.Layer);
             var color = style.Ink(layer);
             if (layer.Locked && !style.Paper) color = color.WithAlpha(0x77);
+            if (faded) color = color.WithAlpha(0x44);
             line.Color = ghost ? color.WithAlpha(0x99) : color;
             line.StrokeWidth = selected ? 2.5f : style.Width(entity, layer);
             line.PathEffect = selected || ghost ? dash : Dashes(layer.LineType);

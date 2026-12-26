@@ -60,7 +60,14 @@ public static partial class Dxf
             Pair(0, "LAYER"); Pair(2, layer.Name); Pair(70, layer.Locked ? 4 : 0);
             Pair(62, layer.Visible ? layer.Color : -layer.Color); Pair(6, layer.LineType);
             // R12 has no line weight of its own, so it travels as extended data.
-            if (layer.Weight > 0) { Pair(1001, App); Pair(1000, string.Create(Invariant, $"LINEWEIGHT|{layer.Weight:R}")); }
+            var extra = new List<string>();
+            if (layer.Weight > 0) extra.Add(string.Create(Invariant, $"LINEWEIGHT|{layer.Weight:R}"));
+            // R12 has nowhere for the list of levels, so the first layer carries it.
+            if (layer == layers[0])
+                extra.AddRange(drawing.Levels.Select(l => string.Create(Invariant,
+                    $"LEVEL|{l.Name}|{l.Elevation:R}|{(l.Name == drawing.CurrentLevel ? "C" : l.Name == drawing.TraceLevel ? "T" : "")}")));
+            if (extra.Count > 0) Pair(1001, App);
+            foreach (var line in extra) Pair(1000, line);
         }
         Pair(0, "ENDTAB");
         Table("STYLE", 1);
@@ -170,6 +177,7 @@ public static partial class Dxf
             }
             lines.AddRange(entity.Tags.Select(t => string.Join('|', "TAKEOFF", t.Item, t.Mode,
                 string.Join(' ', t.Factors.Select(f => f.ToString("R", Invariant))), t.Deduct ? "1" : "0")));
+            if (entity.Level.Length > 0) lines.Add("LEVEL|" + entity.Level);
             if (entity.Source.Length > 0)
                 foreach (var piece in entity.Source.Chunk(30)) lines.Add("SOURCE|" + new string(piece));
             if (lines.Count == 0) return;
@@ -274,6 +282,7 @@ public static partial class Dxf
         var blocks = new Dictionary<string, (Pt Base, List<Raw> Items)>(StringComparer.OrdinalIgnoreCase);
         var entities = new List<Raw>();
         List<Raw>? block = null;
+        var (currentLevel, traceLevel) = ("", "");
         Raw? polyline = null;
         foreach (var record in records)
         {
@@ -283,7 +292,14 @@ public static partial class Dxf
             {
                 var color = (int)record.Number(62, 7);
                 // Later DXF forms give the weight in hundredths of a millimetre.
-                var weight = record.Text(1000).Split('|') is ["LINEWEIGHT", var own] ? Parse(own) : record.Number(370) / 100;
+                var extra = record.Values.Where(v => v.Code == 1000).Select(v => Unescape(v.Value).Split('|')).ToList();
+                var weight = extra.FirstOrDefault(f => f is ["LINEWEIGHT", _]) is [_, var own] ? Parse(own) : record.Number(370) / 100;
+                foreach (var level in extra.Where(f => f is ["LEVEL", _, _, _]))
+                {
+                    drawing.Levels.Add(new(level[1], Parse(level[2])));
+                    if (level[3] == "C") currentLevel = level[1];
+                    if (level[3] == "T") traceLevel = level[1];
+                }
                 drawing.SetLayer(new(Unescape(record.Text(2)), Math.Clamp(Math.Abs(color), 1, 255), color >= 0, ((int)record.Number(70) & 4) != 0,
                     LineTypes.Known(record.Text(6).Trim()), LineWeights.Known(weight)));
                 continue;
@@ -314,6 +330,7 @@ public static partial class Dxf
         }
         foreach (var record in entities)
             if (Convert(record) is { } entity) drawing.Add(entity);
+        (drawing.CurrentLevel, drawing.TraceLevel) = (currentLevel.Length > 0 ? currentLevel : drawing.Levels.FirstOrDefault()?.Name ?? "", traceLevel);
         if (headers.TryGetValue("$CLAYER", out var current) && drawing.Layers.Any(l => l.Name == Unescape(current)))
             drawing.CurrentLayer = Unescape(current);
         if (drawing.Layers.Count == 0) drawing.SetLayer(new("0", 7));
@@ -414,7 +431,8 @@ public static partial class Dxf
                 }
             if (entity is null) { skipped++; return null; }
             var source = string.Concat(own.Where(l => l.StartsWith("SOURCE|", StringComparison.Ordinal)).Select(l => l[7..]));
-            entity = entity with { Layer = layer, Tags = tags, Source = source };
+            var floor = own.FirstOrDefault(l => l.StartsWith("LEVEL|", StringComparison.Ordinal))?[6..] ?? "";
+            entity = entity with { Layer = layer, Tags = tags, Source = source, Level = floor };
             // A downward extrusion stores the object mirrored in X.
             if (flipped && entity is CircleEntity or ArcEntity or PolyEntity or TextEntity or InsertEntity)
                 entity = entity.Apply(Xf.Mirror(default, new(0, 1)));

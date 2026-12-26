@@ -370,12 +370,12 @@ public sealed partial class Session
         {
             "end" => "END", "mid" => "MID", "center" => "CEN", "quadrant" => "QUA", _ => "INS"
         });
-        var near = Drawing.Entities.Where(Drawing.Visible)
+        var near = Drawing.Entities.Where(e => Drawing.Visible(e) || Drawing.Traced(e))
             .SelectMany(e => e.Snaps(Drawing)).Where(s => Wanted(s.Kind) && s.Point.DistanceTo(raw) <= tolerance)
             .OrderBy(s => s.Kind == "mid" ? 1 : 0).ThenBy(s => s.Point.DistanceTo(raw)).FirstOrDefault();
         if (near.Kind is not null) return (near.Point, near.Kind);
         // The rest come from the lines and arcs under the cursor.
-        var curves = Drawing.Entities.Where(Drawing.Visible).SelectMany(e => e.Curves(Drawing))
+        var curves = Drawing.Entities.Where(e => Drawing.Visible(e) || Drawing.Traced(e)).SelectMany(e => e.Curves(Drawing))
             .Where(c => c.DistanceTo(raw) <= tolerance).Take(8).ToList();
         if (Snaps.Contains("INT"))
         {

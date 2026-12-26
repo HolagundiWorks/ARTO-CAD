@@ -16,3 +16,4 @@
 - Walls with `WALL`; `DOOR` and `WINDOW` cut an opening in the wall and place its block.
 - Column grids with `GRID` and columns with `COLUMN`, one at a time or at every grid intersection.
 - A wall drawn into or across another opens the faces where they meet.
+- Levels with `LEVEL` (new, set, copy, trace) and level marks with `LEVELMARK`.

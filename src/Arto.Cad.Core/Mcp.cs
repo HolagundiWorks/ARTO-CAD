@@ -21,6 +21,7 @@ public sealed class Mcp(Func<Session> session, SkiaSharp.SKTypeface? font = null
           WINDOW W 1200 4000,0                       (cuts the wall and places the window)
           GRID 0,0 3x4000 3000,4500                  (column grid: bay widths along X, then along Y)
           COLUMN Size 230 450 Grid                   (a column at every grid intersection; or give centre points)
+          LEVEL New First 3000 / LEVEL Set Ground / LEVEL Copy First / LEVEL Trace Ground   (floors; only the current one is edited)
           LAYER Set A-WALL
           RECTANG 0,0 @6000,4000
           OFFSET 230 #12 100,100        (distance, object, a point on the side)
@@ -129,6 +130,7 @@ public sealed class Mcp(Func<Session> session, SkiaSharp.SKTypeface? font = null
                 return Content(JsonSerializer.Serialize(new
                 {
                     units = drawing.Units, textHeight = drawing.TextHeight, currentLayer = drawing.CurrentLayer,
+                    levels = drawing.Levels, currentLevel = drawing.CurrentLevel,
                     layers = drawing.Layers.Select(l => new { l.Name, l.Color, l.Visible, l.Locked, l.LineType, lineWeightMm = l.Weight, objects = drawing.Entities.Count(e => e.Layer == l.Name) }),
                     blocks = drawing.Blocks.Keys.Where(n => !n.StartsWith('*')),
                     objects = drawing.Entities.Count,
@@ -189,7 +191,7 @@ public sealed class Mcp(Func<Session> session, SkiaSharp.SKTypeface? font = null
                 HatchEntity h => new { pattern = h.Pattern, points = h.Outline.Take(20).Select(P) },
                 _ => new { }
             };
-            return new { id = e.Id, kind = e.Kind, layer = e.Layer, shape, takeoff = e.Tags.Count > 0 ? e.Tags.Select(t => t.Item) : null };
+            return new { id = e.Id, kind = e.Kind, layer = e.Layer, level = e.Level, shape, takeoff = e.Tags.Count > 0 ? e.Tags.Select(t => t.Item) : null };
         }
     }
 }

@@ -35,13 +35,14 @@ public static partial class Commands
         if (xs.Length < 2 && ys.Length < 2) yield break;
 
         var layer = EnsureLayer(s, "A-GRID", 8, "CENTER");
+        var level = s.Drawing.Levels.Count > 0 ? Drawing.EveryLevel : "";
         var (extend, radius) = (1500 * mm, 300 * mm);
         void Axis(Pt from, Pt to, string mark)
         {
-            s.Drawing.Add(new LineEntity(from, to) { Layer = layer });
+            s.Drawing.Add(new LineEntity(from, to) { Layer = layer, Level = level });
             var bubble = from - (to - from).Unit * radius;
-            s.Drawing.Add(new CircleEntity(bubble, radius) { Layer = layer });
-            s.Drawing.Add(new TextEntity(bubble - new Pt(0, radius * 0.55), radius * 1.1, 0, mark, 1) { Layer = layer });
+            s.Drawing.Add(new CircleEntity(bubble, radius) { Layer = layer, Level = level });
+            s.Drawing.Add(new TextEntity(bubble - new Pt(0, radius * 0.55), radius * 1.1, 0, mark, 1) { Layer = layer, Level = level });
         }
         if (xs.Length > 1)
             for (var i = 0; i < xs.Length; i++)

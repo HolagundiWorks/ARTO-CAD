@@ -22,7 +22,7 @@ dotnet build ArtoCad.slnx
 
 | Work | Commands and short forms |
 | --- | --- |
-| Building | WALL `WA`, DOOR `DR`, WINDOW `WIN`, GRID `GR`, COLUMN `COL` |
+| Building | WALL `WA`, DOOR `DR`, WINDOW `WIN`, GRID `GR`, COLUMN `COL`, LEVEL `LVL`, LEVELMARK `LM` |
 | Draw | LINE `L`, PLINE `PL`, RECTANG `REC`, CIRCLE `C`, ARC `A`, ELLIPSE `EL`, TEXT `T`, MTEXT `MT`, HATCH `H` |
 | Change | ERASE `E`, MOVE `M`, COPY `CO`, ROTATE `RO`, SCALE `SC`, MIRROR `MI`, OFFSET `O`, TRIM `TR`, EXTEND `EX`, FILLET `F`, CHAMFER `CHA`, STRETCH `S`, ARRAY `AR`, JOIN `J`, EXPLODE `X`, MATCHPROP `MA` |
 | Blocks | BLOCK `B`, INSERT `I` |
@@ -42,6 +42,17 @@ dotnet build ArtoCad.slnx
   the lines on the grid layer; the usual size is 230 x 450 mm.
 - A wall that ends on another wall, or crosses it, opens the faces where they meet. Draw a corner as one `WALL` run, or
   square it with `FILLET` (radius 0); two walls drawn separately into a corner are not mitred.
+
+## Levels
+
+Levels are the floors of one drawing, sharing its layers and origin. Only the current level is shown and edited.
+
+- `LEVEL New Ground 0` makes the first level and puts what is drawn so far on it; the column grid stays on every level.
+- `LEVEL Set`, `LEVEL Copy` (the current level's objects to another), `LEVEL Trace` (another level faded underneath, to snap
+  to), `LEVEL ?`. A level with objects on it is not deleted.
+- `LEVELMARK` writes a level in metres at a point.
+- The takeoff counts all levels. A plot shows the current level.
+- The levels are kept in the DXF, but other CAD programs show all floors on top of each other.
 
 ## Hatch
 

@@ -38,8 +38,13 @@ public static class LineWeights
 public sealed record Layer(string Name, int Color, bool Visible = true, bool Locked = false, string LineType = LineTypes.Continuous,
     double Weight = 0);
 
+/// <summary>A floor of the building. The elevation is in drawing units.</summary>
+public sealed record Storey(string Name, double Elevation);
+
 public abstract record Entity
 {
+    /// <summary>The floor the object is on; empty in a drawing without levels.</summary>
+    public string Level { get; init; } = "";
     public int Id { get; init; }
     public string Layer { get; init; } = "0";
     public IReadOnlyList<TakeTag> Tags { get; init; } = [];
@@ -352,6 +357,13 @@ public sealed class Drawing
     public List<Entity> Entities { get; private set; } = [];
     public List<Layer> Layers { get; private set; } = [];
     public Dictionary<string, Block> Blocks { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>The floors, if the drawing has any. All share the layers and the origin.</summary>
+    public List<Storey> Levels { get; private set; } = [];
+    public string CurrentLevel { get; set; } = "";
+    /// <summary>A level shown faded under the current one, or empty.</summary>
+    public string TraceLevel { get; set; } = "";
+    /// <summary>The level of an object shown on all floors, such as a column grid.</summary>
+    public const string EveryLevel = "*";
     public string CurrentLayer { get; set; } = "0";
     public string Units { get; set; } = "mm";
     public double TextHeight { get; set; } = 200;
@@ -395,8 +407,12 @@ public sealed class Drawing
     }
 
     public Layer LayerOf(string name) => Layers.FirstOrDefault(l => l.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? new(name, 7);
-    public bool Visible(Entity e) => LayerOf(e.Layer).Visible;
-    public bool Editable(Entity e) => LayerOf(e.Layer) is { Visible: true, Locked: false };
+    private bool OnLevel(Entity e) => e.Level is "" or EveryLevel || e.Level.Equals(CurrentLevel, StringComparison.OrdinalIgnoreCase);
+    public bool Visible(Entity e) => OnLevel(e) && LayerOf(e.Layer).Visible;
+    public bool Editable(Entity e) => OnLevel(e) && LayerOf(e.Layer) is { Visible: true, Locked: false };
+    /// <summary>Shown faded from another level: it can be snapped to but not changed.</summary>
+    public bool Traced(Entity e) => TraceLevel.Length > 0 && !OnLevel(e) && e.Level.Equals(TraceLevel, StringComparison.OrdinalIgnoreCase)
+        && LayerOf(e.Layer).Visible;
     public Entity? Find(int id) => Entities.FirstOrDefault(e => e.Id == id);
 
     public void SetLayer(Layer layer)
@@ -409,7 +425,10 @@ public sealed class Drawing
 
     public Entity Add(Entity entity)
     {
-        var added = entity with { Id = nextId++, Layer = entity.Layer == "" ? CurrentLayer : entity.Layer };
+        var added = entity with
+        {
+            Id = nextId++, Layer = entity.Layer == "" ? CurrentLayer : entity.Layer, Level = entity.Level == "" ? CurrentLevel : entity.Level
+        };
         Entities.Add(added);
         Changed();
         return added;
@@ -449,14 +468,16 @@ public sealed class Drawing
         Entity Renamed(Entity e) => e is InsertEntity insert && names.TryGetValue(insert.Block, out var to) ? insert with { Block = to } : e;
         foreach (var (name, block) in other.Blocks)
             Blocks[names[name]] = new(scale.Apply(block.Base), block.Entities.Select(e => Renamed(e).Apply(scale)).ToArray());
-        foreach (var entity in other.Entities) Add(Renamed(entity).Apply(scale));
+        // What comes in goes onto the current level.
+        foreach (var entity in other.Entities) Add(Renamed(entity).Apply(scale) with { Level = "" });
         return other.Entities.Count;
     }
 
     public Drawing Snapshot() => new()
     {
         Entities = [.. Entities], Layers = [.. Layers], Blocks = new(Blocks, StringComparer.OrdinalIgnoreCase),
-        CurrentLayer = CurrentLayer, Units = Units, TextHeight = TextHeight, LineTypeScale = LineTypeScale, Version = Version, nextId = nextId
+        CurrentLayer = CurrentLayer, Units = Units, TextHeight = TextHeight, LineTypeScale = LineTypeScale, Version = Version, nextId = nextId,
+        Levels = [.. Levels], CurrentLevel = CurrentLevel, TraceLevel = TraceLevel
     };
 
     public void Restore(Drawing from)
@@ -465,6 +486,8 @@ public sealed class Drawing
         Layers = [.. from.Layers];
         Blocks = new(from.Blocks, StringComparer.OrdinalIgnoreCase);
         (CurrentLayer, Units, TextHeight, LineTypeScale) = (from.CurrentLayer, from.Units, from.TextHeight, from.LineTypeScale);
+        Levels = [.. from.Levels];
+        (CurrentLevel, TraceLevel) = (from.CurrentLevel, from.TraceLevel);
         // Ids are never reused, so that an agent's earlier ids cannot come to mean another object.
         nextId = Math.Max(nextId, from.nextId);
         Changed();

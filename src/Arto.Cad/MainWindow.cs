@@ -278,6 +278,7 @@ internal sealed partial class MainWindow : Window
         var drawing = session.Drawing;
         status.Text = string.Create(CultureInfo.InvariantCulture,
             $"{drawing.Format(at.X)}, {drawing.Format(at.Y)}    {drawing.CurrentLayer}    {drawing.Units}    ") +
+            $"{(drawing.CurrentLevel.Length > 0 ? $"Level {drawing.CurrentLevel}    " : "")}" +
             $"ORTHO {(session.Ortho ? "on" : "off")} (F8)    OSNAP {(session.OSnap ? "on" : "off")} (F3)    " +
             $"{(session.Selection.Count > 0 ? $"{session.Selection.Count} selected    " : "")}{(agent.Busy ? "AI working" : "")}";
     }
