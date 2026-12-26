@@ -11,9 +11,9 @@
             <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="{ThemeResource CarbonWhite}" />
             <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="{ThemeResource CarbonWhite}" />
             <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="{ThemeResource CarbonWhite}" />
-            <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="{ThemeResource CarbonGray100}" />
-            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="{ThemeResource CarbonGray100}" />
-            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="{ThemeResource CarbonGray100}" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="{ThemeResource CarbonBlue60}" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="{ThemeResource CarbonBlue60}" />
+            <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="{ThemeResource CarbonBlue60}" />
             <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="Transparent" />
             <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="Transparent" />
             <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="Transparent" />

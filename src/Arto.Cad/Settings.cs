@@ -81,9 +81,12 @@ internal sealed partial class Settings : UserControl
         Named(units, $"Drawing units: {session.Drawing.Units}");
     }
 
+    /// <summary>A setting of the window's own, put before the others.</summary>
+    public void Lead(FrameworkElement control) => ((StackPanel)Content).Children.Insert(0, control);
+
     private static ToggleButton Toggle(string icon, string text, string name)
     {
-        var button = new ToggleButton { Content = Icons.Label(icon, text), Height = 24, MinWidth = 0, Padding = new(8, 0, 8, 0) };
+        var button = Marked.Bold(new ToggleButton { Content = Icons.Label(icon, text), Height = 24, MinWidth = 0, Padding = new(8, 0, 8, 0) });
         Named(button, name);
         return button;
     }

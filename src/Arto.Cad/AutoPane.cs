@@ -33,11 +33,11 @@ internal sealed partial class AutoPane : UserControl
         var strip = new StackPanel { Spacing = 2, Padding = new(4), Width = Strip };
         foreach (var section in sections)
         {
-            var button = new ToggleButton
+            var button = Marked.Bold(new ToggleButton
             {
                 Content = Icons.Get(section.Icon), Width = 24, Height = 24, MinWidth = 0, MinHeight = 0, Padding = new(0),
                 IsChecked = section.Body.IsExpanded, BorderThickness = new(0)
-            };
+            });
             AutomationProperties.SetName(button, section.Title);
             ToolTipService.SetToolTip(button, section.Title);
             // A press on the open tab leaves it open.

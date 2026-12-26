@@ -49,6 +49,19 @@ internal static partial class Pane
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch
         };
         AutomationProperties.SetName(section, title);
+        // The open section's heading is marked like any other choice in use.
+        void Mark()
+        {
+            foreach (var part in header.Children)
+            {
+                var foreground = part is TextBlock ? TextBlock.ForegroundProperty : IconElement.ForegroundProperty;
+                if (section.IsExpanded) part.SetValue(foreground, Application.Current.Resources["EstiInteractiveText"]);
+                else part.ClearValue(foreground);
+                if (part is TextBlock words) words.FontWeight = section.IsExpanded ? Microsoft.UI.Text.FontWeights.Bold : Microsoft.UI.Text.FontWeights.SemiBold;
+            }
+        }
+        section.RegisterPropertyChangedCallback(Expander.IsExpandedProperty, (_, _) => Mark());
+        Mark();
         return section;
     }
 

@@ -13,7 +13,7 @@ internal sealed partial class MainWindow
     // Neighbours share the room their curves take.
     private readonly StackPanel disciplineTabs = new() { Orientation = Orientation.Horizontal, Spacing = -Flare };
     private readonly StackPanel levelTabs = new() { Orientation = Orientation.Horizontal, Spacing = -Flare };
-    private readonly ToggleButton trace = new() { Content = "Trace", Height = 24, MinHeight = 24, Padding = new(8, 0, 8, 0), Margin = new(Flare, 0, 0, 0) };
+    private readonly ToggleButton trace = Marked.Bold(new ToggleButton { Height = 24, MinHeight = 24, MinWidth = 0, Padding = new(8, 0, 8, 0) });
     private string levelsShown = "-";
     // What the Trace button brings back: the floor and the discipline last chosen.
     private string traceFloor = "", traceDiscipline = "";
@@ -32,7 +32,7 @@ internal sealed partial class MainWindow
     /// <summary>A tab between the two curves that carry the drawing's surface into it, as on a browser's tabs.</summary>
     private static Grid ViewTab(string text, string name, bool above, Action run)
     {
-        var tab = Shaped(new ToggleButton { Content = text, Tag = name, Height = 24, MinHeight = 24, Padding = new(8, 0, 8, 0) }, above);
+        var tab = Marked.Bold(Shaped(new ToggleButton { Content = text, Tag = name, Height = 24, MinHeight = 24, Padding = new(8, 0, 8, 0) }, above));
         AutomationProperties.SetName(tab, text);
         tab.Click += (_, _) => run();
 
@@ -81,12 +81,12 @@ internal sealed partial class MainWindow
             AutomationProperties.SetName(trace, "Trace");
             ToolTipService.SetToolTip(trace, "Show another floor or discipline underneath. Right-click the drawing to choose which.");
             trace.Click += (_, _) => ToggleTrace();
-            disciplineTabs.Children.Add(trace);
+            settingsBar.Lead(trace);
         }
         Open(disciplineTabs, drawing.Tab);
         var under = new[] { drawing.TraceLevel, drawing.TraceTab }.Where(t => t.Length > 0).ToArray();
         trace.IsChecked = under.Length > 0;
-        trace.Content = under.Length == 0 ? "Trace" : $"Trace: {string.Join(" + ", under)}";
+        trace.Content = Icons.Label("layers", under.Length == 0 ? "Trace" : $"Trace: {string.Join(" + ", under)}");
 
         // Floors from the lowest up, then the sections and elevations in the order they were made.
         var levels = drawing.Levels.Where(l => !Levels.IsView(l.Name)).OrderBy(l => l.Elevation)

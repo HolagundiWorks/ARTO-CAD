@@ -31,3 +31,20 @@ internal static class TextSizes
 
     private static double Size(string key) => (double)Microsoft.UI.Xaml.Application.Current.Resources[key];
 }
+
+/// <summary>
+/// How what is in use is marked, everywhere: bold and blue, never a blue fill. The colours come from Marked.xaml; the
+/// weight follows the button here.
+/// </summary>
+internal static class Marked
+{
+    public static T Bold<T>(T button) where T : Microsoft.UI.Xaml.Controls.Primitives.ToggleButton
+    {
+        // First, so that a button with a look of its own, such as a tab, keeps it.
+        button.Resources.MergedDictionaries.Insert(0, new Microsoft.UI.Xaml.ResourceDictionary { Source = new Uri("ms-appx:///Marked.xaml") });
+        void Show() => button.FontWeight = button.IsChecked == true ? Microsoft.UI.Text.FontWeights.Bold : Microsoft.UI.Text.FontWeights.Normal;
+        button.RegisterPropertyChangedCallback(Microsoft.UI.Xaml.Controls.Primitives.ToggleButton.IsCheckedProperty, (_, _) => Show());
+        Show();
+        return button;
+    }
+}

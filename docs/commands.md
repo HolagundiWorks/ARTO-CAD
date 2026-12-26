@@ -55,7 +55,7 @@ dotnet build ArtoCad.slnx
   from the command line.
 - The **Structural** tab shows walls, columns, beams, lintels and the grid. `BEAM` draws beams; `LINTEL` puts a lintel over
   each door and window picked (or `ALL`), as thick as the wall and bearing 150 mm on each side, on layer S-LINT.
-- **Trace** turns on and off showing another floor, another discipline, or both, faded under what you are drawing. Choose
+- **Trace**, in the bottom bar, turns on and off showing another floor, another discipline, or both, faded under what you are drawing. Choose
   which with a right-click on the drawing; the first time, the button takes the floor below. It can be snapped to but not
   changed. `LEVEL Trace` and `TRACE` do the same. While a command runs, a right-click is Enter.
 - Under a discipline tab the right pane offers only that discipline's blocks and layers: Working drawing has doors,
