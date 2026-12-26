@@ -1,6 +1,7 @@
 using ACadSharp;
 using ACadSharp.Entities;
 using ACadSharp.IO;
+using ACadSharp.Objects.Evaluations;
 using ACadSharp.Tables;
 
 namespace Arto.Cad;
@@ -40,24 +41,84 @@ public static class DwgImport
                 LineWeights.Known((int)layer.LineWeight / 100.0)));
         var skipped = 0;
         var objects = 0;
+        var dynamic = new List<BlockRecord>();
         foreach (var record in document.BlockRecords)
         {
             if (record.Name.StartsWith("*Model_Space", StringComparison.OrdinalIgnoreCase)
                 || record.Name.StartsWith("*Paper_Space", StringComparison.OrdinalIgnoreCase)) continue;
+            if (record.EvaluationGraph is { } graph && graph.Nodes.Any(n => n.Expression is BlockVisibilityParameter or BlockFlipParameter))
+                dynamic.Add(record);
             var list = new List<Entity>();
-            foreach (var source in record.Entities)
+            // A hidden object, such as one of another visibility state, is not drawn.
+            foreach (var source in record.Entities.Where(e => !e.IsInvisible))
                 foreach (var entity in Map(source))
                     list.Add(entity with { Id = -list.Count - 1 });
             var basis = record.BlockEntity.BasePoint;
             drawing.Blocks[record.Name] = new(new(basis.X, basis.Y), list);
         }
-        foreach (var source in document.Entities)
+        foreach (var source in document.Entities.Where(e => !e.IsInvisible))
             foreach (var entity in Map(source))
                 drawing.Add(entity);
+        Variants();
         if (drawing.Layers.Count == 0) drawing.SetLayer(new("0", 7));
         var current = document.Header.CurrentLayerName;
         drawing.CurrentLayer = drawing.Layers.Any(l => l.Name == current) ? current : drawing.Layers[0].Name;
         return new(drawing, skipped);
+
+        // Each dynamic block becomes a block for every state and flip, and what was placed takes the matching one.
+        void Variants()
+        {
+            var renamed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var record in dynamic)
+            {
+                var nodes = record.EvaluationGraph.Nodes.Select(n => n.Expression).ToList();
+                var visibility = nodes.OfType<BlockVisibilityParameter>().FirstOrDefault();
+                var states = visibility?.States.Values.ToList() ?? [];
+                var parts = new List<DynamicPart>();
+                var from = new List<ACadSharp.Entities.Entity>();
+                foreach (var source in record.Entities)
+                {
+                    var shownBy = visibility is not null && visibility.Entities.Contains(source)
+                        ? states.Where(state => state.Entities.Contains(source)).Select(state => state.Name).ToHashSet()
+                        : null;
+                    foreach (var entity in Map(source))
+                    {
+                        parts.Add(new(entity, source.IsInvisible, shownBy));
+                        from.Add(source);
+                    }
+                }
+                var flips = new List<DynamicFlip>();
+                foreach (var parameter in nodes.OfType<BlockFlipParameter>())
+                {
+                    var moved = nodes.OfType<BlockFlipAction>().Where(a => a.FlipConnection?.Id == parameter.Id)
+                        .SelectMany(a => a.Entities).ToHashSet();
+                    var indexes = Enumerable.Range(0, from.Count).Where(i => moved.Contains(from[i])).ToHashSet();
+                    if (indexes.Count > 0)
+                        flips.Add(new(parameter.Label ?? "", new(parameter.FirstPoint.X, parameter.FirstPoint.Y),
+                            new(parameter.SecondPoint.X, parameter.SecondPoint.Y), indexes));
+                }
+                var variants = DynamicBlocks.Build(record.Name, parts, states.Select(state => state.Name).ToList(), flips);
+                if (variants.Count == 0) continue;
+                var basis = drawing.Blocks[record.Name].Base;
+                var shape = DynamicBlocks.Shape(drawing, drawing.Blocks[record.Name].Entities);
+                var usual = variants.FirstOrDefault(v => DynamicBlocks.Shape(drawing, v.Entities) == shape).Name ?? variants[0].Name;
+                foreach (var (name, entities) in variants) drawing.Blocks[name] = new(basis, entities);
+                renamed[record.Name] = usual;
+                // AutoCAD draws a changed copy as an unnamed block of its own; one that matches a variant becomes it.
+                foreach (var copy in document.BlockRecords.Where(r => r.Source == record && drawing.Blocks.ContainsKey(r.Name)))
+                {
+                    var drawn = DynamicBlocks.Shape(drawing, drawing.Blocks[copy.Name].Entities);
+                    if (variants.FirstOrDefault(v => DynamicBlocks.Shape(drawing, v.Entities) == drawn).Name is { } match)
+                        renamed[copy.Name] = match;
+                }
+            }
+            if (renamed.Count == 0) return;
+            Entity Point(Entity entity) =>
+                entity is InsertEntity insert && renamed.TryGetValue(insert.Block, out var name) ? insert with { Block = name } : entity;
+            for (var i = 0; i < drawing.Entities.Count; i++) drawing.Entities[i] = Point(drawing.Entities[i]);
+            foreach (var (name, block) in drawing.Blocks.ToArray()) drawing.Blocks[name] = block with { Entities = block.Entities.Select(Point).ToArray() };
+            foreach (var name in renamed.Keys) drawing.Blocks.Remove(name);
+        }
 
         IEnumerable<Entity> Map(ACadSharp.Entities.Entity source)
         {

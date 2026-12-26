@@ -52,6 +52,7 @@ public static partial class Commands
         new("JOIN", ["J"], "objects ⏎", Join),
         new("EXPLODE", ["X"], "objects ⏎", Explode),
         new("MATCHPROP", ["MA"], "source objects… (copies layer)", Match),
+        new("BSTATE", ["BS"], "block ⏎ visibility state or flip name", BlockState),
         // Blocks and annotation
         new("BLOCK", ["B"], "name base objects ⏎", MakeBlock),
         new("INSERT", ["I"], "name point scale angle", Insert),

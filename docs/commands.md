@@ -57,6 +57,15 @@ dotnet build ArtoCad.slnx
   line at the foot.
 - In a script or from an agent, `PROJECT client.name Asha Rao` sets one field and `PROJECT ?` lists them.
 
+## Dynamic blocks
+
+- Opening or importing a DWG keeps AutoCAD's **visibility states** and **flips**. Select the block and choose them in
+  Properties, or use `BSTATE` (`BS`): pick the block, then type a state or a flip's name.
+- Each combination is kept as a block of its own, named `block~state~flip$0`, so it survives saving. Saved files open in
+  AutoCAD as ordinary blocks, without the dynamic grips.
+- Stretch, move, array, lookup and rotation parameters are not supported; a copy changed that way comes in as drawn.
+- DXF files do not bring their dynamic behaviour in, only DWG.
+
 ## Walls, doors and windows
 
 - `WALL` draws the two faces of a wall on A-WALL. The points are on the centre line; choose **Left** or **Right** to put

@@ -27,3 +27,4 @@
 - Project, client, sheet and firm details are kept with the drawing and plotted as a title plate; the firm's details carry to new drawings. Selecting an object opens its properties.
 - Project details open in a window with Previous and Next steps, read only until Edit once entered, and the firm's logo goes on the title plate.
 - 134 CC0 doors, windows and bathroom fixtures from dxfBlocks, with Doors and Windows sections. The current layer is shown in bold blue instead of a radio button, and text follows the shared sizes.
+- DWG dynamic blocks keep their visibility states and flips, chosen in Properties or with BSTATE, and hidden states are no longer drawn over each other.

@@ -109,7 +109,19 @@ public static class Properties
                 break;
             case InsertEntity insert:
                 title = "Block";
-                items.Add(new("Name", insert.Block));
+                var variant = DynamicBlocks.Parse(insert.Block);
+                items.Add(new("Name", variant?.Block ?? insert.Block));
+                if (variant is not null)
+                {
+                    var states = DynamicBlocks.Family(drawing, variant.Block).Select(v => v.State).Where(v => v.Length > 0).Distinct().ToArray();
+                    if (states.Length > 0)
+                        items.Add(new("Visibility", variant.State,
+                            editable ? (d, v) => DynamicBlocks.Choose(d, insert.Id, state: v) : null, states));
+                    foreach (var (label, flipped) in variant.Flips)
+                        items.Add(new(label, flipped ? "Flipped" : "Not flipped",
+                            editable ? (d, v) => DynamicBlocks.Choose(d, insert.Id, flip: label, flipped: v == "Flipped") : null,
+                            ["Not flipped", "Flipped"]));
+                }
                 // A door or window fits the cut in its wall, so its size is not changed here.
                 var opening = insert.Block.StartsWith("DOOR_", StringComparison.Ordinal) || insert.Block.StartsWith("WINDOW_", StringComparison.Ordinal);
                 var (x, y) = Extent(drawing, insert.Block);
