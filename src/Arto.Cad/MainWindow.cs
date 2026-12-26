@@ -498,6 +498,8 @@ internal sealed partial class MainWindow : Window
         }
         try
         {
+            // A save that cannot keep the earlier version does not replace it.
+            Backup.Keep(target, DateTime.UtcNow);
             Dxf.Save(session.Drawing, target);
             (path, skipped, savedVersion) = (target, 0, session.Drawing.Version);
             session.Say($"Saved {Path.GetFileName(target)}");

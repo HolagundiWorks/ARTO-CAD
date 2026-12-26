@@ -15,7 +15,7 @@ accessibility, display scaling.
 
 The order is a proposal. MynaCAD's `docs/status.md` says what it had and how far each part was tested.
 
-1. **Do not lose work:** autosave and recovery are done; dated backups are left.
+1. **Do not lose work:** done (autosave, recovery, dated backups).
 2. **Drawing basics still missing:** line types, lineweights, MTEXT, leaders, ellipses and splines, radial and angular
    dimensions, polar tracking, object snap settings.
 3. **Layer set and layer mapper** for drawings from others.

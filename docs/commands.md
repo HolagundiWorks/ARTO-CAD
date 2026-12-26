@@ -41,6 +41,8 @@ reads.
 ## Files and plotting
 
 - While a drawing has unsaved changes, a copy is kept every 30 seconds. After a crash, `RECOVER` opens it.
+- Each save keeps the earlier version in a `<name>.backups` folder beside the drawing: the newest five, none older than 90
+  days except the newest. Open one with `OPEN`.
 - ARTO CAD saves DXF. The **File** menu also opens or imports a DWG. ARTO CAD does not write DWG, so a drawing opened from
   DWG is saved as DXF. Line types such as dashed are not supported.
 - **Plot** makes a PDF at a chosen paper size and scale, in black or colour. Print the PDF to get paper.
