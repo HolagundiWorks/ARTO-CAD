@@ -31,6 +31,29 @@ public static class Properties
         return (title, items);
     }
 
+    private static void Rewrite(Drawing drawing, int id, int index, string text)
+    {
+        var insert = drawing.Find(id) as InsertEntity ?? throw new InvalidOperationException("That object has gone.");
+        if (string.IsNullOrWhiteSpace(text)) throw new InvalidOperationException("The text cannot be empty.");
+        var name = insert.Block;
+        var block = drawing.Blocks[name];
+        // A copy of the symbol shares its block, and keeps its own writing.
+        if (drawing.Entities.OfType<InsertEntity>().Any(i => i.Id != id && i.Block == name))
+        {
+            var stem = name[..name.LastIndexOf('-')];
+            var n = 1;
+            while (drawing.Blocks.ContainsKey($"{stem}-{n}")) n++;
+            name = $"{stem}-{n}";
+        }
+        var seen = 0;
+        drawing.Blocks[name] = block with
+        {
+            Entities = block.Entities.Select(e => e is TextEntity t && seen++ == index ? t with { Text = text.Trim() } : e).ToArray()
+        };
+        drawing.Replace(insert with { Block = name });
+        drawing.Changed();
+    }
+
     private static (string Title, List<Property> Items) One(Drawing drawing, Entity entity)
     {
         var id = entity.Id;
@@ -109,6 +132,18 @@ public static class Properties
                 break;
             case InsertEntity insert:
                 title = "Block";
+                // The writing of an annotation symbol is its own to change.
+                if (insert.Block.StartsWith("ANNO-", StringComparison.Ordinal) && drawing.Blocks.TryGetValue(insert.Block, out var symbol))
+                {
+                    title = "Annotation";
+                    var words = symbol.Entities.OfType<TextEntity>().ToList();
+                    for (var i = 0; i < words.Count; i++)
+                    {
+                        var index = i;
+                        items.Add(new(words.Count == 1 ? "Text" : $"Text {i + 1}", words[i].Text,
+                            editable ? (d, text) => Rewrite(d, insert.Id, index, text) : null));
+                    }
+                }
                 var variant = DynamicBlocks.Parse(insert.Block);
                 items.Add(new("Name", variant?.Block ?? insert.Block));
                 if (variant is not null)

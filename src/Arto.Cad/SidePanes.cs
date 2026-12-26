@@ -133,10 +133,7 @@ internal sealed partial class LeftPane : UserControl
                 .Select(h => (h.Second.Icon, h.Second.Text, (Action)(() => command(["HATCH", h.First]))))), false)),
             new("building", "Building", Pane.Section("building", "Building",
                 Pane.Tools(elements.Select(e => (e.Icon, e.Text, (Action)(() => command([e.Command]))))), false)),
-            new("annotation", "Annotation", Pane.Section("annotation", "Annotation",
-                Pane.Tools(Commands.Annotations.Select(k => ("annotation", Spaced().Replace(k, " "),
-                    (Action)(() => command(["ANNOTATE", k]))))
-                    .Prepend(("weights", "Size text", () => command(["SIZING"])))), false))
+            new("annotation", "Annotation", Pane.Section("annotation", "Annotation", Symbols(command), false))
         ];
         foreach (var section in Sections) stack.Children.Add(section.Body);
         Content = Pane.Edge(new ScrollViewer { Content = stack });
@@ -160,6 +157,17 @@ internal sealed partial class LeftPane : UserControl
         if (items.Count == 0)
             properties.Children.Add(TextSizes.LabelText("Pick an object to see and change its sizes."));
         foreach (var item in items) properties.Children.Add(Row(item));
+    }
+
+    // Text sizing, then a picture of each annotation symbol.
+    private static StackPanel Symbols(Action<string[]> command)
+    {
+        var pictures = RightPane.Pictures(Commands.Annotations.Select(k => (k, Spaced().Replace(k, " "))), Commands.AnnotationPreview);
+        pictures.ItemClick += (_, args) => command(["ANNOTATE", (string)((StackPanel)args.ClickedItem).Tag]);
+        var stack = new StackPanel { Spacing = 4 };
+        stack.Children.Add(Pane.Tool("weights", "Size text", () => command(["SIZING"])));
+        stack.Children.Add(pictures);
+        return stack;
     }
 
     [GeneratedRegex("(?<=[a-z])(?=[A-Z])")]
@@ -327,8 +335,9 @@ internal sealed partial class RightPane : UserControl
         return grid;
     }
 
-    private static GridView Pictures(IEnumerable<(string Name, string Label)> symbols)
+    public static GridView Pictures(IEnumerable<(string Name, string Label)> symbols, Func<string, int, byte[]>? draw = null)
     {
+        draw ??= Library.Preview;
         var grid = new GridView { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = true };
         foreach (var (name, label) in symbols)
         {
@@ -346,7 +355,7 @@ internal sealed partial class RightPane : UserControl
             {
                 if (picture.Source is not null) return;
                 // Drawn off the interface thread, and once.
-                if (!Previews.TryGetValue(name, out var bytes)) Previews[name] = bytes = await Task.Run(() => Library.Preview(name, 128));
+                if (!Previews.TryGetValue(name, out var bytes)) Previews[name] = bytes = await Task.Run(() => draw(name, 128));
                 var image = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage();
                 using var stream = new MemoryStream(bytes);
                 await image.SetSourceAsync(stream.AsRandomAccessStream());

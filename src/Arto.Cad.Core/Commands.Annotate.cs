@@ -26,7 +26,9 @@ public static partial class Commands
 
         Prompt At(string message) => new(Ask.Point, message);
         Prompt Words(string message, string usual) => new(Ask.Text, usual.Length > 0 ? $"{message} <{usual}>" : message) { Rest = !s.Scripting };
-        static string Or(Prompt asked, string usual) => asked.Entered ? usual : asked.Text;
+        static string Or(Prompt asked, string usual) => asked.Entered || asked.Text.Length == 0 ? usual : asked.Text;
+        // A click places the symbol with its usual writing, which is then changed in Properties. A script gives its own.
+        var typed = s.Scripting;
         // The way from a point to the one picked, or up.
         static Pt Toward(Pt from, Prompt picked) => picked.Entered || picked.Point.DistanceTo(from) < 1e-9 ? new Pt(0, 1) : (picked.Point - from).Unit;
         static double Readable(double angle)
@@ -80,7 +82,7 @@ public static partial class Commands
                     var toward = new Prompt(Ask.Point, "Specify the way it looks <up>") { From = at.Point };
                     yield return toward;
                     var label = Words("Letter", "A");
-                    yield return label;
+                    if (typed) yield return label;
                     var (p, way) = (at.Point, Toward(at.Point, toward));
                     var parts = new List<Entity> { Shape(Pointer(p, way)) };
                     if (kind == "Viewmark") parts.Add(Write(p - way * (0.35 * u), u, Or(label, "A")));
@@ -100,9 +102,9 @@ public static partial class Commands
                     var toward = new Prompt(Ask.Point, "Specify the way it looks <up>") { From = at.Point };
                     yield return toward;
                     var number = Words("Section number", "1");
-                    yield return number;
+                    if (typed) yield return number;
                     var sheet = Words("Sheet number", "A-01");
-                    yield return sheet;
+                    if (typed) yield return sheet;
                     var (p, way, r) = (at.Point, Toward(at.Point, toward), 1.8 * u);
                     var side = way.Left;
                     // The black between the circle and the point of the square around it.
@@ -127,7 +129,7 @@ public static partial class Commands
                     var look = At("Pick the side the section looks to");
                     yield return look;
                     var label = Words("Letter", "A");
-                    yield return label;
+                    if (typed) yield return label;
                     var (a, b) = (first.Point, second.Point);
                     var along = (b - a).Unit;
                     var way = !look.Entered && Pt.Cross(along, look.Point - a) < 0 ? along.Left * -1 : along.Left;
@@ -148,7 +150,7 @@ public static partial class Commands
                     var floor = s.Drawing.Levels.FirstOrDefault(l => l.Name.Equals(s.Drawing.CurrentLevel, StringComparison.OrdinalIgnoreCase))?.Elevation ?? 0;
                     var usual = Elevation(s.Drawing, floor);
                     var value = Words("Level", usual);
-                    yield return value;
+                    if (typed) yield return value;
                     var p = at.Point;
                     var words = Or(value, usual);
                     if (kind == "Level")
@@ -194,13 +196,13 @@ public static partial class Commands
                     yield return at;
                     if (at.Entered) yield break;
                     var name = Words("Room name", "ROOM");
-                    yield return name;
+                    if (typed) yield return name;
                     var p = at.Point;
                     var found = Boundary.Find(s.Drawing, p) is { } outline
                         ? $"{Math.Abs(outline.Select((v, i) => Pt.Cross(v, outline[(i + 1) % outline.Count])).Sum()) / 2 * s.Drawing.MetresPerUnit * s.Drawing.MetresPerUnit:0.00} m²"
                         : "";
                     var area = Words("Area", found);
-                    yield return area;
+                    if (typed) yield return area;
                     var parts = new List<Entity> { Write(p, u, Or(name, "ROOM").ToUpperInvariant()) };
                     if (Or(area, found) is { Length: > 0 } size) parts.Add(Write(p - new Pt(0, 1.5 * u), 0.8 * u, size));
                     Place(p, parts);
@@ -212,11 +214,11 @@ public static partial class Commands
                     yield return at;
                     if (at.Entered) yield break;
                     var number = Words("Drawing number", "01");
-                    yield return number;
+                    if (typed) yield return number;
                     var name = Words("Drawing name", "PLAN");
-                    yield return name;
+                    if (typed) yield return name;
                     var scale = Words("Scale", "1:100");
-                    yield return scale;
+                    if (typed) yield return scale;
                     var (p, title, under) = (at.Point, Or(name, "PLAN").ToUpperInvariant(), $"SCALE: {Or(scale, "1:100")}");
                     var width = Math.Max(title.Length * 1.05 * u, under.Length * 0.75 * u) + 2 * u;
                     if (kind == "Title")
@@ -240,7 +242,7 @@ public static partial class Commands
                     if (second.Entered || second.Point.DistanceTo(first.Point) < 1e-9) yield break;
                     var usual = kind == "Slope" ? "i=8.33%" : kind == "Fall" ? "i=0.50%" : "3";
                     var words = Words(kind == "Steps" ? "Number of steps" : "Slope", usual);
-                    yield return words;
+                    if (typed) yield return words;
                     var (a, b) = (first.Point, second.Point);
                     var way = (b - a).Unit;
                     var turn = Readable(way.Angle);
@@ -285,7 +287,7 @@ public static partial class Commands
                         + (s.Drawing.Entities.OfType<InsertEntity>().Count(i => i.Block.StartsWith($"ANNO-{kind}-", StringComparison.Ordinal)) + 1)
                         .ToString(CultureInfo.InvariantCulture);
                     var mark = Words("Mark", usual);
-                    yield return mark;
+                    if (typed) yield return mark;
                     Place(at.Point, [Ring(at.Point, 1.6 * u), Write(at.Point, u, Or(mark, usual))]);
                     break;
                 }
@@ -301,7 +303,7 @@ public static partial class Commands
                     yield return tag;
                     if (tag.Entered) yield break;
                     var number = Words("Detail number", "01");
-                    yield return number;
+                    if (typed) yield return number;
                     var (a, b, t, r) = (corner.Point, other.Point, tag.Point, 2.6 * u);
                     var near = new Pt(Math.Clamp(t.X, Math.Min(a.X, b.X), Math.Max(a.X, b.X)), Math.Clamp(t.Y, Math.Min(a.Y, b.Y), Math.Max(a.Y, b.Y)));
                     var parts = new List<Entity>
@@ -366,7 +368,7 @@ public static partial class Commands
                     var toward = new Prompt(Ask.Point, "Specify the way it points <up>") { From = at.Point };
                     yield return toward;
                     var words = Words("Words", "ACCESS");
-                    yield return words;
+                    if (typed) yield return words;
                     // The tip is picked first, so the second point gives the way from it.
                     var (p, way) = (at.Point, Toward(at.Point, toward));
                     var side = way.Left;
@@ -384,9 +386,9 @@ public static partial class Commands
                     var toward = new Prompt(Ask.Point, "Specify the way it falls <up>") { From = at.Point };
                     yield return toward;
                     var material = Words("Material", "CLAY TILE");
-                    yield return material;
+                    if (typed) yield return material;
                     var slope = Words("Slope", "i=30%");
-                    yield return slope;
+                    if (typed) yield return slope;
                     var (p, way) = (at.Point, Toward(at.Point, toward));
                     var turn = Readable(way.Angle + Quarter);
                     Place(p, [Fill(p + way * (1.5 * u), p + way.Left * (2 * u), p - way.Left * (2 * u)),

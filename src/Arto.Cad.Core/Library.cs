@@ -93,6 +93,12 @@ public static class Library
     {
         var drawing = Drawing.New();
         foreach (var part in Load(drawing, name).Entities) drawing.Add(part with { Id = 0 });
+        return Picture(drawing, side);
+    }
+
+    /// <summary>Everything in a drawing, fitted to a square, as a PNG.</summary>
+    internal static byte[] Picture(Drawing drawing, int side)
+    {
         var points = drawing.Entities.SelectMany(e => Geo.Flatten(e.Curves(drawing))).ToList();
         double left = points.Min(p => p.X), right = points.Max(p => p.X), bottom = points.Min(p => p.Y), top = points.Max(p => p.Y);
         var scale = (side - 4) / Math.Max(Math.Max(right - left, top - bottom), 1e-9);

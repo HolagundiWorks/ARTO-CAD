@@ -44,3 +44,28 @@ public class AnnotationSymbolTests
     }
 
 }
+
+public class AnnotationPlacingTests
+{
+    [Fact]
+    public void A_click_places_a_symbol_whose_text_is_then_changed_in_properties()
+    {
+        var session = new Session(Drawing.New());
+        foreach (var word in "ANNOTATE DoorTag 500,500".Split(' ')) session.Submit(word);
+        var first = Assert.IsType<InsertEntity>(Assert.Single(session.Drawing.Entities));
+        session.Cancel();
+        var copy = session.Drawing.Add(first with { Id = 0, At = new(2000, 500) });
+
+        var text = Properties.Of(session.Drawing, [first.Id]).Items.Single(p => p.Label == "Text");
+        Assert.Equal("D1", text.Value);
+        text.Set!(session.Drawing, "D7");
+        Assert.Equal("D7", Properties.Of(session.Drawing, [first.Id]).Items.Single(p => p.Label == "Text").Value);
+        Assert.Equal("D1", Properties.Of(session.Drawing, [copy.Id]).Items.Single(p => p.Label == "Text").Value);
+    }
+
+    [Fact]
+    public void Every_annotation_has_a_picture()
+    {
+        foreach (var kind in Commands.Annotations) Assert.True(Commands.AnnotationPreview(kind, 64).Length > 200, kind);
+    }
+}
