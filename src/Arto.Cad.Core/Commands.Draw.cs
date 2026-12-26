@@ -112,19 +112,6 @@ public static partial class Commands
     private static PolyEntity Box(Pt a, Pt b) =>
         new([new(a), new(new(b.X, a.Y)), new(b), new(new(a.X, b.Y))], true);
 
-    private static IEnumerable<Prompt> Rectangle(Session s)
-    {
-        var first = new Prompt(Ask.Point, "Specify first corner");
-        yield return first;
-        if (first.Entered) yield break;
-        var other = new Prompt(Ask.Point, "Specify other corner") { From = first.Point, Preview = p => [Box(first.Point, p)] };
-        yield return other;
-        if (other.Entered) yield break;
-        if (Math.Abs(other.Point.X - first.Point.X) <= Geo.Eps || Math.Abs(other.Point.Y - first.Point.Y) <= Geo.Eps)
-            throw new ArgumentException("A rectangle needs a width and a height.");
-        Add(s, Box(first.Point, other.Point));
-    }
-
     private static IEnumerable<Prompt> CircleCommand(Session s)
     {
         var centre = new Prompt(Ask.Point, "Specify centre point");

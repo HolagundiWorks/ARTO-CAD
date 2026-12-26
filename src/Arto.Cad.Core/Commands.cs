@@ -37,7 +37,7 @@ public static partial class Commands
         new("LINE", ["L"], "point point… [Close/Undo]", Line),
         new("XLINE", ["XL"], "[Hor/Ver/Ang] point through…", XLine),
         new("PLINE", ["PL"], "point point… [Arc/Line/Close/Undo]", Polyline),
-        new("RECTANG", ["REC", "RECTANGLE"], "corner corner (@width,height)", Rectangle),
+        new("RECTANG", ["REC", "RECTANGLE"], "corner other-corner|length,width [Area/Dimensions/Rotation]", Rectangle),
         new("CIRCLE", ["C"], "centre radius [Diameter]", CircleCommand),
         new("ARC", ["A"], "start point-on-arc end", Arc),
         new("ELLIPSE", ["EL"], "axis-end axis-end half-width, or [Center] centre axis-end half-width", Ellipse),

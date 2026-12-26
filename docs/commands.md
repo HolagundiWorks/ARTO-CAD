@@ -191,3 +191,13 @@ DXF. Changing the code there changes it for all of that design. `RENUMBER` (`RN`
 The arrow at the top right of the drawing shows north. Drag it to turn it, or press it to type the angle or pick two
 points; `NORTH` does the same from the command bar. The angle is in degrees clockwise from the top of the sheet. Once
 set, the title plate shows the same arrow, and North symbols point that way unless you pick another direction.
+
+## Picking, selecting and rectangles
+
+The pointer is a crosshair with a pick box, the box alone while a command asks for objects, and the crosshair alone
+while it asks for a point. To select by a box, drag, or click two corners on empty space. Left to right takes what is
+inside; right to left (dashed) also takes what it crosses.
+
+At RECTANG's second corner, `3000,2000` is a length and width from the first corner and `#3000,2000` a place on the
+drawing. `D` asks for the length and width, `A` for the area and one side, then a click picks the side it goes to. `R`
+turns the rectangle. Scripts give places, as before.

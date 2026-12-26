@@ -54,3 +54,4 @@
 - Doors and windows get a type code (D1, W1) and a floor number (GF-D03) when placed; RENUMBER closes gaps.
 - A north arrow at the top right of the drawing sets north (also NORTH); the title plate and North symbols follow it.
 - Blocks imported from a file in other units keep their scale instead of being converted twice.
+- Pick box and drag-to-select; RECTANG takes length,width, Dimensions, Area and Rotation.

@@ -16,6 +16,10 @@ namespace Arto.Cad;
 internal sealed partial class DrawingCanvas : UserControl
 {
     private const double Reach = 10;
+    // Half the side of the square that picks.
+    private const float PickHalf = 6;
+    // Where a selection box was started, while the button is still down.
+    private Windows.Foundation.Point? boxFrom;
     private readonly Session session;
     private readonly SKTypeface? font;
     private readonly Image image = new() { Stretch = Stretch.Fill };
@@ -65,7 +69,22 @@ internal sealed partial class DrawingCanvas : UserControl
             inside = true;
             Track(at);
         };
-        root.PointerReleased += (_, _) => { root.ReleasePointerCaptures(); panFrom = null; };
+        root.PointerReleased += (_, args) =>
+        {
+            var from = boxFrom;
+            boxFrom = null;
+            root.ReleasePointerCaptures();
+            panFrom = null;
+            // Dragged: the box closes on release. A click leaves it open for a second click.
+            if (window is not { } first || from is not { } start) return;
+            var at = args.GetCurrentPoint(root).Position;
+            if (Math.Abs(at.X - start.X) + Math.Abs(at.Y - start.Y) <= PickHalf) return;
+            Track(at);
+            session.PickBox(first, cursor);
+            window = null;
+            Invalidate();
+            Used?.Invoke();
+        };
         root.PointerExited += (_, _) => { inside = false; Invalidate(); };
     }
 
@@ -127,7 +146,7 @@ internal sealed partial class DrawingCanvas : UserControl
         }
         else
         {
-            var tolerance = Reach / view.Scale;
+            var tolerance = PickHalf / view.Scale;
             var selecting = session.Current is null or { Kind: Ask.Objects };
             if (window is { } first)
             {
@@ -135,7 +154,12 @@ internal sealed partial class DrawingCanvas : UserControl
                 window = null;
             }
             // A click on empty space starts a selection window; the next click closes it.
-            else if (selecting && session.HitTest(cursor, tolerance) is null) window = cursor;
+            else if (selecting && session.HitTest(cursor, tolerance) is null)
+            {
+                window = cursor;
+                boxFrom = at.Position;
+                root.CapturePointer(args.Pointer);
+            }
             else session.Pick(cursor, tolerance);
         }
         Invalidate();
@@ -190,14 +214,24 @@ internal sealed partial class DrawingCanvas : UserControl
                 using var fill = new SKPaint { Color = color.WithAlpha(0x22) };
                 canvas.DrawRect(rect, fill);
                 paint.Color = color;
+                // Dashed for the box that also takes what it crosses.
+                using var dash = SKPathEffect.CreateDash([6, 4], 0);
+                paint.PathEffect = cursor.X < first.X ? dash : null;
                 canvas.DrawRect(rect, paint);
+                paint.PathEffect = null;
                 paint.Color = Renderer.Color(7);
             }
             if (inside)
             {
                 var mark = snap.Length > 0 ? Screen(cursor) : new SKPoint((float)pointer.X, (float)pointer.Y);
-                canvas.DrawLine(mark.X - 24, mark.Y, mark.X + 24, mark.Y, paint);
-                canvas.DrawLine(mark.X, mark.Y - 24, mark.X, mark.Y + 24, paint);
+                // As in AutoCAD: a pick box alone while objects are asked for, a crosshair alone for a point, both when idle.
+                var asked = session.Current?.Kind;
+                if (asked is not (Ask.Objects or Ask.Object))
+                {
+                    canvas.DrawLine(mark.X - 24, mark.Y, mark.X + 24, mark.Y, paint);
+                    canvas.DrawLine(mark.X, mark.Y - 24, mark.X, mark.Y + 24, paint);
+                }
+                if (asked is null or Ask.Objects or Ask.Object) canvas.DrawRect(mark.X - PickHalf, mark.Y - PickHalf, 2 * PickHalf, 2 * PickHalf, paint);
                 if (snap.Length > 0)
                 {
                     paint.Color = Renderer.Color(2);

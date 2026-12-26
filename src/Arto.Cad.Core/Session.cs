@@ -15,6 +15,8 @@ public sealed class Prompt(Ask kind, string message, params string[] keywords)
     public Pt? From { get; init; }
     /// <summary>Text that runs to the end of a script line, spaces and all.</summary>
     public bool Rest { get; init; }
+    /// <summary>Typed coordinates are sizes from <see cref="From"/>, not places.</summary>
+    public bool Offsets { get; init; }
     /// <summary>What the drawing would gain if the cursor's point were accepted.</summary>
     public Func<Pt, IEnumerable<Entity>>? Preview { get; init; }
 
@@ -58,6 +60,8 @@ public sealed partial class Session
     public bool ShowWeights { get; set; }
     /// <summary>The last wall thickness and opening widths used, in drawing units; zero for the usual ones.</summary>
     public double WallThickness { get; set; }
+    /// <summary>The length and width last given to RECTANG by size.</summary>
+    public Pt RectangleSize { get; set; }
     public double DoorWidth { get; set; }
     public double WindowWidth { get; set; }
     public Pt ColumnSize { get; set; }
@@ -210,7 +214,10 @@ public sealed partial class Session
                 Fail($"Choose {string.Join(" or ", prompt.Keywords)}.");
                 return;
             case Ask.Point:
-                if (ParsePoint(text, prompt.From) is not { } point) { Fail("Point: x,y or @dx,dy or @length<angle."); return; }
+                // As in AutoCAD, a size typed for a second corner is measured from the first; #x,y is a place on the drawing.
+                var typed = text.StartsWith('#') ? text[1..]
+                    : prompt.Offsets && !scripting && !text.StartsWith('@') && (text.Contains(',') || text.Contains('<')) ? "@" + text : text;
+                if (ParsePoint(typed, prompt.From) is not { } point) { Fail("Point: x,y or @dx,dy or @length<angle."); return; }
                 prompt.Point = point;
                 break;
             case Ask.Distance:
