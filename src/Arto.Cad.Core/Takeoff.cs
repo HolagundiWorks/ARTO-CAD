@@ -112,7 +112,49 @@ public static class Takeoff
             else rows.Add(new(row.Item, row.Unit, quantity, $"{drawingName} · {row.Objects} objects on {row.Layers}", row.Geometry,
                 row.Inputs, $"Drawing units {drawing.Units}; net of deductions"));
         }
+        // What is counted from the drawing without being marked: openings, fixtures and room floor areas.
+        var taken = rows.Select(r => r.Mark).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        rows.AddRange(Standing(drawing, drawingName).Where(r => taken.Add(r.Mark)));
         return (rows, left);
+    }
+
+    private static IEnumerable<SheetRow> Standing(Drawing drawing, string drawingName)
+    {
+        // Sections and elevations show the floors again, so nothing is counted there.
+        var entities = drawing.Entities.Where(e => !Levels.IsView(e.Level)).ToList();
+        SheetRow Row(string mark, string unit, decimal quantity, IEnumerable<Pt> where, string layers, string inputs) =>
+            new(mark, unit, quantity, $"{drawingName} · {layers}",
+                Hash(string.Join(';', where.Select(p => string.Create(CultureInfo.InvariantCulture, $"{p.X:0.####},{p.Y:0.####}")))),
+                inputs, $"Drawing units {drawing.Units}; counted from the drawing");
+
+        var inserts = entities.OfType<InsertEntity>().ToList();
+        foreach (var group in inserts.Where(i => i.Code.Length > 0).GroupBy(i => (i.Code, i.Block, i.Height, i.Sill)))
+        {
+            var first = group.First();
+            var window = first.Block.StartsWith("WINDOW", StringComparison.Ordinal);
+            var type = Standards.Find(drawing, window ? Standards.Window : Standards.Door, first.Code);
+            if (type is not null && !Placing.Fits(drawing, type, first)) type = null;
+            var width = type is not null ? Standards.Show(drawing, type.Width) : Schedules.DrawnWidth(drawing, first.Block);
+            var height = first.Height > 0 ? first.Height : type?.Height ?? Standards.Height(drawing, "lintel");
+            var sill = !window ? 0 : first.Sill > 0 ? first.Sill : type?.Sill ?? Standards.Height(drawing, "sill");
+            var mark = $"{(window ? "Window" : "Door")} {first.Code} {width} x {Standards.Show(drawing, height)}"
+                + (window ? $" sill {Standards.Show(drawing, sill)}" : "");
+            yield return Row(mark, "nr", group.Count(), group.Select(i => i.At), first.Layer, "Count");
+        }
+        // Symbols that only annotate, a legend's among them, are on a layer named ANNO.
+        foreach (var group in inserts.Where(i => i.Code.Length == 0 && !i.Block.StartsWith("ANNO-", StringComparison.Ordinal)
+                && !i.Block.StartsWith("XREF", StringComparison.Ordinal) && !i.Layer.Contains("ANNO", StringComparison.OrdinalIgnoreCase))
+            .GroupBy(i => (Name: DynamicBlocks.Parse(i.Block)?.Block ?? i.Block,
+                Trade: i.Layer.StartsWith("E-", StringComparison.OrdinalIgnoreCase) ? "Electrical"
+                    : i.Layer.StartsWith("P-", StringComparison.OrdinalIgnoreCase) ? "Plumbing" : "Fixture")))
+            yield return Row($"{group.Key.Trade}: {group.Key.Name}", "nr", group.Count(), group.Select(i => i.At),
+                string.Join(", ", group.Select(i => i.Layer).Distinct().Order()), "Count");
+        var metres = drawing.MetresPerUnit;
+        foreach (var room in entities.OfType<RoomEntity>())
+        {
+            var area = (decimal)Math.Round(room.Area * metres * metres, 4);
+            if (area > 0) yield return Row($"Floor area {room.Label} {room.Name}", "m2", area, room.Outline, room.Layer, "Area");
+        }
     }
 
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();

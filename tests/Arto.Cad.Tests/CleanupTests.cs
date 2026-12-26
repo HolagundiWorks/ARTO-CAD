@@ -47,3 +47,19 @@ public class CleanupTests
         Assert.Equal(3, Assert.Single(read.Entities.OfType<WipeoutEntity>()).Outline.Count);
     }
 }
+
+public class StandingQuantityTests
+{
+    [Fact]
+    public void Fixtures_and_rooms_are_counted_without_marking_and_a_legend_is_not()
+    {
+        var drawing = Drawing.New();
+        drawing.Blocks["WC"] = new(new(0, 0), [new LineEntity(new(0, 0), new(1, 1))]);
+        drawing.Add(new InsertEntity("WC", new(0, 0)) { Layer = "P-FIXT" });
+        drawing.Add(new InsertEntity("WC", new(9, 0)) { Layer = "P-FIXT" });
+        drawing.Add(new InsertEntity("WC", new(20, 0)) { Layer = "P-ANNO-LGND" });
+        var row = Assert.Single(Takeoff.Sheet(drawing, "plan.dxf").Rows);
+        Assert.Equal(("Plumbing: WC", "nr", 2m), (row.Mark, row.Unit, row.Quantity));
+        Assert.Equal(64, row.Geometry.Length);
+    }
+}
