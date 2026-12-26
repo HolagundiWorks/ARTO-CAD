@@ -218,3 +218,10 @@ what was copied at the point picked, and works between ARTO CAD windows.
 - While a point is asked for, its length and angle are shown at the pointer. Type a length, press `Tab`, type the angle.
 - Double-click text, a leader, a dimension or an annotation symbol to change its words, or use `TEXTEDIT` (`ED`). In a
   dimension, `<>` stands for the measured size.
+
+## More drafting commands
+
+`POLYGON`, `SPLINE` (a smooth curve kept as a fine polyline), `DONUT`, `REVCLOUD`, `BREAK`, `LENGTHEN`, `ALIGN`,
+`PEDIT`, `DIVIDE` (marks across the object), `GROUP` and `UNGROUP`, `QSELECT`, `FIND` (and replace), `PURGE`,
+`DIMCONTINUE`, `DIMBASELINE`, `DIMSTYLE` (tick, arrow or dot ends and text height, for all dimensions), and `BEDIT`
+with `BCLOSE` to change a block's own objects.

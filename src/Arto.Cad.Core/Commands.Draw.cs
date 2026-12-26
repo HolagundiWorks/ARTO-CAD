@@ -341,7 +341,10 @@ public static partial class Commands
             // As in AutoCAD: pull the line up or down for a horizontal dimension, sideways for a vertical one.
             var mode = aligned ? "A" : Math.Abs(line.Y - middle.Y) * Math.Abs(b.Point.X - a.Point.X)
                 >= Math.Abs(line.X - middle.X) * Math.Abs(b.Point.Y - a.Point.Y) ? "H" : "V";
-            return new DimEntity(a.Point, b.Point, line, mode, s.Drawing.TextHeight) { Layer = s.Drawing.CurrentLayer };
+            return new DimEntity(a.Point, b.Point, line, mode, s.Drawing.TextHeight)
+            {
+                Layer = s.Drawing.CurrentLayer, Ends = s.Drawing.Entities.OfType<DimEntity>().LastOrDefault()?.Ends ?? s.Drawing.DimEnds
+            };
         }
         var line = new Prompt(Ask.Point, "Specify dimension line location") { Preview = p => [Make(p)] };
         yield return line;

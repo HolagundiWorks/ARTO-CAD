@@ -58,3 +58,4 @@
 - Edit menu with cut, copy, paste, paste in place, erase and select all.
 - OSNAP opens a settings window; -OSNAP types the modes.
 - Grips, hover highlight, polar and snap tracking, length and angle at the pointer, double-click text editing.
+- POLYGON, SPLINE, DONUT, REVCLOUD, BREAK, LENGTHEN, ALIGN, PEDIT, DIVIDE, groups, QSELECT, FIND, PURGE, continued and baseline dimensions, DIMSTYLE, block editing.

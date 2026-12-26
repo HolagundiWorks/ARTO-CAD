@@ -50,6 +50,8 @@ public abstract record Entity
     public IReadOnlyList<TakeTag> Tags { get; init; } = [];
     /// <summary>The layer the object was on before the layer mapper moved it, or empty.</summary>
     public string Source { get; init; } = "";
+    /// <summary>Objects with the same group name are picked together; empty for none.</summary>
+    public string Group { get; init; } = "";
     public abstract IEnumerable<Curve> Curves(Drawing drawing);
     public abstract Entity Apply(Xf xf);
     /// <summary>Points moved by a stretch that takes in <paramref name="inside"/>.</summary>
@@ -214,6 +216,8 @@ public sealed record DimEntity(Pt A, Pt B, Pt Line, string Mode, double Height) 
 {
     /// <summary>Words shown in place of the measured size, where &lt;&gt; stands for it; empty shows the size.</summary>
     public string Override { get; init; } = "";
+    /// <summary>What ends the dimension line: Tick, Arrow or Dot.</summary>
+    public string Ends { get; init; } = "Tick";
     public (Pt From, Pt To, Pt Along) Frame()
     {
         var along = Mode switch { "H" => new Pt(1, 0), "V" => new Pt(0, 1), _ => (B - A).Unit };
@@ -231,7 +235,16 @@ public sealed record DimEntity(Pt A, Pt B, Pt Line, string Mode, double Height) 
         {
             var out_ = (foot - point).Unit;
             yield return new LineEntity(point + out_ * (Height / 2), foot + out_ * (Height / 2)) { Layer = Layer };
-            yield return new LineEntity(foot - tick, foot + tick) { Layer = Layer };
+            if (Ends == "Tick") yield return new LineEntity(foot - tick, foot + tick) { Layer = Layer };
+            else
+            {
+                // An arrow points out to its foot; a dot sits on it.
+                var inward = ((foot == a ? b : a) - foot).Unit;
+                Pt[] shape = Ends == "Arrow"
+                    ? [foot, foot + inward * Height + inward.Left * (Height * 0.22), foot + inward * Height - inward.Left * (Height * 0.22)]
+                    : Enumerable.Range(0, 12).Select(i => foot + Pt.Polar(i * Math.Tau / 12, Height * 0.22)).ToArray();
+                yield return new HatchEntity(shape, "FILL", Height / 4, 0) { Layer = Layer };
+            }
         }
         yield return new LineEntity(a, b) { Layer = Layer };
         var angle = along.Angle;
@@ -473,7 +486,8 @@ public sealed partial class Drawing
     {
         Entities = [.. Entities], Layers = [.. Layers], Blocks = new(Blocks, StringComparer.OrdinalIgnoreCase),
         CurrentLayer = CurrentLayer, Units = Units, TextHeight = TextHeight, LineTypeScale = LineTypeScale, Version = Version, nextId = nextId,
-        Levels = [.. Levels], CurrentLevel = CurrentLevel, TraceLevel = TraceLevel, Info = new(Info, StringComparer.Ordinal)
+        Levels = [.. Levels], CurrentLevel = CurrentLevel, TraceLevel = TraceLevel, Info = new(Info, StringComparer.Ordinal),
+        Editing = Editing, DimEnds = DimEnds
     };
 
     public void Restore(Drawing from)
@@ -485,6 +499,7 @@ public sealed partial class Drawing
         Levels = [.. from.Levels];
         Info = new(from.Info, StringComparer.Ordinal);
         (CurrentLevel, TraceLevel) = (from.CurrentLevel, from.TraceLevel);
+        (Editing, DimEnds) = (from.Editing, from.DimEnds);
         // Ids are never reused, so that an agent's earlier ids cannot come to mean another object.
         nextId = Math.Max(nextId, from.nextId);
         Changed();

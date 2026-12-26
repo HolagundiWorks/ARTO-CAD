@@ -310,7 +310,10 @@ public sealed partial class Session
             if (HitTest(point, tolerance) is { } hit && Drawing.Editable(hit))
             {
                 var ids = prompt?.Ids ?? Selection;
-                if (!ids.Remove(hit.Id)) ids.Add(hit.Id);
+                // A group is picked, or let go, as one.
+                var members = hit.Group.Length == 0 ? [hit.Id] : Drawing.Entities.Where(e => e.Group == hit.Group && Drawing.Editable(e)).Select(e => e.Id).ToList();
+                if (ids.Contains(hit.Id)) ids.RemoveAll(members.Contains);
+                else ids.AddRange(members.Except(ids).ToList());
                 if (prompt is not null) { Selection.Clear(); Selection.AddRange(prompt.Ids); }
             }
         }
@@ -336,7 +339,9 @@ public sealed partial class Session
         var prompt = Current;
         if (prompt is not (null or { Kind: Ask.Objects })) return;
         var ids = prompt?.Ids ?? Selection;
-        ids.AddRange(InBox(first, second, second.X < first.X).Select(e => e.Id).Except(ids).ToList());
+        var boxed = InBox(first, second, second.X < first.X).ToList();
+        var groups = boxed.Select(e => e.Group).Where(g => g.Length > 0).ToHashSet();
+        ids.AddRange(boxed.Concat(Drawing.Entities.Where(e => groups.Contains(e.Group) && Drawing.Editable(e))).Select(e => e.Id).Distinct().Except(ids).ToList());
         if (prompt is not null) { Selection.Clear(); Selection.AddRange(ids); }
         Updated?.Invoke();
     }
