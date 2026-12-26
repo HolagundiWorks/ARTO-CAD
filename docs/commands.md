@@ -58,7 +58,7 @@ dotnet build ArtoCad.slnx
 - **Trace** shows another floor, another discipline, or both, faded under what you are drawing. It can be snapped to but
   not changed. `LEVEL Trace` and `TRACE` do the same.
 - The tabs at the bottom are the floors, then the sections and elevations. Each is a space of its own.
-- A new drawing offers Ground, Section-A and North-Elevation; choosing one defines it.
+- A new drawing offers Ground, Section-A and North-Elevation; choosing a section or elevation defines all three.
 - Name, add and remove them on the Levels step of Project details (the Edit levels button by the tabs), or with `LEVEL New`. A name with
   Section or Elevation in it is a view; any other is a floor.
 - Every section and elevation shows a line for each floor with its name and height, on layer A-LEVL. The lines are redrawn

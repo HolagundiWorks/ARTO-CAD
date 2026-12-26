@@ -72,7 +72,7 @@ internal sealed partial class MainWindow
         var levels = drawing.Levels.Where(l => !Levels.IsView(l.Name)).OrderBy(l => l.Elevation)
             .Concat(drawing.Levels.Where(l => Levels.IsView(l.Name))).ToList();
         // Before any level is defined, the usual ones are offered; choosing one defines it.
-        var names = levels.Count > 0 ? levels.Select(l => l.Name).ToArray() : ["Ground", "Section-A", "North-Elevation"];
+        var names = levels.Count > 0 ? levels.Select(l => l.Name).ToArray() : Offered;
         var state = $"{levels.Count > 0}|{string.Join('|', names)}";
         if (state != levelsShown)
         {
@@ -90,12 +90,15 @@ internal sealed partial class MainWindow
             tab.IsChecked = ((string)tab.Tag).Equals(current, StringComparison.OrdinalIgnoreCase);
     }
 
+    private static readonly string[] Offered = ["Ground", "Section-A", "North-Elevation"];
+
     private void ShowLevel(string name)
     {
         if (session.Drawing.Levels.Count == 0 && name != "Ground")
         {
             session.Cancel();
-            session.Change(drawing => Levels.Define(drawing, [new(null, "Ground", 0), new(null, name, 0)]));
+            // All the offered ones, so that choosing one does not take the other tabs away.
+            session.Change(drawing => Levels.Define(drawing, [.. Offered.Select(n => new LevelEntry(null, n, 0))]));
         }
         if (session.Drawing.Levels.Count == 0) { Refresh(); return; }
         var from = session.Drawing.CurrentLevel;

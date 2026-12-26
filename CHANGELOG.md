@@ -33,3 +33,4 @@
 - Symbols of one kind are one block to choose from and change later, and there are 84 more drawn for ARTO CAD, including people and elevation blocks.
 - A Structural tab, LINTEL over doors and windows, and a Trace button that shows another floor or discipline faded underneath.
 - Ultra-compact 24 px controls and 12 px text (docs/sizing.md). Ground, Section and Elevation tabs show from the start, and Edit levels opens ready for naming.
+- Choosing Section-A or North-Elevation on a new drawing keeps all three level tabs.
