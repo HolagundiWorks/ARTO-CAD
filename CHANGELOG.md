@@ -36,3 +36,4 @@
 - Choosing Section-A or North-Elevation on a new drawing keeps all three level tabs.
 - The level tabs sit directly under the drawing, above the command area.
 - The level tabs hang from the drawing's lower edge.
+- The level tab in view is the colour of the drawing and curves into it, on a quiet strip.

@@ -8,7 +8,8 @@ namespace Arto.Cad;
 internal sealed partial class MainWindow
 {
     private readonly StackPanel disciplineTabs = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
-    private readonly StackPanel levelTabs = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
+    // Neighbours share the room their curves take.
+    private readonly StackPanel levelTabs = new() { Orientation = Orientation.Horizontal, Spacing = -Flare };
     private string levelsShown = "-";
 
     private readonly DropDownButton trace = new() { Height = 24, MinHeight = 24, Padding = new(8, 0, 8, 0), Margin = new(8, 0, 0, 0) };
@@ -44,11 +45,35 @@ internal sealed partial class MainWindow
         return trace;
     }
 
-    // Square where it meets the drawing.
+    private const double Flare = 8;
+
+    // Square where it meets the drawing, rounded below.
     private static T Hanging<T>(T tab) where T : Control
     {
-        tab.CornerRadius = new(0, 0, 4, 4);
+        tab.CornerRadius = new(0, 0, 8, 8);
+        tab.BorderThickness = new(0);
+        tab.VerticalAlignment = VerticalAlignment.Top;
+        tab.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("ms-appx:///LevelTab.xaml") });
         return tab;
+    }
+
+    /// <summary>A tab between the two curves that carry the drawing's surface down into it, as on a browser's tabs.</summary>
+    private static Grid Flared(ToggleButton tab)
+    {
+        var holder = new Grid();
+        foreach (var width in new[] { new GridLength(Flare), GridLength.Auto, new GridLength(Flare) })
+            holder.ColumnDefinitions.Add(new() { Width = width });
+        foreach (var (column, data) in new[] { (0, "M 0,0 L 8,0 L 8,8 A 8,8 0 0 0 0,0 Z"), (2, "M 8,0 L 0,0 L 0,8 A 8,8 0 0 1 8,0 Z") })
+        {
+            var curve = (Microsoft.UI.Xaml.Shapes.Path)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+                $"<Path xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" Data=\"{data}\" " +
+                "Fill=\"{ThemeResource EstiBackground}\" VerticalAlignment=\"Top\" />");
+            Grid.SetColumn(curve, column);
+            holder.Children.Add(curve);
+        }
+        Grid.SetColumn(tab, 1);
+        holder.Children.Add(tab);
+        return holder;
     }
 
     private static ToggleButton ViewTab(string text, string name, Action run)
@@ -86,15 +111,27 @@ internal sealed partial class MainWindow
             levelsShown = state;
             levelTabs.Children.Clear();
             foreach (var name in names)
-                levelTabs.Children.Add(Hanging(ViewTab(name, name, () => ShowLevel(name))));
+            {
+                var tab = ViewTab(name, name, () => ShowLevel(name));
+                levelTabs.Children.Add(Flared(Hanging(tab)));
+            }
             var define = new Button { Content = "Edit levels…", Height = 24, MinHeight = 24, Padding = new(8, 0, 8, 0), FontSize = TextSizes.Body };
             define.Click += (_, _) => ProjectDetails("Levels");
-            levelTabs.Children.Add(Hanging(define));
+            var edit = Hanging(define);
+            edit.Margin = new(Flare, 0, 0, 0);
+            levelTabs.Children.Add(edit);
         }
         // A drawing without levels is its ground floor.
         var current = drawing.Levels.Count > 0 ? drawing.CurrentLevel : "Ground";
-        foreach (var tab in levelTabs.Children.OfType<ToggleButton>())
-            tab.IsChecked = ((string)tab.Tag).Equals(current, StringComparison.OrdinalIgnoreCase);
+        foreach (var holder in levelTabs.Children.OfType<Grid>())
+        {
+            var tab = holder.Children.OfType<ToggleButton>().Single();
+            var open = ((string)tab.Tag).Equals(current, StringComparison.OrdinalIgnoreCase);
+            tab.IsChecked = open;
+            foreach (var flare in holder.Children.OfType<Microsoft.UI.Xaml.Shapes.Path>())
+                flare.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            Canvas.SetZIndex(holder, open ? 1 : 0);
+        }
     }
 
     private static readonly string[] Offered = ["Ground", "Section-A", "North-Elevation"];

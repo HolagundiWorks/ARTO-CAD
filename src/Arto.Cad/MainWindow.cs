@@ -162,8 +162,12 @@ internal sealed partial class MainWindow : Window
             Content = levelTabs, HorizontalScrollMode = ScrollMode.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollMode = ScrollMode.Disabled
         };
-        Grid.SetRow(levels, 1);
-        drawing.Children.Add(levels);
+        // A quiet strip, against which the tab in view stands out as part of the drawing.
+        var shelf = (Border)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+            """<Border xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Background="{ThemeResource EstiLayer}" Padding="0,0,0,4" />""");
+        shelf.Child = levels;
+        Grid.SetRow(shelf, 1);
+        drawing.Children.Add(shelf);
         Grid.SetRow(drawing, 1);
         Grid.SetColumn(drawing, 1);
         root.Children.Add(drawing);
