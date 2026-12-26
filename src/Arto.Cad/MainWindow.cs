@@ -112,13 +112,11 @@ internal sealed partial class MainWindow : Window
                     Margin="8" MaxWidth="800" VerticalAlignment="Bottom" />
             """);
         // Half clear, except under a contrast theme, where text needs its ground.
-        var seeThrough = !new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast;
-        SolidColorBrush Veil() => new(Microsoft.UI.Colors.White) { Opacity = 0.5 };
-        if (seeThrough)
+        if (Pane.SeeThrough)
         {
-            bar.Background = Veil();
+            bar.Background = Pane.Veil();
             foreach (var state in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused" })
-                input.Resources[state] = Veil();
+                input.Resources[state] = Pane.Veil();
         }
         else bar.Background = (Brush)resources["EstiBackground"];
         var line = new Grid { ColumnSpacing = 8 };
@@ -149,10 +147,6 @@ internal sealed partial class MainWindow : Window
             <Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Margin="4,0,4,0" CornerRadius="8"
                   BorderBrush="{ThemeResource EstiBorder}" BorderThickness="1" />
             """);
-        // The outer columns hold the panes' strips.
-        frame.ColumnDefinitions.Add(new() { Width = new(AutoPane.Strip) });
-        frame.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
-        frame.ColumnDefinitions.Add(new() { Width = new(AutoPane.Strip) });
         leftHost = new(leftPane, leftPane.Sections, true);
         rightHost = new(rightPane, rightPane.Sections, false);
         root.Children.Add(Menu());
@@ -163,6 +157,7 @@ internal sealed partial class MainWindow : Window
         };
         // The same quiet strip as under the drawing, with the tabs standing on the drawing's upper edge.
         var head = Shelf("0,4,0,0");
+        head.CornerRadius = new(7, 7, 0, 0);
         head.Child = tabs;
         // The level tabs hang from the drawing's lower edge, with no gap or rule between them.
         var drawing = new Grid();
@@ -181,17 +176,13 @@ internal sealed partial class MainWindow : Window
         };
         // A quiet strip, against which the tab in view stands out as part of the drawing.
         var shelf = Shelf("0,0,0,4");
+        shelf.CornerRadius = new(0, 0, 7, 7);
         shelf.Child = levels;
         Grid.SetRow(shelf, 2);
         drawing.Children.Add(shelf);
-        Grid.SetColumn(drawing, 1);
         frame.Children.Add(drawing);
-        // After the canvas, so that an open pane lies over the drawing.
-        foreach (var host in new[] { leftHost, rightHost })
-        {
-            Grid.SetColumnSpan(host, 3);
-            frame.Children.Add(host);
-        }
+        // After the canvas, so that the panes float over the drawing.
+        foreach (var host in new[] { leftHost, rightHost }) frame.Children.Add(host);
         Grid.SetRow(frame, 1);
         root.Children.Add(frame);
         foot.Margin = new(8, 2, 8, 2);

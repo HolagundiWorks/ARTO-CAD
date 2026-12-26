@@ -25,8 +25,9 @@ internal sealed partial class AutoPane : UserControl
     public AutoPane(FrameworkElement pane, IReadOnlyList<PaneSection> sections, bool left)
     {
         body = pane;
-        // Clear of the tabs over and under the drawing.
-        body.Margin = new(0, 28, 0, 28);
+        // Clear of the tabs over and under the drawing, and as tall as what it holds.
+        body.Margin = new(0, 36, 0, 36);
+        body.VerticalAlignment = VerticalAlignment.Top;
         body.Visibility = Visibility.Collapsed;
 
         var strip = new StackPanel { Spacing = 2, Padding = new(4), Width = Strip };
@@ -52,13 +53,10 @@ internal sealed partial class AutoPane : UserControl
             section.Body.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => button.Visibility = section.Body.Visibility);
             strip.Children.Add(button);
         }
-        var edge = (Border)Microsoft.UI.Xaml.Markup.XamlReader.Load($"""
-            <Border xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    Background="{"{ThemeResource EstiBackground}"}" BorderBrush="{"{ThemeResource EstiBorder}"}"
-                    BorderThickness="{(left ? "0,0,1,0" : "1,0,0,0")}"
-                    CornerRadius="{(left ? "7,0,0,7" : "0,7,7,0")}" />
-            """);
-        edge.Child = strip;
+        // The strip floats just inside the drawing's side.
+        var edge = Pane.Floating(strip);
+        edge.VerticalAlignment = VerticalAlignment.Top;
+        edge.Margin = new(left ? 8 : 4, 36, left ? 4 : 8, 36);
 
         var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Stretch };
         foreach (var part in left ? new[] { edge, body } : [body, edge]) row.Children.Add(part);

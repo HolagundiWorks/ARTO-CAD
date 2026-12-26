@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace Arto.Cad;
 
@@ -10,14 +11,27 @@ internal static partial class Pane
 {
     public const double Width = 248;
 
-    /// <param name="edge">The rule between the pane and the drawing: "0,0,1,0" on the left pane, "1,0,0,0" on the right.</param>
-    public static Border Edge(UIElement child, string edge)
+    /// <summary>A surface that floats on the drawing: ruled round and, half clear, showing what is under it.</summary>
+    public static Border Floating(UIElement? child = null)
     {
-        var border = (Border)Microsoft.UI.Xaml.Markup.XamlReader.Load($$"""
-            <Border xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Width="{{(int)Width}}"
-                    Background="{ThemeResource EstiBackground}" BorderBrush="{ThemeResource EstiBorder}" BorderThickness="{{edge}}" />
+        var border = (Border)Microsoft.UI.Xaml.Markup.XamlReader.Load("""
+            <Border xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Background="{ThemeResource EstiBackground}"
+                    BorderBrush="{ThemeResource EstiBorder}" BorderThickness="1" CornerRadius="8" />
             """);
+        // Under a contrast theme text keeps its solid ground.
+        if (SeeThrough) border.Background = Veil();
         border.Child = child;
+        return border;
+    }
+
+    public static bool SeeThrough => !new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast;
+
+    public static SolidColorBrush Veil() => new(Microsoft.UI.Colors.White) { Opacity = 0.5 };
+
+    public static Border Edge(UIElement child)
+    {
+        var border = Floating(child);
+        border.Width = Width;
         return border;
     }
 
@@ -112,7 +126,7 @@ internal sealed partial class LeftPane : UserControl
                     .Prepend(("weights", "Size text", () => command(["SIZING"])))), false))
         ];
         foreach (var section in Sections) stack.Children.Add(section.Body);
-        Content = Pane.Edge(new ScrollViewer { Content = stack }, "0,0,1,0");
+        Content = Pane.Edge(new ScrollViewer { Content = stack });
     }
 
     public void Refresh()
@@ -257,7 +271,7 @@ internal sealed partial class RightPane : UserControl
             sections.Add(new(icon, title, section));
         }
         foreach (var section in sections) stack.Children.Add(section.Body);
-        Content = Pane.Edge(new ScrollViewer { Content = stack }, "1,0,0,0");
+        Content = Pane.Edge(new ScrollViewer { Content = stack });
     }
 
     public void Refresh()
