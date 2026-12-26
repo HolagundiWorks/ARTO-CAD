@@ -65,3 +65,4 @@
 - A project folder holds the .artoproject file and the drawings; ARTO CAD finds it and SYNC reads it.
 - Slab, floor opening, shaft, duct, roof, parapet, ramp, railing, counter, cabinets, parking, compound wall, gate, plot and built-up outlines.
 - TAG, SPEC, SPECLIST, SCHEDULE and area statement. Fixed: standards, wall types and the ARTO file link were lost on reopening a drawing.
+- SECTION, ELEVATION and XREF. TAG in a doorway or window gap now tags the opening.

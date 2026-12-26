@@ -49,6 +49,39 @@ internal sealed partial class MainWindow
         Refresh();
     }
 
+    private async Task Underlay(string action)
+    {
+        var files = new List<(string Name, string File)>();
+        if (action == "Reload")
+        {
+            foreach (var (name, kept) in References.All(session.Drawing))
+                if (ProjectFile.Beside(path, kept) is { } found && !found.EndsWith(ProjectFile.Extension, StringComparison.OrdinalIgnoreCase)) files.Add((name, found));
+                else session.Say($"{kept} is not there.");
+        }
+        else
+        {
+            var picker = Owned(new FileOpenPicker());
+            picker.FileTypeFilter.Add(".dxf");
+            if (await picker.PickSingleFileAsync() is not { } picked) return;
+            files.Add((References.Name(picked.Path), picked.Path));
+        }
+        foreach (var (name, file) in files)
+        {
+            try
+            {
+                var other = Read(file).Drawing;
+                session.Change(drawing => References.Attach(drawing, other, name, ProjectFile.Remember(path, file)));
+                session.Say($"{Path.GetFileName(file)} is underneath.");
+            }
+            catch (Exception exception) when (Unreadable(exception) || exception is InvalidOperationException)
+            {
+                session.Say($"Could not read {Path.GetFileName(file)}. {exception.Message}");
+            }
+        }
+        if (action != "Reload" && files.Count > 0) canvas.Fit();
+        Refresh();
+    }
+
     private async Task ExportSchedule(string name)
     {
         var drawingName = path is null ? suggested : Path.GetFileNameWithoutExtension(path);

@@ -10,6 +10,11 @@ public static partial class Commands
             yield return pick;
             if (pick.Entered) yield break;
             var target = pick.Object;
+            // A pick in a doorway or a window's gap is on the opening, not on the wall around it.
+            if (target is null or WallEntity or LineEntity
+                && s.Drawing.Entities.OfType<WallEntity>().Where(s.Drawing.Visible).SelectMany(w => w.Openings(s.Drawing))
+                    .FirstOrDefault(o => o.Middle.DistanceTo(pick.Point) < o.Width / 2) is { Opening: { } opening })
+                target = opening;
             // A pick on open floor tags the room it is in.
             if (target is null or LineEntity or HatchEntity
                 && s.Drawing.Entities.OfType<RoomEntity>().FirstOrDefault(r => s.Drawing.Visible(r) && Geo.Inside(r.Outline, pick.Point)) is { } room)

@@ -37,6 +37,7 @@ internal sealed partial class MainWindow
         Item(file, "New", () => Command("NEW"), "Ctrl+N", icon: "document--add");
         Item(file, "Open…", () => Command("OPEN"), "Ctrl+O", icon: "folder--open");
         Item(file, "Import DWG or DXF…", () => Command("IMPORT"), icon: "upload");
+        Item(file, "Attach drawing underneath…", () => Command("XREF", "Attach"), "XR", icon: "upload");
         file.Items.Add(new MenuFlyoutSeparator());
         Item(file, "Save", () => Command("SAVE"), "Ctrl+S", icon: "save");
         Item(file, "Save as…", () => Command("SAVEAS"), "Ctrl+Shift+S", icon: "save");

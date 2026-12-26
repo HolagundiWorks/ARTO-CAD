@@ -1,0 +1,143 @@
+namespace Arto.Cad;
+
+/// <summary>
+/// A section or elevation drawn from the walls, openings and levels of the plan. It is a drawing of them as they are
+/// when it is made: it is made again after the plan changes.
+/// </summary>
+public static class Elevator
+{
+    private sealed record Opening(double Middle, double Width, double From, double To, bool Window);
+
+    /// <param name="start">One end of the line the view is taken along.</param>
+    /// <param name="end">The other end.</param>
+    /// <param name="towards">A point on the side looked at.</param>
+    /// <param name="at">Where the left end of the ground floor goes.</param>
+    public static List<Entity> Make(Drawing drawing, Pt start, Pt end, Pt towards, Pt at, bool cut, string cutLayer, string seenLayer)
+    {
+        var length = start.DistanceTo(end);
+        if (length <= Geo.Eps) throw new InvalidOperationException("Give two different points along the view.");
+        var u = (end - start).Unit;
+        var v = u.Left * (Pt.Dot(towards - start, u.Left) < 0 ? -1 : 1);
+        // As the person looking sees it, stations grow to the right.
+        if (Pt.Dot(u, new Pt(v.Y, -v.X)) < 0) (start, end, u) = (end, start, u * -1);
+
+        double Units(double mm) => mm * 0.001 / drawing.MetresPerUnit;
+        var floors = drawing.Levels.Where(l => !Levels.IsView(l.Name)).OrderBy(l => l.Elevation).ToList();
+        var storeys = floors.Count == 0 ? [("", 0.0)] : floors.Select(f => (f.Name, f.Elevation)).ToList();
+        var slab = Units(Standards.Height(drawing, "slab"));
+        var made = new List<Entity>();
+        var (low, high, top) = (length, 0.0, 0.0);
+
+        void Line(double a, double z, double b, double y, string layer) =>
+            made.Add(new LineEntity(at + new Pt(a, z), at + new Pt(b, y)) { Layer = layer });
+        void Box(double a, double b, double z, double y, string layer, bool hatched)
+        {
+            if (b - a <= Geo.Eps || y - z <= Geo.Eps) return;
+            Pt[] corners = [at + new Pt(a, z), at + new Pt(b, z), at + new Pt(b, y), at + new Pt(a, y)];
+            made.Add(new PolyEntity(corners.Select(c => new Vertex(c)).ToArray(), true) { Layer = layer });
+            if (hatched) made.Add(new HatchEntity(corners, "ANSI31", Units(60), 0) { Layer = layer });
+        }
+
+        var drawn = 0;
+        for (var i = 0; i < storeys.Count; i++)
+        {
+            var (name, floor) = storeys[i];
+            var walls = drawing.Entities.OfType<WallEntity>()
+                .Where(w => name.Length == 0 || w.Level.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (walls.Count == 0) continue;
+            double Tall(WallEntity wall)
+            {
+                var type = WallTypes.All(drawing).FirstOrDefault(t => t.Code == wall.Type);
+                var usual = i + 1 < storeys.Count ? storeys[i + 1].Item2 - floor - slab : Units(type?.Height > 0 ? type.Height : 3000);
+                // A parapet or compound wall keeps its own low height.
+                return type is { Height: > 0 and < 2000 } ? Units(type.Height) : usual;
+            }
+            List<Opening> Openings(WallEntity wall, Seg stretch) => wall.Openings(drawing)
+                .Where(o => stretch.DistanceTo(o.Middle) <= wall.Thickness / 2 + Geo.Eps).Select(o =>
+                {
+                    var window = o.Opening.Block.StartsWith("WINDOW", StringComparison.Ordinal);
+                    var type = Standards.Find(drawing, window ? Standards.Window : Standards.Door, o.Opening.Code);
+                    if (type is not null && !Placing.Fits(drawing, type, o.Opening)) type = null;
+                    var height = Units(o.Opening.Height > 0 ? o.Opening.Height : type?.Height ?? (window ? 1200 : Standards.Height(drawing, "lintel")));
+                    var sill = !window ? 0 : Units(o.Opening.Sill > 0 ? o.Opening.Sill : type?.Sill ?? Standards.Height(drawing, "sill"));
+                    return new Opening(Pt.Dot(o.Middle - stretch.A, (stretch.B - stretch.A).Unit), o.Width, sill, sill + height, window);
+                }).ToList();
+
+            // What the line cuts through.
+            var (first, last) = (double.MaxValue, double.MinValue);
+            var storey = 0.0;
+            if (cut)
+                foreach (var wall in walls)
+                    foreach (var stretch in wall.Stretches())
+                    {
+                        var across = Math.Abs(Pt.Cross(u, (stretch.B - stretch.A).Unit));
+                        if (across < 0.1) continue;
+                        foreach (var p in Geo.Intersect(new Seg(start, end), stretch))
+                        {
+                            var station = Pt.Dot(p - start, u);
+                            if (station < 0 || station > length || stretch.Param(p) is < 0 or > 1) continue;
+                            var half = wall.Thickness / 2 / across;
+                            var tall = Tall(wall);
+                            storey = Math.Max(storey, tall);
+                            (first, last) = (Math.Min(first, station - half), Math.Max(last, station + half));
+                            var (a, b) = (station - half, station + half);
+                            var along = stretch.Param(p) * stretch.Length;
+                            if (Openings(wall, stretch).FirstOrDefault(o => Math.Abs(o.Middle - along) < o.Width / 2) is { } hole)
+                            {
+                                Box(a, b, floor, floor + Math.Min(hole.From, tall), cutLayer, true);
+                                Box(a, b, floor + hole.To, floor + tall, cutLayer, true);
+                                if (hole.Window) Line(station, floor + hole.From, station, floor + hole.To, seenLayer);
+                            }
+                            else Box(a, b, floor, floor + tall, cutLayer, true);
+                            drawn++;
+                        }
+                    }
+
+            // What is seen beyond: the walls that face the viewer, nearer ones hiding those behind.
+            var covered = new List<(double A, double B)>();
+            var facing = walls.SelectMany(w => w.Stretches().Select(s => (Wall: w, Stretch: s)))
+                .Where(x => Math.Abs(Pt.Cross(u, (x.Stretch.B - x.Stretch.A).Unit)) < 0.1)
+                .Select(x => (x.Wall, x.Stretch, Away: Pt.Dot((x.Stretch.A + x.Stretch.B) * 0.5 - start, v)))
+                .Where(x => x.Away > 0).OrderBy(x => x.Away);
+            foreach (var (wall, stretch, _) in facing)
+            {
+                var (s, t) = (Pt.Dot(stretch.A - start, u), Pt.Dot(stretch.B - start, u));
+                var reach = wall.Thickness / 2;
+                var (from, to) = (Math.Max(0, Math.Min(s, t) - reach), Math.Min(length, Math.Max(s, t) + reach));
+                if (to - from <= Geo.Eps) continue;
+                var tall = Tall(wall);
+                var seen = new List<(double A, double B)> { (from, to) };
+                foreach (var (a, b) in covered)
+                    seen = seen.SelectMany(k => new[] { (k.A, Math.Min(k.B, a)), (Math.Max(k.A, b), k.B) }).Where(k => k.Item2 - k.Item1 > Geo.Eps).ToList();
+                foreach (var (a, b) in seen)
+                {
+                    Box(a, b, floor, floor + tall, seenLayer, false);
+                    foreach (var hole in Openings(wall, stretch))
+                    {
+                        var middle = s + (t >= s ? 1 : -1) * hole.Middle;
+                        Box(Math.Max(a, middle - hole.Width / 2), Math.Min(b, middle + hole.Width / 2), floor + hole.From, floor + hole.To, seenLayer, false);
+                    }
+                    (first, last, storey) = (Math.Min(first, a), Math.Max(last, b), Math.Max(storey, tall));
+                    drawn++;
+                }
+                covered.Add((from, to));
+            }
+
+            if (first > last) continue;
+            // The floor below the storey, and the roof over the topmost.
+            Box(first, last, floor - slab, floor, cutLayer, cut);
+            if (i == storeys.Count - 1) Box(first, last, floor + storey, floor + storey + slab, cutLayer, cut);
+            (low, high, top) = (Math.Min(low, first), Math.Max(high, last), Math.Max(top, floor + storey + slab));
+            made.Add(new TextEntity(at + new Pt(-Units(1500), floor + Units(50)), drawing.TextHeight, 0,
+                $"{(name.Length > 0 ? name.ToUpperInvariant() + " " : "")}{drawing.Format(floor)}") { Layer = seenLayer });
+        }
+        if (drawn == 0) throw new InvalidOperationException(cut
+            ? "That line cuts no walls and sees none. Draw it across walls made with WALL."
+            : "No walls face that line. Draw it outside the building, along the side to be seen.");
+        // The ground.
+        var ground = storeys[0].Item2;
+        Line(low - Units(800), ground - slab, high + Units(800), ground - slab, cutLayer);
+        var group = drawing.FreeGroup();
+        return made.Select(e => e with { Group = group }).ToList();
+    }
+}

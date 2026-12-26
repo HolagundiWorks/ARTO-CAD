@@ -262,3 +262,11 @@ slope), `RAILING`, `COUNTER`, `CABINET` (a run of base, wall or tall units by wi
 - `SCHEDULE` (File > Schedules): openings, finishes, furniture and fixtures, kitchen units, walls, specifications and
   the area statement, listed, placed on the drawing or exported to CSV. The area statement gives carpet and built-up
   areas, coverage, FSI and setbacks from the `BUILTUP` and `PLOTLINE` outlines.
+
+## Sections, elevations and references
+
+- `SECTION` and `ELEVATION`: pick the two ends of the view line, the side you look towards and where the result goes.
+  They are drawn from the walls, doors, windows, wall types and levels, with nearer walls hiding farther ones, as an
+  ordinary group of lines. Make them again after the plan changes. Stairs, roofs and furniture are not yet shown.
+- `XREF` (File > Attach drawing underneath) lays another DXF under this one, grey and locked, at its own coordinates.
+  `XREF Reload` reads it again and `XREF Detach` removes it.

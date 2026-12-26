@@ -17,7 +17,8 @@ public class ScheduleTests
     {
         var s = Run("WALL 0,0 6000,0", "DOOR D1 2000,0 1700,800", "SPEC D1 Flush door");
         var door = s.Drawing.Entities.OfType<InsertEntity>().Single();
-        s.Script([$"TAG #{door.Id}@2000,100 3000,1500 "]);
+        // A click in the doorway itself, clear of the leaf.
+        s.Script(["TAG 2100,0 3000,1500 "]);
         var tag = s.Drawing.Entities.OfType<TagEntity>().Single();
         Assert.Equal("GF-D01\nD1  900 × 2100\nFlush door", tag.Words(s.Drawing));
         var read = Dxf.Read(System.Text.Encoding.UTF8.GetBytes(Dxf.Write(s.Drawing))).Drawing;
