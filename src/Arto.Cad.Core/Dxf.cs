@@ -177,6 +177,8 @@ public static partial class Dxf
                 lines.AddRange(leader.Points.Select(p => string.Create(Invariant, $"P|{p.X:R}|{p.Y:R}")));
                 Words(leader.Text);
             }
+            if (entity is DimEntity { Override.Length: > 0 } worded)
+                foreach (var piece in worded.Override.Chunk(30)) lines.Add("DIMTEXT|" + new string(piece));
             // Extended data strings are short, so writing is cut into pieces. A line break is written as AutoCAD writes it.
             void Words(string value)
             {
@@ -447,6 +449,8 @@ public static partial class Dxf
             var source = string.Concat(own.Where(l => l.StartsWith("SOURCE|", StringComparison.Ordinal)).Select(l => l[7..]));
             var floor = own.FirstOrDefault(l => l.StartsWith("LEVEL|", StringComparison.Ordinal))?[6..] ?? "";
             entity = entity with { Layer = layer, Tags = tags, Source = source, Level = floor };
+            if (entity is DimEntity dimension)
+                entity = dimension with { Override = string.Concat(own.Where(l => l.StartsWith("DIMTEXT|", StringComparison.Ordinal)).Select(l => l[8..])) };
             if (entity is InsertEntity placed && own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["MARK", _, _]) is { } mark)
                 entity = placed with { Code = mark[1], Number = (int)Parse(mark[2]) };
             // A downward extrusion stores the object mirrored in X.

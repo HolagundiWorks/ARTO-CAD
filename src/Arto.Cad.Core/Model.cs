@@ -212,6 +212,8 @@ public sealed record InsertEntity(string Block, Pt At, double ScaleX = 1, double
 /// <summary>A linear dimension. <see cref="Mode"/> is H, V or A (aligned); <see cref="Line"/> is a point on the dimension line.</summary>
 public sealed record DimEntity(Pt A, Pt B, Pt Line, string Mode, double Height) : Entity, IAnnotation
 {
+    /// <summary>Words shown in place of the measured size, where &lt;&gt; stands for it; empty shows the size.</summary>
+    public string Override { get; init; } = "";
     public (Pt From, Pt To, Pt Along) Frame()
     {
         var along = Mode switch { "H" => new Pt(1, 0), "V" => new Pt(0, 1), _ => (B - A).Unit };
@@ -235,7 +237,7 @@ public sealed record DimEntity(Pt A, Pt B, Pt Line, string Mode, double Height) 
         var angle = along.Angle;
         if (Math.Cos(angle) < -1e-6 || Math.Abs(Math.Cos(angle)) <= 1e-6 && Math.Sin(angle) < 0) angle += Math.PI;
         yield return new TextEntity((a + b) * 0.5 + Pt.Polar(angle, 1).Left * (Height * 0.3), Height, angle,
-            drawing.Format(Value), 1) { Layer = Layer };
+            Override.Length > 0 ? Override.Replace("<>", drawing.Format(Value)) : drawing.Format(Value), 1) { Layer = Layer };
     }
 
     public override string Kind => "DIMENSION";

@@ -197,6 +197,8 @@ internal sealed partial class MainWindow : Window
 
         input.TextChanged += (_, _) => Typed();
         root.PreviewKeyDown += Key;
+        input.TextChanged += (_, _) => canvas.Typed = input.Text;
+        canvas.EditText += async id => { await TextDialog.Show(session, id, root.XamlRoot); Refresh(); };
         StartClipboard();
     }
 
@@ -282,7 +284,7 @@ internal sealed partial class MainWindow : Window
             && FocusManager.GetFocusedElement(root.XamlRoot) is TextBox box && box != input) return;
         // In the menu or the layer panel, keys do what they do there; only Esc and shortcuts reach the drawing.
         if (!ReferenceEquals(FocusManager.GetFocusedElement(root.XamlRoot), input) && !control
-            && args.Key is not (VirtualKey.Escape or VirtualKey.F2 or VirtualKey.F3 or VirtualKey.F8)) return;
+            && args.Key is not (VirtualKey.Escape or VirtualKey.F2 or VirtualKey.F3 or VirtualKey.F8 or VirtualKey.F10 or VirtualKey.F11)) return;
         var handled = true;
         switch (args.Key)
         {
@@ -293,6 +295,11 @@ internal sealed partial class MainWindow : Window
                 canvas.CancelWindow();
                 if (agent.Busy) { agent.Stop(); session.Say("AI stopped."); }
                 session.Cancel();
+                break;
+            // After a length, Tab goes on to the angle.
+            case VirtualKey.Tab when !control && session.Current is { From: not null, Kind: Ask.Point } && input.Text.Length > 0 && !input.Text.Contains('<'):
+                input.Text += "<";
+                input.SelectionStart = input.Text.Length;
                 break;
             case VirtualKey.Tab when !control && !Down(VirtualKey.Shift):
                 if (input.Text.Length == 0) asking = !asking;
@@ -306,6 +313,8 @@ internal sealed partial class MainWindow : Window
             case VirtualKey.F2: expanded = !expanded; Refresh(); break;
             case VirtualKey.F3: session.OSnap = !session.OSnap; Refresh(); break;
             case VirtualKey.F8: session.Ortho = !session.Ortho; Refresh(); break;
+            case VirtualKey.F10: session.Polar = !session.Polar; if (session.Polar) session.Ortho = false; Refresh(); break;
+            case VirtualKey.F11: session.ObjectTracking = !session.ObjectTracking; Refresh(); break;
             case VirtualKey.Up or VirtualKey.Down when typed.Count > 0:
                 recall = Math.Clamp(recall + (args.Key == VirtualKey.Up ? -1 : 1), 0, typed.Count);
                 input.Text = recall < typed.Count ? typed[recall] : "";

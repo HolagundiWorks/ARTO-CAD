@@ -75,6 +75,7 @@ internal sealed partial class DrawingCanvas : UserControl
             boxFrom = null;
             root.ReleasePointerCaptures();
             panFrom = null;
+            ReleaseGrip(args.GetCurrentPoint(root).Position);
             // Dragged: the box closes on release. A click leaves it open for a second click.
             if (window is not { } first || from is not { } start) return;
             var at = args.GetCurrentPoint(root).Position;
@@ -148,7 +149,11 @@ internal sealed partial class DrawingCanvas : UserControl
         {
             var tolerance = PickHalf / view.Scale;
             var selecting = session.Current is null or { Kind: Ask.Objects };
-            if (window is { } first)
+            if (window is null && PressAids(at.Position, tolerance))
+            {
+                if (gripFrom is not null) root.CapturePointer(args.Pointer);
+            }
+            else if (window is { } first)
             {
                 session.PickBox(first, cursor);
                 window = null;
@@ -204,6 +209,7 @@ internal sealed partial class DrawingCanvas : UserControl
                 var s = view.ToScreen(new DrawingPoint(p.X, p.Y));
                 return new((float)s.X, (float)s.Y);
             }
+            DrawAids(canvas, Screen);
             if (window is { } first)
             {
                 var a = Screen(first);
@@ -232,7 +238,7 @@ internal sealed partial class DrawingCanvas : UserControl
                     canvas.DrawLine(mark.X, mark.Y - 24, mark.X, mark.Y + 24, paint);
                 }
                 if (asked is null or Ask.Objects or Ask.Object) canvas.DrawRect(mark.X - PickHalf, mark.Y - PickHalf, 2 * PickHalf, 2 * PickHalf, paint);
-                if (snap.Length > 0)
+                if (snap.Length > 0 && snap is not ("polar" or "track"))
                 {
                     paint.Color = Renderer.Color(2);
                     paint.StrokeWidth = 2;

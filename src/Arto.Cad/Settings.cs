@@ -12,6 +12,8 @@ internal sealed partial class Settings : UserControl
     private readonly ToggleButton ortho = Toggle("ortho", "Ortho", "Ortho (F8)");
     private readonly ToggleButton snap = Toggle("snap", "Snap", "Object snap (F3)");
     private readonly ToggleButton weights = Toggle("weights", "Weights", "Show line weights");
+    private readonly ToggleButton polar = Toggle("cross", "Polar", "Polar tracking (F10)");
+    private readonly ToggleButton track = Toggle("link", "Track", "Object snap tracking (F11)");
     private readonly DropDownButton units = new() { Height = 24, MinWidth = 0, Padding = new(8, 0, 8, 0) };
     private readonly List<(ToggleMenuFlyoutItem Item, string Mode)> points = [];
     private readonly List<(ToggleMenuFlyoutItem Item, string Unit)> unitItems = [];
@@ -21,7 +23,10 @@ internal sealed partial class Settings : UserControl
     {
         this.session = session;
         FontSize = TextSizes.Body;
-        ortho.Click += (_, _) => { session.Ortho = ortho.IsChecked == true; changed(); };
+        // Ortho and polar tracking are two ways to hold a direction, so one puts the other off.
+        ortho.Click += (_, _) => { session.Ortho = ortho.IsChecked == true; if (session.Ortho) session.Polar = false; changed(); };
+        polar.Click += (_, _) => { session.Polar = polar.IsChecked == true; if (session.Polar) session.Ortho = false; changed(); };
+        track.Click += (_, _) => { session.ObjectTracking = track.IsChecked == true; changed(); };
         snap.Click += (_, _) => { session.OSnap = snap.IsChecked == true; changed(); };
         weights.Click += (_, _) => { session.ShowWeights = weights.IsChecked == true; changed(); };
 
@@ -68,13 +73,15 @@ internal sealed partial class Settings : UserControl
         units.Flyout = chosen;
 
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        foreach (var control in new FrameworkElement[] { ortho, snap, choose, weights, units }) row.Children.Add(control);
+        foreach (var control in new FrameworkElement[] { ortho, polar, snap, choose, track, weights, units }) row.Children.Add(control);
         Content = row;
     }
 
     public void Refresh()
     {
         ortho.IsChecked = session.Ortho;
+        polar.IsChecked = session.Polar && !session.Ortho;
+        track.IsChecked = session.ObjectTracking;
         snap.IsChecked = session.OSnap;
         weights.IsChecked = session.ShowWeights;
         foreach (var (item, mode) in points) item.IsChecked = session.Snaps.Contains(mode);

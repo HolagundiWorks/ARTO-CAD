@@ -208,3 +208,13 @@ turns the rectangle. Scripts give places, as before.
 **Edit** has Cut (`Ctrl+X`), Copy (`Ctrl+C`), Paste (`Ctrl+V`), Paste to original coordinates, Erase and Select all
 (`Ctrl+A`). The commands are `CUTCLIP`, `COPYCLIP`, `PASTECLIP` and `PASTEORIG`. Paste puts the lower left corner of
 what was copied at the point picked, and works between ARTO CAD windows.
+
+## Direct editing and aids
+
+- The object under the pointer is highlighted. Selected objects have blue grips: drag one, or click it and click its new
+  place. Snaps and typed coordinates work.
+- Polar tracking (`F10`) holds the pointer to 45 degree steps. Object snap tracking (`F11`) lines it up with the last
+  two snap points passed over.
+- While a point is asked for, its length and angle are shown at the pointer. Type a length, press `Tab`, type the angle.
+- Double-click text, a leader, a dimension or an annotation symbol to change its words, or use `TEXTEDIT` (`ED`). In a
+  dimension, `<>` stands for the measured size.

@@ -122,9 +122,14 @@ public sealed partial class Session
             return;
         }
         last = command.Name;
-        Say($"Command: {command.Name}");
+        Begin(command.Name, command.Run(this));
+    }
+
+    private void Begin(string name, IEnumerable<Prompt> steps)
+    {
+        Say($"Command: {name}");
         before = Drawing.Snapshot();
-        running = command.Run(this).GetEnumerator();
+        running = steps.GetEnumerator();
         Advance();
     }
 
@@ -159,6 +164,11 @@ public sealed partial class Session
         running?.Dispose();
         running = null;
         Selection.Clear();
+        acquired.Clear();
+        Guides.Clear();
+        // A grip edit leaves its object selected.
+        if (keptSelection is not null) Selection.AddRange(keptSelection.Where(id => Drawing.Find(id) is not null));
+        keptSelection = null;
         if (before is { } snapshot && snapshot.Version != Drawing.Version) Remember(snapshot);
         before = null;
     }
@@ -214,9 +224,9 @@ public sealed partial class Session
                 Fail($"Choose {string.Join(" or ", prompt.Keywords)}.");
                 return;
             case Ask.Point:
-                // As in AutoCAD, a size typed for a second corner is measured from the first; #x,y is a place on the drawing.
+                // As in AutoCAD, what is typed for a second corner, or as length<angle, is measured from the first; #x,y is a place.
                 var typed = text.StartsWith('#') ? text[1..]
-                    : prompt.Offsets && !scripting && !text.StartsWith('@') && (text.Contains(',') || text.Contains('<')) ? "@" + text : text;
+                    : !scripting && !text.StartsWith('@') && prompt.From is not null && (text.Contains('<') || prompt.Offsets && text.Contains(',')) ? "@" + text : text;
                 if (ParsePoint(typed, prompt.From) is not { } point) { Fail("Point: x,y or @dx,dy or @length<angle."); return; }
                 prompt.Point = point;
                 break;
@@ -365,15 +375,6 @@ public sealed partial class Session
     }
 
     /// <summary>Applies object snap, then ortho, to the raw cursor point.</summary>
-    public (Pt Point, string Snap) Resolve(Pt raw, double tolerance)
-    {
-        var picking = Current?.Kind is Ask.Point or Ask.Distance;
-        if (picking && OSnap && Snapped(raw, tolerance) is { } snapped) return snapped;
-        if (picking && Ortho && Current!.From is { } from)
-            raw = Math.Abs(raw.X - from.X) >= Math.Abs(raw.Y - from.Y) ? raw with { Y = from.Y } : raw with { X = from.X };
-        return (raw, "");
-    }
-
     private (Pt Point, string Snap)? Snapped(Pt raw, double tolerance)
     {
         bool Wanted(string kind) => Snaps.Contains(kind switch

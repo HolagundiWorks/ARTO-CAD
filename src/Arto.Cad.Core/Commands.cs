@@ -44,6 +44,7 @@ public static partial class Commands
         new("TEXT", ["T", "DT", "DTEXT"], "point height angle text", Text),
         new("MTEXT", ["MT"], "corner width text… (\\P breaks a line)", MText),
         // Modify
+        new("TEXTEDIT", ["ED", "DDEDIT"], "object new-text", TextEditCommand),
         new("ERASE", ["E"], "objects ⏎", Erase),
         new("COPYCLIP", [], "objects ⏎ (Ctrl+C)", CopyClip),
         new("CUTCLIP", [], "objects ⏎ (Ctrl+X)", CutClip),
@@ -96,7 +97,8 @@ public static partial class Commands
         // Session
         new("UNDO", ["U"], "", s => Do(() => { if (!s.Undo()) s.Say("Nothing to undo."); })),
         new("REDO", [], "", s => Do(() => { if (!s.Redo()) s.Say("Nothing to redo."); })),
-        new("ORTHO", [], "F8", s => Do(() => { s.Ortho = !s.Ortho; s.Say($"Ortho {(s.Ortho ? "on" : "off")}"); })),
+        new("ORTHO", [], "F8", s => Do(() => { s.Ortho = !s.Ortho; if (s.Ortho) s.Polar = false; s.Say($"Ortho {(s.Ortho ? "on" : "off")}"); })),
+        new("POLAR", [], "F10", s => Do(() => { s.Polar = !s.Polar; if (s.Polar) s.Ortho = false; s.Say($"Polar tracking {(s.Polar ? "on" : "off")}"); })),
         new("LWDISPLAY", ["LWT"], "show line weights on screen", s => Do(() => { s.ShowWeights = !s.ShowWeights; s.Say($"Line weights {(s.ShowWeights ? "shown" : "hidden")}"); })),
         new("OSNAP", ["OS"], "object snap window; in scripts END,MID,CEN,QUA,INT,INS,PER,NEA or ON/OFF (F3)",
             s => s.Scripting ? SnapSettings(s) : Do(() => s.Request("OSNAP", "")), true),
