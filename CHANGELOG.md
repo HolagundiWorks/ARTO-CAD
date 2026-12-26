@@ -44,3 +44,4 @@
 - The app icon is the black mark alone, with no background.
 - XLINE draws construction lines, SIZING sizes text and dimensions for printing (Compact, Cozy, Regular), and the discipline tabs have a row under the menu.
 - A rounded frame holds the drawing, its tabs and the side panes, and corners are 8 px across the app.
+- The command bar and its history float, half clear, over the foot of the drawing.

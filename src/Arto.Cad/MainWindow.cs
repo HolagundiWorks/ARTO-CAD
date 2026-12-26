@@ -12,7 +12,7 @@ using Windows.System;
 
 namespace Arto.Cad;
 
-/// <summary>The whole app: a menu bar, model space, the command history, the command bar and one line of status. No tool bars.</summary>
+/// <summary>The whole app: a menu bar, model space with the history and command bar floating on it, and one line of status. No tool bars.</summary>
 internal sealed partial class MainWindow : Window
 {
     private readonly Session session = new(Drawing.New());
@@ -105,12 +105,22 @@ internal sealed partial class MainWindow : Window
         AutomationProperties.SetName(history, "Command history");
         AutomationProperties.SetLiveSetting(prompt, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
 
-        // The light Carbon surfaces come from the shared theme.
+        // The history and the command line float over the foot of the drawing, which shows through them.
         var bar = (Border)Microsoft.UI.Xaml.Markup.XamlReader.Load("""
             <Border xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    Background="{ThemeResource EstiBackground}" BorderBrush="{ThemeResource EstiBorder}"
-                    BorderThickness="0" Padding="8,2,8,2" />
+                    BorderBrush="{ThemeResource EstiBorder}" BorderThickness="1" CornerRadius="8" Padding="8"
+                    Margin="8" MaxWidth="800" VerticalAlignment="Bottom" />
             """);
+        // Half clear, except under a contrast theme, where text needs its ground.
+        var seeThrough = !new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast;
+        SolidColorBrush Veil() => new(Microsoft.UI.Colors.White) { Opacity = 0.5 };
+        if (seeThrough)
+        {
+            bar.Background = Veil();
+            foreach (var state in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused" })
+                input.Resources[state] = Veil();
+        }
+        else bar.Background = (Brush)resources["EstiBackground"];
         var line = new Grid { ColumnSpacing = 8 };
         line.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         line.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
@@ -128,7 +138,6 @@ internal sealed partial class MainWindow : Window
         foot.Children.Add(status);
         Grid.SetColumn(settingsBar, 1);
         foot.Children.Add(settingsBar);
-        stack.Children.Add(foot);
         bar.Child = stack;
 
         root.RowDefinitions.Add(new() { Height = GridLength.Auto });
@@ -163,6 +172,8 @@ internal sealed partial class MainWindow : Window
         drawing.Children.Add(head);
         Grid.SetRow(canvas, 1);
         drawing.Children.Add(canvas);
+        Grid.SetRow(bar, 1);
+        drawing.Children.Add(bar);
         var levels = new ScrollViewer
         {
             Content = levelTabs, HorizontalScrollMode = ScrollMode.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -183,8 +194,9 @@ internal sealed partial class MainWindow : Window
         }
         Grid.SetRow(frame, 1);
         root.Children.Add(frame);
-        Grid.SetRow(bar, 2);
-        root.Children.Add(bar);
+        foot.Margin = new(8, 2, 8, 2);
+        Grid.SetRow(foot, 2);
+        root.Children.Add(foot);
         root.RequestedTheme = ElementTheme.Light;
         Content = root;
 
