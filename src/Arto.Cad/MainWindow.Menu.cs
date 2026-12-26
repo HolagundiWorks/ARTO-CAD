@@ -60,6 +60,23 @@ internal sealed partial class MainWindow
         Item(build, "Column grid", () => Command("GRID"), "GR");
         Item(build, "Column", () => Command("COLUMN"), "COL");
 
+        var symbols = Add("Library");
+        foreach (var group in Arto.Cad.Library.Names.GroupBy(Arto.Cad.Library.Group))
+        {
+            var sub = new MenuFlyoutSubItem { Text = Arto.Cad.Library.Groups[group.Key].Title };
+            foreach (var name in group)
+            {
+                var item = new MenuFlyoutItem { Text = name[(name.IndexOf('-') + 1)..] };
+                item.Click += (_, _) =>
+                {
+                    Command("LIBRARY", name);
+                    input.Focus(Microsoft.UI.Xaml.FocusState.Programmatic);
+                };
+                sub.Items.Add(item);
+            }
+            symbols.Items.Add(sub);
+        }
+
         var hatch = Add("Hatch");
         string[] names = ["Diagonal (ANSI31)", "Cross (ANSI37)", "Tiles or grid", "Brickwork", "Sand", "Concrete", "Solid"];
         foreach (var (pattern, name) in HatchEntity.Patterns.Zip(names))

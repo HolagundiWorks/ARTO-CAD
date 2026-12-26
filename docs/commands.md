@@ -22,7 +22,7 @@ dotnet build ArtoCad.slnx
 
 | Work | Commands and short forms |
 | --- | --- |
-| Building | WALL `WA`, DOOR `DR`, WINDOW `WIN`, GRID `GR`, COLUMN `COL`, LEVEL `LVL`, LEVELMARK `LM`, STAIR `ST` |
+| Building | WALL `WA`, DOOR `DR`, WINDOW `WIN`, GRID `GR`, COLUMN `COL`, LEVEL `LVL`, LEVELMARK `LM`, STAIR `ST`, LIBRARY `LIB` |
 | Draw | LINE `L`, PLINE `PL`, RECTANG `REC`, CIRCLE `C`, ARC `A`, ELLIPSE `EL`, TEXT `T`, MTEXT `MT`, HATCH `H` |
 | Change | ERASE `E`, MOVE `M`, COPY `CO`, ROTATE `RO`, SCALE `SC`, MIRROR `MI`, OFFSET `O`, TRIM `TR`, EXTEND `EX`, FILLET `F`, CHAMFER `CHA`, STRETCH `S`, ARRAY `AR`, JOIN `J`, EXPLODE `X`, MATCHPROP `MA` |
 | Blocks | BLOCK `B`, INSERT `I` |
@@ -47,6 +47,12 @@ dotnet build ArtoCad.slnx
 
 `STAIR` draws a straight flight or a dog-leg with risers of at most 175 mm and treads of 250 mm. The rise is the height to
 **the next level**, or 3000 mm in a drawing without levels. Check the result against the building rules that apply.
+
+## Symbol library
+
+`LIBRARY` places the furniture, plumbing, electrical, air conditioning and interior symbols that come with ARTO CAD, by
+name (`LIBRARY FURN-DoubleBed`) or from the Library menu. The point is the middle of the symbol; **Rotate** turns it.
+`LIBRARY ?` lists them. See [ATTRIBUTION.md](../ATTRIBUTION.md).
 
 ## Levels
 

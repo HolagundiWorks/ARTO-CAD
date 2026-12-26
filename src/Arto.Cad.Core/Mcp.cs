@@ -22,7 +22,9 @@ public sealed class Mcp(Func<Session> session, SkiaSharp.SKTypeface? font = null
           GRID 0,0 3x4000 3000,4500                  (column grid: bay widths along X, then along Y)
           COLUMN Size 230 450 Grid                   (a column at every grid intersection; or give centre points)
           LEVEL New First 3000 / LEVEL Set Ground / LEVEL Copy First / LEVEL Trace Ground   (floors; only the current one is edited)
-          STAIR R 3000 W 1200 Dogleg 0,0 1,0         (rise, width, right-hand corner of the first step, direction of climbing)
+          STAIR R 3000 W 1200 Dogleg 2000,500 @1,0  (rise, width, right-hand corner of the first step, direction of climbing)
+          LIBRARY ?                                  (lists the symbols: furniture, plumbing, electrical, HVAC, interior)
+          LIBRARY FURN-DoubleBed Rotate 90 2000,1500 (places a symbol, centred on the point)
           LAYER Set A-WALL
           RECTANG 0,0 @6000,4000
           OFFSET 230 #12 100,100        (distance, object, a point on the side)

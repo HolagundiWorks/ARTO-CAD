@@ -10,7 +10,7 @@ public static class LayerMap
     [
         new("0", 7), new("A-WALL", 7), new("A-DOOR", 2), new("A-GLAZ", 4), new("A-COLS", 1), new("A-FLOR", 8),
         new("A-FURN", 6), new("A-ANNO-TEXT", 3), new("A-ANNO-DIMS", 5), new("A-ANNO-PATT", 9),
-        new("A-GRID", 8, LineType: "CENTER"), new("A-STRS", 2), new("A-ROOF", 1), new("A-CLNG", 3), new("A-ROOM", 3),
+        new("A-GRID", 8, LineType: "CENTER"), new("A-GRID-IDEN", 8), new("A-STRS", 2), new("A-ROOF", 1), new("A-CLNG", 3), new("A-ROOM", 3),
         new("A-ELEV", 4), new("A-SECT", 1), new("A-LIFT", 2), new("A-DEMO", 1, LineType: "DASHED"), new("A-EXIST", 8),
         new("A-ANNO-TTLB", 7), new("S-COLS", 1), new("S-BEAM", 30, LineType: "HIDDEN"), new("S-FOOT", 30),
         new("E-LITE", 6), new("E-POWR", 2), new("P-FIXT", 6), new("P-PIPE", 4), new("M-HVAC", 140),

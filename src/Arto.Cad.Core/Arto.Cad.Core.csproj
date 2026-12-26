@@ -6,4 +6,7 @@
     <PackageReference Include="ACadSharp" />
     <PackageReference Include="SkiaSharp" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Library\*.dxf" LogicalName="library/%(Filename).dxf" />
+  </ItemGroup>
 </Project>

@@ -19,7 +19,7 @@ public class LevelTests
     public void The_first_level_takes_the_drawing_and_the_grid_stays_on_every_level()
     {
         var session = Run("GRID 0,0 4000 3000", "LINE 0,0 1000,0", "", "LEVEL New Ground 0", "LEVEL New First 3000");
-        var grid = session.Drawing.Entities.Count(e => e.Layer == "A-GRID");
+        var grid = session.Drawing.Entities.Count(e => e.Layer.StartsWith("A-GRID", StringComparison.Ordinal));
         Assert.Equal("First", session.Drawing.CurrentLevel);
         Assert.Equal(grid, Shown(session));
         Assert.True(session.Script(["CIRCLE 0,0 100"]).Ok);

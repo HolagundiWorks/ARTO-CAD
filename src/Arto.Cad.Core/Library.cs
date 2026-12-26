@@ -1,0 +1,43 @@
+namespace Arto.Cad;
+
+/// <summary>The symbols that come with ARTO CAD, kept as DXF files and loaded into a drawing as blocks.</summary>
+public static class Library
+{
+    private const string Prefix = "library/";
+
+    /// <summary>Names such as FURN-Sofa3, grouped by what comes before the hyphen.</summary>
+    public static IReadOnlyList<string> Names { get; } = typeof(Library).Assembly.GetManifestResourceNames()
+        .Where(n => n.StartsWith(Prefix, StringComparison.Ordinal))
+        .Select(n => n[Prefix.Length..^4]).Order(StringComparer.OrdinalIgnoreCase).ToArray();
+
+    public static readonly IReadOnlyDictionary<string, (string Title, string Layer)> Groups = new Dictionary<string, (string, string)>
+    {
+        ["FURN"] = ("Furniture", "A-FURN"), ["INTR"] = ("Interior", "A-FURN"), ["PLMB"] = ("Plumbing", "P-FIXT"),
+        ["ELEC"] = ("Electrical", "E-LITE"), ["HVAC"] = ("Air conditioning and ventilation", "M-HVAC")
+    };
+
+    public static string Group(string name) => name.Split('-')[0];
+
+    /// <summary>A full name, or the part after the hyphen when only one symbol has it.</summary>
+    public static string? Find(string wanted) =>
+        Names.FirstOrDefault(n => n.Equals(wanted, StringComparison.OrdinalIgnoreCase))
+        ?? (Names.Where(n => n[(n.IndexOf('-') + 1)..].Equals(wanted, StringComparison.OrdinalIgnoreCase)).Take(2).ToList() is [var only] ? only : null);
+
+    /// <summary>The symbol as a block in the drawing's units, with its base at its middle.</summary>
+    public static Block Load(Drawing drawing, string name)
+    {
+        using var stream = typeof(Library).Assembly.GetManifestResourceStream($"{Prefix}{name}.dxf")
+            ?? throw new InvalidOperationException($"There is no symbol {name}.");
+        using var bytes = new MemoryStream();
+        stream.CopyTo(bytes);
+        var source = Dxf.Read(bytes.ToArray()).Drawing;
+        var parts = source.Entities.SelectMany(e => e is InsertEntity insert ? insert.Contents(source) : [e]).ToList();
+        var points = parts.SelectMany(e => Geo.Flatten(e.Curves(source))).ToList();
+        if (points.Count == 0) throw new InvalidOperationException($"The symbol {name} is empty.");
+        var factor = source.MetresPerUnit / drawing.MetresPerUnit;
+        var middle = new Pt((points.Min(p => p.X) + points.Max(p => p.X)) / 2, (points.Min(p => p.Y) + points.Max(p => p.Y)) / 2);
+        var scale = Xf.Scale(default, factor);
+        // Everything goes on layer 0, so that it takes the layer of where it is placed.
+        return new(default, parts.Select((e, i) => e.Apply(Xf.Move(default(Pt) - middle)).Apply(scale) with { Id = -i - 1, Layer = "0" }).ToArray());
+    }
+}

@@ -36,13 +36,15 @@ public static partial class Commands
 
         var layer = EnsureLayer(s, "A-GRID", 8, "CENTER");
         var level = s.Drawing.Levels.Count > 0 ? Drawing.EveryLevel : "";
+        // The bubbles have a layer of their own, so that they are not dashed like the axes.
+        var marks = EnsureLayer(s, "A-GRID-IDEN", 8);
         var (extend, radius) = (1500 * mm, 300 * mm);
         void Axis(Pt from, Pt to, string mark)
         {
             s.Drawing.Add(new LineEntity(from, to) { Layer = layer, Level = level });
             var bubble = from - (to - from).Unit * radius;
-            s.Drawing.Add(new CircleEntity(bubble, radius) { Layer = layer, Level = level });
-            s.Drawing.Add(new TextEntity(bubble - new Pt(0, radius * 0.55), radius * 1.1, 0, mark, 1) { Layer = layer, Level = level });
+            s.Drawing.Add(new CircleEntity(bubble, radius) { Layer = marks, Level = level });
+            s.Drawing.Add(new TextEntity(bubble - new Pt(0, radius * 0.55), radius * 1.1, 0, mark, 1) { Layer = marks, Level = level });
         }
         if (xs.Length > 1)
             for (var i = 0; i < xs.Length; i++)
@@ -113,5 +115,53 @@ public static partial class Commands
         if (s.Drawing.Layers.FirstOrDefault(l => l.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } existing) return existing.Name;
         s.Drawing.SetLayer(new(name, color, LineType: lineType));
         return name;
+    }
+}
+
+public static partial class Commands
+{
+    private static IEnumerable<Prompt> LibraryBlock(Session s)
+    {
+        string name;
+        while (true)
+        {
+            var which = new Prompt(Ask.Text, "Symbol name, or ? to list them", "?");
+            yield return which;
+            if (which.Entered) yield break;
+            if (which.Keyword == "?")
+            {
+                foreach (var group in Library.Names.GroupBy(Library.Group))
+                    s.Say($"{Library.Groups.GetValueOrDefault(group.Key, (Title: group.Key, Layer: "")).Title}: {string.Join(", ", group)}");
+                continue;
+            }
+            if (Library.Find(which.Text) is { } found) { name = found; break; }
+            if (s.Scripting) throw new InvalidOperationException($"There is no symbol {which.Text}. LIBRARY ? lists them.");
+            s.Say($"There is no symbol {which.Text}. Type ? to list them.");
+        }
+
+        var block = s.Drawing.Blocks.GetValueOrDefault(name) ?? Library.Load(s.Drawing, name);
+        var standard = Library.Groups.GetValueOrDefault(Library.Group(name), (Title: name, Layer: "A-FURN")).Layer;
+        var rotation = 0.0;
+        InsertEntity Make(Pt at) => new(name, at, 1, 1, rotation);
+        while (true)
+        {
+            var at = new Prompt(Ask.Point, $"Specify where to place {name}", "Rotate")
+            {
+                // The block is in the drawing while it is being placed, so that the ghost can be drawn.
+                Preview = p => { s.Drawing.Blocks.TryAdd(name, block); return [Make(p)]; }
+            };
+            yield return at;
+            if (at.Entered) yield break;
+            if (at.Keyword == "Rotate")
+            {
+                var angle = new Prompt(Ask.Distance, "Specify rotation in degrees");
+                yield return angle;
+                if (!angle.Entered) rotation = angle.Value * Math.PI / 180;
+                continue;
+            }
+            s.Drawing.Blocks.TryAdd(name, block);
+            var layer = EnsureLayer(s, standard, standard == "A-FURN" ? 6 : 4);
+            s.Drawing.Add(Make(at.Point) with { Layer = layer });
+        }
     }
 }

@@ -18,7 +18,8 @@ public class StructureTests
         var session = Run("GRID 0,0 2x4000 3000,5000");
         var lines = session.Drawing.Entities.OfType<LineEntity>().ToList();
         Assert.Equal(6, lines.Count);
-        Assert.All(session.Drawing.Entities, e => Assert.Equal("A-GRID", e.Layer));
+        Assert.All(lines, e => Assert.Equal("A-GRID", e.Layer));
+        Assert.All(session.Drawing.Entities.Except(lines), e => Assert.Equal("A-GRID-IDEN", e.Layer));
         Assert.Contains(lines, l => l.A == new Pt(8000, -1500) && l.B == new Pt(8000, 9500));
         Assert.Contains(lines, l => l.A == new Pt(-1500, 8000) && l.B == new Pt(9500, 8000));
         Assert.Equal(["1", "2", "3", "A", "B", "C"], session.Drawing.Entities.OfType<TextEntity>().Select(t => t.Text));
