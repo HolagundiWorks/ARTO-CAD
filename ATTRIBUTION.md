@@ -84,3 +84,20 @@ Innerscene Drawing Library. They came here through MynaCAD, which read each lice
 | `PLMB-UtilitySink.dxf` | CC0 1.0 | https://www.innerscene.com/tools/library/drawings/utility-sink-plan-plumbing-and-hvac-cad-symbol-e38441c3 |
 | `PLMB-WallBasin.dxf` | CC0 1.0 | https://www.innerscene.com/tools/library/drawings/wall-basin-plan-plumbing-and-hvac-cad-symbol-7e5accba |
 | `PLMB-WallHungWc.dxf` | CC0 1.0 | https://www.innerscene.com/tools/library/drawings/wall-hung-wc-plan-plumbing-and-hvac-cad-symbol-850c442c |
+
+These symbols were also drawn for ARTO CAD and are under its licence, along with every `PEOP-` and `ELVN-` symbol:
+`ELEC-CeilingFan`, `ELEC-FloorLamp`, `ELEC-PendantLight`, `ELEC-TableLamp`, `ELEC-WallLight`, `ELVN-ArmchairFront`, 
+`ELVN-BarStool`, `ELVN-BasinPedestal`, `ELVN-BathtubSide`, `ELVN-BedFront`, `ELVN-BedSide`, `ELVN-Bookshelf`, 
+`ELVN-ChairFront`, `ELVN-ChairSide`, `ELVN-CoffeeTable`, `ELVN-DiningSet`, `ELVN-DoorFlush`, `ELVN-DoorFourPanel`, 
+`ELVN-DoorTwoPanel`, `ELVN-LampFloor`, `ELVN-LampPendant`, `ELVN-MirrorRect`, `ELVN-MirrorRound`, `ELVN-Nightstand`, 
+`ELVN-PedestalTable`, `ELVN-PlantPot`, `ELVN-Shower`, `ELVN-SofaFront2`, `ELVN-SofaFront3`, `ELVN-SofaSide`, 
+`ELVN-TowelRail`, `ELVN-Tree`, `ELVN-VanityDouble`, `ELVN-Wardrobe`, `ELVN-WcFront`, `ELVN-WcSide`, 
+`ELVN-WindowCurtains`, `FURN-BarStool`, `FURN-Bookshelf`, `FURN-BunkBed`, `FURN-Crib`, `FURN-CurvedSofa`, 
+`FURN-DiningTable6`, `FURN-DiningTable8`, `FURN-DiningTableBench`, `FURN-DoubleBedSideTables`, 
+`FURN-KingBedSideTables`, `FURN-LSofa`, `FURN-LoungeChair`, `FURN-Nightstand`, `FURN-Ottoman`, `FURN-OvalCoffeeTable`, 
+`FURN-QueenBed`, `FURN-RoundRug`, `FURN-RoundTable2`, `FURN-RoundTable4`, `FURN-RoundTable6`, `FURN-Rug`, 
+`FURN-ShoeRack`, `FURN-SquareCoffeeTable`, `FURN-Stool`, `FURN-StudyDesk`, `FURN-TubChair`, `FURN-TvUnit`, 
+`FURN-Wardrobe3Door`, `FURN-Wardrobe4Door`, `PEOP-ElevationChild`, `PEOP-ElevationSitting`, `PEOP-ElevationStanding`, 
+`PEOP-ElevationWalking`, `PEOP-PlanPair`, `PEOP-PlanSitting`, `PEOP-PlanStanding`, `PEOP-PlanWalking`, 
+`PLMB-CounterBasin`, `PLMB-Dishwasher`, `PLMB-DoubleVanity`, `PLMB-FreestandingBath`, `PLMB-Fridge`, `PLMB-Hob2`, 
+`PLMB-Hob4`, `PLMB-KitchenSinkDrainer`, `PLMB-SquareShower`, `PLMB-WashingMachine`.

@@ -217,7 +217,8 @@ internal sealed partial class RightPane : UserControl
             ("door", "Doors", ["DOOR"]), ("window", "Windows", ["WIND"]),
             ("electrical", "Electrical", ["ELEC"]), ("plumbing", "Plumbing", ["PLMB"]),
             ("furniture", "Furniture and vehicles", ["FURN", "VEHC"]), ("landscape", "Landscape", ["TREE", "PALM", "SHRB", "PERN", "LAND"]),
-            ("air", "Air conditioning", ["HVAC"]), ("interior", "Interior", ["INTR"])
+            ("air", "Air conditioning", ["HVAC"]), ("interior", "Interior", ["INTR"]),
+            ("people", "People", ["PEOP"]), ("elevation", "Elevation blocks", ["ELVN"])
         })
         {
             var list = new StackPanel();
@@ -242,13 +243,39 @@ internal sealed partial class RightPane : UserControl
 
     private static readonly Dictionary<string, byte[]> Previews = [];
 
-    /// <summary>The symbols as pictures, three across, each placed by a press.</summary>
+    /// <summary>
+    /// Pictures, three across. A kind with several symbols is one picture, which opens them to choose from; a symbol
+    /// is placed by a press.
+    /// </summary>
     private static GridView Symbols(IEnumerable<string> names, Action<string[]> command)
     {
-        var grid = new GridView { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = true };
-        foreach (var name in names)
+        var grid = Pictures(names.GroupBy(Library.Family).Select(kind => (kind.First(),
+            Spaced().Replace(kind.Key[(kind.Key.IndexOf('-') + 1)..], " ") + (kind.Count() > 1 ? $" ({kind.Count()})" : ""))));
+        grid.ItemClick += (_, args) =>
         {
-            var label = Spaced().Replace(name[(name.IndexOf('-') + 1)..], " ");
+            var item = (StackPanel)args.ClickedItem;
+            var name = (string)item.Tag;
+            var members = Library.Members(Library.Family(name)).ToList();
+            if (members.Count < 2) { command(["LIBRARY", name]); return; }
+            var choice = Pictures(members.Select(m => (m, Library.State(m))));
+            choice.MaxHeight = 360;
+            choice.Width = 248;
+            var flyout = new Flyout { Content = choice, Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Left };
+            choice.ItemClick += (_, picked) =>
+            {
+                flyout.Hide();
+                command(["LIBRARY", (string)((StackPanel)picked.ClickedItem).Tag]);
+            };
+            flyout.ShowAt(item);
+        };
+        return grid;
+    }
+
+    private static GridView Pictures(IEnumerable<(string Name, string Label)> symbols)
+    {
+        var grid = new GridView { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = true };
+        foreach (var (name, label) in symbols)
+        {
             var picture = new Image { Width = 64, Height = 64 };
             var item = new StackPanel { Width = 72, Tag = name };
             item.Children.Add(picture);
@@ -271,7 +298,6 @@ internal sealed partial class RightPane : UserControl
             };
             grid.Items.Add(item);
         }
-        grid.ItemClick += (_, args) => command(["LIBRARY", (string)((StackPanel)args.ClickedItem).Tag]);
         return grid;
     }
 

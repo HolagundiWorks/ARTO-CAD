@@ -30,3 +30,4 @@
 - DWG dynamic blocks keep their visibility states and flips, chosen in Properties or with BSTATE, and hidden states are no longer drawn over each other.
 - Block sections show pictures of the blocks, and Landscape gains 100 plant symbols drawn for ARTO CAD: trees, conifers and palms, shrubs and hedges, and groundcover.
 - Tabs show one discipline's layers, the bottom tabs switch floors, sections and elevations set in Project details, and sections and elevations carry the floor lines.
+- Symbols of one kind are one block to choose from and change later, and there are 84 more drawn for ARTO CAD, including people and elevation blocks.

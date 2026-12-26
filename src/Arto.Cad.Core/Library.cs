@@ -17,10 +17,71 @@ public static class Library
         ["VEHC"] = ("Vehicles", "A-FURN"), ["LAND"] = ("Landscape", "L-SITE"),
         ["DOOR"] = ("Doors", "A-DOOR"), ["WIND"] = ("Windows", "A-GLAZ"),
         ["TREE"] = ("Trees", "L-SITE"), ["PALM"] = ("Conifers and palms", "L-SITE"),
-        ["SHRB"] = ("Shrubs and hedges", "L-SITE"), ["PERN"] = ("Perennials and groundcover", "L-SITE")
+        ["SHRB"] = ("Shrubs and hedges", "L-SITE"), ["PERN"] = ("Perennials and groundcover", "L-SITE"),
+        ["PEOP"] = ("People", "A-FURN"), ["ELVN"] = ("Elevations", "A-ELEV")
     };
 
     public static string Group(string name) => name.Split('-')[0];
+
+    // Words in a symbol's name that put it with others of its kind. The first that fits wins.
+    private static readonly (string Group, string Words, string Family)[] Kinds =
+    [
+        ("FURN", "Rug", "Rug"), ("FURN", "Stool", "Stool"), ("FURN", "Chair|Recliner", "Chair"), ("FURN", "Sofa|Ottoman", "Sofa"),
+        ("FURN", "Bed|Crib", "Bed"), ("FURN", "Table(?!s)|Desk", "Table"),
+        ("FURN", "Wardrobe|Cupboard|Sideboard|Cabinet|Bookshelf|TvUnit|ShoeRack|Nightstand", "Storage"),
+        ("VEHC", "Bicycle|Motorcycle", "TwoWheeler"), ("VEHC", "", "Car"),
+        ("PLMB", "Wc|Toilet|Urinal", "WC"), ("PLMB", "Sink", "Sink"), ("PLMB", "Basin|Vanity", "Basin"),
+        ("PLMB", "Bath", "Bath"), ("PLMB", "Shower", "Shower"), ("PLMB", "Valve|Strainer", "Valve"), ("PLMB", "Pipe", "PipeFitting"),
+        ("PLMB", "Hob|Fridge|Washing|Dishwasher", "Appliance"),
+        ("ELEC", "Switch|Receptacle", "Switch"), ("ELEC", "Light|Lamp", "Light"),
+        ("HVAC", "Diffuser|Grille", "AirTerminal"),
+        ("LAND", "Tree", "Tree"), ("TREE", "", "Tree"), ("PALM", "^Palm", "Palm"), ("PALM", "", "Conifer"),
+        ("SHRB", "Hedge", "Hedge"), ("SHRB", "", "Shrub"), ("PERN", "", "Groundcover"),
+        ("PEOP", "^Elevation", "Elevation"), ("PEOP", "", "Plan"),
+        ("ELVN", "Sofa|Armchair|Chair|Stool", "Seating"), ("ELVN", "Table|Dining", "Table"), ("ELVN", "Bed", "Bed"),
+        ("ELVN", "Nightstand|Wardrobe|Bookshelf", "Storage"), ("ELVN", "Door", "Door"), ("ELVN", "Lamp", "Lamp"),
+        ("ELVN", "Wc|Basin|Vanity|Bathtub|Shower|Towel|Mirror", "Sanitary"), ("ELVN", "Plant|Tree", "Plant")
+    ];
+
+    /// <summary>The kind a symbol belongs to, such as FURN-Chair; symbols of one kind make one dynamic block.</summary>
+    public static string Family(string name)
+    {
+        var group = Group(name);
+        var rest = name[(group.Length + 1)..];
+        // Doors and windows differ in size: the kind is the name up to the size.
+        if (group is "DOOR" or "WIND")
+        {
+            var digit = rest.AsSpan().IndexOfAnyInRange('0', '9');
+            return digit > 0 ? $"{group}-{rest[..digit]}" : name;
+        }
+        var kind = Kinds.FirstOrDefault(k => k.Group == group && System.Text.RegularExpressions.Regex.IsMatch(rest, k.Words)).Family;
+        return kind is null ? name : $"{group}-{kind}";
+    }
+
+    public static IReadOnlyList<string> Members(string family) => Names.Where(n => Family(n).Equals(family, StringComparison.OrdinalIgnoreCase)).ToArray();
+
+    /// <summary>What tells a symbol from the others of its kind, shown as its visibility state.</summary>
+    public static string State(string name)
+    {
+        var group = Group(name);
+        var rest = name[(group.Length + 1)..];
+        var family = Family(name)[(group.Length + 1)..];
+        if (group is "DOOR" or "WIND") return rest.StartsWith(family, StringComparison.Ordinal) && rest.Length > family.Length ? rest[family.Length..] : rest;
+        return System.Text.RegularExpressions.Regex.Replace(rest, "(?<=[a-z])(?=[A-Z0-9])", " ");
+    }
+
+    /// <summary>The name of the block a symbol is placed as.</summary>
+    public static string BlockName(string name) =>
+        Members(Family(name)).Count < 2 ? name : $"{Family(name)}~{DynamicBlocks.Clean(State(name))}";
+
+    /// <summary>Puts the symbol's block in the drawing, with the others of its kind, and returns its name.</summary>
+    public static string Add(Drawing drawing, string name)
+    {
+        var members = Members(Family(name));
+        foreach (var member in members.Count < 2 ? [name] : members)
+            if (!drawing.Blocks.ContainsKey(BlockName(member))) drawing.Blocks[BlockName(member)] = Load(drawing, member);
+        return BlockName(name);
+    }
 
     /// <summary>A full name, or the part after the hyphen when only one symbol has it.</summary>
     public static string? Find(string wanted) =>

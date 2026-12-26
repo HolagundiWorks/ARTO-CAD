@@ -170,16 +170,19 @@ public static partial class Commands
             s.Say($"There is no symbol {which.Text}. Type ? to list them.");
         }
 
-        var block = s.Drawing.Blocks.GetValueOrDefault(name) ?? Library.Load(s.Drawing, name);
+        // The block and the others of its kind are made once, then put in the drawing when it is first placed.
+        var made = s.Drawing.Snapshot();
+        var placed = Library.Add(made, name);
         var standard = Library.Groups.GetValueOrDefault(Library.Group(name), (Title: name, Layer: "A-FURN")).Layer;
         var rotation = 0.0;
-        InsertEntity Make(Pt at) => new(name, at, 1, 1, rotation);
+        InsertEntity Make(Pt at) => new(placed, at, 1, 1, rotation);
+        void Keep() { foreach (var (key, block) in made.Blocks) s.Drawing.Blocks.TryAdd(key, block); }
         while (true)
         {
             var at = new Prompt(Ask.Point, $"Specify where to place {name}", "Rotate")
             {
                 // The block is in the drawing while it is being placed, so that the ghost can be drawn.
-                Preview = p => { s.Drawing.Blocks.TryAdd(name, block); return [Make(p)]; }
+                Preview = p => { Keep(); return [Make(p)]; }
             };
             yield return at;
             if (at.Entered) yield break;
@@ -190,7 +193,7 @@ public static partial class Commands
                 if (!angle.Entered) rotation = angle.Value * Math.PI / 180;
                 continue;
             }
-            s.Drawing.Blocks.TryAdd(name, block);
+            Keep();
             var layer = EnsureLayer(s, standard, LayerMap.Standard.FirstOrDefault(l => l.Name == standard)?.Color ?? 7);
             s.Drawing.Add(Make(at.Point) with { Layer = layer });
             if (!s.Drawing.InTab(layer)) s.Say($"Placed on {layer}, which the {s.Drawing.Tab} tab does not show.");

@@ -41,6 +41,8 @@ internal static partial class Icons
         ["furniture"] = "F1 M 7 8 H 25 V 15 H 22 V 19 H 10 V 15 H 7 Z M 3 14 H 8 V 21 H 24 V 14 H 29 V 25 H 26 V 28 H 23 V 25 H 9 V 28 H 6 V 25 H 3 Z",
         ["landscape"] = "F1 M 16 2 A 10 10 0 0 1 17.5 21.9 V 30 H 14.5 V 21.9 A 10 10 0 0 1 16 2 Z",
         ["air"] = "F1 M 3 9 H 21 A 3 3 0 1 0 18 6 H 16 A 5 5 0 1 1 21 11 H 3 Z M 3 15 H 25 A 4 4 0 1 1 21 19 H 23 A 2 2 0 1 0 25 17 H 3 Z M 3 22 H 14 V 24 H 3 Z",
+        ["people"] = "F1 M 16 2 A 4 4 0 1 1 15.99 2 Z M 10 12 H 22 V 21 H 20 V 30 H 17 V 22 H 15 V 30 H 12 V 21 H 10 Z",
+        ["elevation"] = "F0 M 6 3 H 26 V 27 H 29 V 29 H 3 V 27 H 6 Z M 8 5 V 27 H 12 V 17 H 20 V 27 H 24 V 5 Z M 14 19 V 27 H 18 V 19 Z",
         ["interior"] = "F0 M 2 14 L 16 3 L 30 14 L 28.8 15.5 L 27 14.1 V 29 H 5 V 14.1 L 3.2 15.5 Z M 7 12.5 V 27 H 25 V 12.5 L 16 5.5 Z M 13 18 H 19 V 27 H 13 Z"
     };
 

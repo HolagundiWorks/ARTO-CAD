@@ -8,7 +8,7 @@ public class LibraryTests
     [Fact]
     public void Every_symbol_loads_with_a_size_a_person_would_recognise()
     {
-        Assert.Equal(319, Library.Names.Count);
+        Assert.Equal(403, Library.Names.Count);
         var drawing = Drawing.New();
         foreach (var name in Library.Names)
         {
@@ -18,6 +18,22 @@ public class LibraryTests
             Assert.True(size is > 20 and < 20000, $"{name} is {size} mm");
             Assert.Contains(Library.Group(name), Library.Groups.Keys);
         }
+    }
+
+    [Fact]
+    public void Symbols_of_a_kind_are_one_dynamic_block_to_choose_from()
+    {
+        var session = new Session(Drawing.New());
+        Assert.True(session.Script(["LIBRARY DOOR-Swing30in 0,0", ""]).Ok);
+        var drawing = session.Drawing;
+        var door = Assert.IsType<InsertEntity>(drawing.Entities.Single());
+        Assert.Equal("DOOR-Swing~30in", door.Block);
+        Assert.Equal(Library.Members("DOOR-Swing").Count, DynamicBlocks.Family(drawing, "DOOR-Swing").Count());
+        var (ok, output) = session.Script([$"BSTATE #{door.Id}  36in"]);
+        Assert.True(ok, string.Join('\n', output));
+        Assert.Equal("DOOR-Swing~36in", ((InsertEntity)drawing.Find(door.Id)!).Block);
+        var read = Dxf.Read(System.Text.Encoding.UTF8.GetBytes(Dxf.Write(drawing))).Drawing;
+        Assert.Equal("DOOR-Swing~36in", read.Entities.OfType<InsertEntity>().Single().Block);
     }
 
     [Fact]
@@ -39,14 +55,14 @@ public class LibraryTests
         Assert.True(ok, string.Join('\n', output));
         Assert.Equal(2, session.Drawing.Entities.Count);
         var sofa = Assert.IsType<InsertEntity>(session.Drawing.Entities[0]);
-        Assert.Equal(("FURN-Sofa3", "A-FURN"), (sofa.Block, sofa.Layer));
+        Assert.Equal(("FURN-Sofa~Sofa 3", "A-FURN"), (sofa.Block, sofa.Layer));
         var points = Geo.Flatten(sofa.Curves(session.Drawing)).ToList();
         // Turned a quarter, the long side runs up the sheet, centred on the point.
         Assert.InRange(points.Max(p => p.Y) - points.Min(p => p.Y), 2000, 2400);
         Assert.InRange((points.Max(p => p.X) + points.Min(p => p.X)) / 2, 995, 1005);
         var read = Dxf.Read(Encoding.UTF8.GetBytes(Dxf.Write(session.Drawing)));
         Assert.Equal(0, read.Skipped);
-        Assert.Contains("FURN-Sofa3", read.Drawing.Blocks.Keys);
+        Assert.Contains("FURN-Sofa~Sofa 3", read.Drawing.Blocks.Keys);
     }
 
     [Fact]

@@ -98,6 +98,11 @@ dotnet build ArtoCad.slnx
 
 ## Symbol library
 
+Symbols of one kind make one dynamic block: chairs, sofas, beds, tables, doors, windows, WCs, basins and so on. In the side
+pane such a kind is one picture with its count; press it to pick the one to place. The placed block can be changed to
+another of its kind with Visibility in Properties, or `BSTATE`. People and elevation blocks, for sections and elevations,
+have sections of their own.
+
 `LIBRARY` places the furniture, plumbing, electrical, air conditioning and interior symbols that come with ARTO CAD, by
 name (`LIBRARY FURN-DoubleBed`) or from the Library menu. The point is the middle of the symbol; **Rotate** turns it.
 `LIBRARY ?` lists them. See [ATTRIBUTION.md](../ATTRIBUTION.md).
