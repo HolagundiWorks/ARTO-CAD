@@ -17,3 +17,4 @@
 - Column grids with `GRID` and columns with `COLUMN`, one at a time or at every grid intersection.
 - A wall drawn into or across another opens the faces where they meet.
 - Levels with `LEVEL` (new, set, copy, trace) and level marks with `LEVELMARK`.
+- Straight and dog-leg stairs with `STAIR`, rising to the next level.

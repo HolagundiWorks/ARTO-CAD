@@ -23,6 +23,7 @@ public static partial class Commands
         new("COLUMN", ["COL"], "[Size/Grid] point…", Column),
         new("LEVEL", ["LVL"], "New/Set/Copy/Trace/Elevation/Delete/? name", Level),
         new("LEVELMARK", ["LM"], "point [value]…", LevelMark),
+        new("STAIR", ["ST"], "[Rise/Width/Straight/Dogleg] corner direction", Stairs),
         // Draw
         new("LINE", ["L"], "point point… [Close/Undo]", Line),
         new("PLINE", ["PL"], "point point… [Arc/Line/Close/Undo]", Polyline),

@@ -54,6 +54,7 @@ internal sealed partial class MainWindow
         Item(build, "Wall", () => Command("WALL"), "WA");
         Item(build, "Door", () => Command("DOOR"), "DR");
         Item(build, "Window", () => Command("WINDOW"), "WIN");
+        Item(build, "Stair", () => Command("STAIR"), "ST");
         Item(build, "Levels…", () => Command("LEVEL"), "LVL");
         Item(build, "Level mark", () => Command("LEVELMARK"), "LM");
         Item(build, "Column grid", () => Command("GRID"), "GR");

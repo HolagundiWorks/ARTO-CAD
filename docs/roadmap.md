@@ -18,7 +18,7 @@ The order is a proposal. MynaCAD's `docs/status.md` says what it had and how far
 1. **Do not lose work:** done (autosave, recovery, dated backups).
 2. **Drawing basics:** done except splines and polar tracking.
 3. **Layer set and layer mapper** for drawings from others: done.
-4. **Architecture:** walls, doors, windows, wall junctions and column grid and levels: done. Still to come: rooms, stairs, section and elevation views.
+4. **Architecture:** walls, doors, windows, wall junctions and column grid, levels and stairs: done. Still to come: rooms, section and elevation views.
 5. **Block libraries:** furniture, interior, electrical, plumbing and HVAC symbols. Check `ATTRIBUTION.md` for each asset.
 6. **Schedules** (door, window, room) and takeoff by phase.
 7. **Structural details:** RCC column, beam, footing and slab details with IS 456 checks. They need an engineer's review
