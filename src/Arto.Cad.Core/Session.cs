@@ -271,7 +271,8 @@ public sealed partial class Session
         Advance();
     }
 
-    private static string Abbreviation(string keyword) => new(keyword.Where(char.IsUpper).ToArray());
+    // A code such as W1 is typed whole: its capital alone would take W away from Width.
+    private static string Abbreviation(string keyword) => keyword.Any(char.IsDigit) ? keyword : new(keyword.Where(char.IsUpper).ToArray());
 
     private void Select(Prompt prompt, string text)
     {
@@ -456,7 +457,8 @@ public sealed partial class Session
     /// Runs command lines as typed at the command bar: spaces and ; are Enter, and each line ends the command. All lines
     /// apply as one undo step, or none do.
     /// </summary>
-    public (bool Ok, IReadOnlyList<string> Output) Script(IEnumerable<string> lines)
+    /// <param name="around">Sets where the lines draw, and returns what puts the window's own settings back.</param>
+    public (bool Ok, IReadOnlyList<string> Output) Script(IEnumerable<string> lines, Func<Drawing, Action>? around = null)
     {
         if (running is not null) return (false, ["The user is in the middle of a command. Try again when it has ended."]);
         var snapshot = Drawing.Snapshot();
@@ -465,6 +467,7 @@ public sealed partial class Session
         var output = new List<string>();
         var (depth, redoBefore) = (undo.Count, redo.ToArray());
         var ok = true;
+        var restore = around?.Invoke(Drawing);
         scripting = true;
         foreach (var line in lines)
         {
@@ -484,6 +487,7 @@ public sealed partial class Session
             output.Add("No change was made.");
         }
         else if (snapshot.Version != Drawing.Version) Remember(snapshot);
+        restore?.Invoke();
         Selection.Clear();
         Selection.AddRange(selection.Where(id => Drawing.Find(id) is not null));
         Updated?.Invoke();

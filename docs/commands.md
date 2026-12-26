@@ -178,7 +178,7 @@ Type a sentence in the command line and press Tab, or start it with `?`. This ne
 [Claude Code](https://claude.com/claude-code) installed and signed in. Turn the AI on once with `AGENT`. The agent's online
 service receives what it reads from your drawing. Undo with `U`.
 
-Another MCP client can work on the open drawing too. Point it at `ArtoCad.exe --mcp`; `AGENT` shows the settings to copy.
+Claude Desktop, Claude Code or another MCP client can draw too: see [Drawing with Claude](mcp.md).
 The first ARTO CAD window you open is the one it works on.
 
 ## Door and window codes
@@ -274,3 +274,5 @@ Choose once in Project details (or `PROJECT project.system imperial`); it is fix
 drawn. Imperial projects use true inch sizes (a 9" wall, a 3'x7' door) and write sizes in feet and inches. The unit
 selector at the bottom (or `UNITS`) sets what a typed number means: with `ft` chosen, `2` is two feet. It never changes
 what is already drawn.
+
+`AUTODIM` (`ADIM`) adds dimension chains outside the walls of the current floor: openings, walls, then overall.

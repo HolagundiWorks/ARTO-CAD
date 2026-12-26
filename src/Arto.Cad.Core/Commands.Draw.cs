@@ -2,7 +2,9 @@ namespace Arto.Cad;
 
 public static partial class Commands
 {
-    private static T Add<T>(Session s, T entity) where T : Entity => (T)s.Drawing.Add(entity with { Layer = "" });
+    // Plain shapes go on the current layer. Rooms and building parts keep the layer their command chose.
+    private static T Add<T>(Session s, T entity) where T : Entity =>
+        (T)s.Drawing.Add(entity is RoomEntity or ElementEntity ? entity : entity with { Layer = "" });
 
     private static IEnumerable<Prompt> Line(Session s)
     {

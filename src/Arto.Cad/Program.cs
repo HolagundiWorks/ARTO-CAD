@@ -26,10 +26,21 @@ public static class Program
     {
         var utf8 = new UTF8Encoding(false);
         using var pipe = new NamedPipeClientStream(".", Agent.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-        try { await pipe.ConnectAsync(5000); }
-        catch (Exception exception) when (exception is TimeoutException or IOException or UnauthorizedAccessException)
+        try
         {
-            await Console.Error.WriteLineAsync("Open ARTO CAD first; this connects the agent to its drawing.");
+            try { await pipe.ConnectAsync(1500); }
+            catch (TimeoutException)
+            {
+                // No window yet: open one, so the user sees what the agent draws. Started through the shell,
+                // so that it does not share this process's input and output.
+                using (System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = true })) { }
+                await pipe.ConnectAsync(30000);
+            }
+        }
+        catch (Exception exception) when (exception is TimeoutException or IOException or UnauthorizedAccessException
+            or System.ComponentModel.Win32Exception)
+        {
+            await Console.Error.WriteLineAsync("ARTO CAD could not be reached. Open it and try again.");
             return 1;
         }
         using var input = new StreamReader(Console.OpenStandardInput(), utf8);

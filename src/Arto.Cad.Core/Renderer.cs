@@ -74,10 +74,26 @@ public static class Renderer
     }
 
     public static void Draw(SKCanvas canvas, Drawing drawing, DrawingView view, SKTypeface? font,
-        IReadOnlyCollection<int> selection, IEnumerable<Entity> preview, RenderStyle? style = null)
+        IReadOnlyCollection<int> selection, IEnumerable<Entity> preview, RenderStyle? style = null, bool roomTints = false)
     {
         style ??= RenderStyle.Screen;
         canvas.Clear(Background);
+        // Presentation only: each room is washed with a pale colour for what it is used for. Nothing is added to the drawing.
+        if (roomTints)
+        {
+            using var wash = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Fill };
+            foreach (var room in drawing.Entities.OfType<RoomEntity>().Where(drawing.Visible))
+            {
+                if (room.Outline.Count < 3) continue;
+                wash.Color = Tint(room.Name);
+                using var builder = new SKPathBuilder();
+                builder.MoveTo(Screen(view, room.Outline[0]));
+                foreach (var point in room.Outline.Skip(1)) builder.LineTo(Screen(view, point));
+                builder.Close();
+                using var outline = builder.Detach();
+                canvas.DrawPath(outline, wash);
+            }
+        }
         using var line = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1 };
         using var fill = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Fill };
         using var dash = SKPathEffect.CreateDash([6, 4], 0);
@@ -189,10 +205,26 @@ public static class Renderer
         return new(scale, width * 0.1, height * 0.9);
     }
 
-    public static byte[] Png(Drawing drawing, int width = 1600, int height = 1000, SKTypeface? font = null)
+    // Carbon's palest steps, so lines and words stay readable over them.
+    private static SKColor Tint(string name)
+    {
+        bool Has(params string[] words) => words.Any(w => name.Contains(w, StringComparison.OrdinalIgnoreCase));
+        return Has("toilet", "bath", "wash", "powder") ? new(0xD9, 0xFB, 0xFB)
+            : Has("kitchen", "utility", "store", "pantry") ? new(0xFF, 0xF2, 0xE8)
+            : Has("bed", "study") ? new(0xF6, 0xF2, 0xFF)
+            : Has("living", "dining", "lounge", "family", "hall") ? new(0xED, 0xF5, 0xFF)
+            : Has("balcony", "terrace", "sitout", "garden", "court", "verandah") ? new(0xDE, 0xFB, 0xE6)
+            : new(0xF2, 0xF4, 0xF8);
+    }
+
+    public static byte[] Png(Drawing drawing, int width = 1600, int height = 1000, SKTypeface? font = null,
+        (Pt Low, Pt High)? region = null, RenderStyle? style = null, bool roomTints = false)
     {
         using var surface = SKSurface.Create(new SKImageInfo(width, height));
-        Draw(surface.Canvas, drawing, Fit(drawing, width, height), font, [], []);
+        var view = region is { } box
+            ? DrawingView.Fit([new("", "", [new(box.Low.X, box.Low.Y), new(box.High.X, box.High.Y)], false)], width, height)
+            : Fit(drawing, width, height);
+        Draw(surface.Canvas, drawing, view, font, [], [], style, roomTints);
         using var image = surface.Snapshot();
         using var data = image.Encode(SKEncodedImageFormat.Png, 90);
         return data.ToArray();

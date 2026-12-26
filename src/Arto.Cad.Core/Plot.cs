@@ -3,7 +3,7 @@ using SkiaSharp;
 namespace Arto.Cad;
 
 /// <param name="Scale">The drawing scale's denominator, such as 100 for 1:100. Zero fits the area to the sheet.</param>
-public sealed record PlotSettings(string Paper, double Scale, bool Mono, Pt? First = null, Pt? Second = null);
+public sealed record PlotSettings(string Paper, double Scale, bool Mono, Pt? First = null, Pt? Second = null, bool RoomTints = false);
 
 /// <summary>Plots to a PDF sheet: vector lines, black on white unless colour is asked for.</summary>
 public static class Plot
@@ -44,7 +44,7 @@ public static class Plot
         var canvas = document.BeginPage(page.Width, page.Height);
         canvas.Save();
         canvas.ClipRect(room);
-        Renderer.Draw(canvas, drawing, view, font, [], [], settings.Mono ? RenderStyle.Mono : RenderStyle.Colour);
+        Renderer.Draw(canvas, drawing, view, font, [], [], settings.Mono ? RenderStyle.Mono : RenderStyle.Colour, settings.RoomTints);
         canvas.Restore();
         using var paint = new SKPaint { IsAntialias = true, Color = SKColors.Black };
         using var face = new SKFont(font ?? SKTypeface.Default, 8);

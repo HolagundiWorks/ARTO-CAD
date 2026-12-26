@@ -117,6 +117,7 @@ public static partial class Commands
         // Blocks and annotation
         new("BLOCK", ["B"], "name base objects ⏎", MakeBlock),
         new("INSERT", ["I"], "name point scale angle", Insert),
+        new("AUTODIM", ["ADIM"], "[All/Bottom/Top/Left/Right] dimension chains outside the walls", AutoDimension),
         new("DIMLINEAR", ["DLI", "DIM"], "point point line-position", s => Dimension(s, false)),
         new("DIMALIGNED", ["DAL"], "point point line-position", s => Dimension(s, true)),
         new("DIMRADIUS", ["DRA"], "circle-or-arc text-position", s => RadialDimension(s, false)),
