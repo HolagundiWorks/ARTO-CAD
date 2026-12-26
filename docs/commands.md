@@ -22,7 +22,7 @@ dotnet build ArtoCad.slnx
 
 | Work | Commands and short forms |
 | --- | --- |
-| Building | WALL `WA`, DOOR `DR`, WINDOW `WIN` |
+| Building | WALL `WA`, DOOR `DR`, WINDOW `WIN`, GRID `GR`, COLUMN `COL` |
 | Draw | LINE `L`, PLINE `PL`, RECTANG `REC`, CIRCLE `C`, ARC `A`, ELLIPSE `EL`, TEXT `T`, MTEXT `MT`, HATCH `H` |
 | Change | ERASE `E`, MOVE `M`, COPY `CO`, ROTATE `RO`, SCALE `SC`, MIRROR `MI`, OFFSET `O`, TRIM `TR`, EXTEND `EX`, FILLET `F`, CHAMFER `CHA`, STRETCH `S`, ARRAY `AR`, JOIN `J`, EXPLODE `X`, MATCHPROP `MA` |
 | Blocks | BLOCK `B`, INSERT `I` |
@@ -38,6 +38,8 @@ dotnet build ArtoCad.slnx
 - `DOOR` and `WINDOW` need two parallel lines on one layer, 50 to 600 mm apart, however they were drawn. Pick the middle of
   the opening. A door also asks for the side it opens to; it hinges on the jamb nearer that pick.
 - Erasing a door or window does not close the wall again: use `U`, or draw the faces.
+- `GRID` takes bay widths as `3000,4500` or `3x4000`, along X and then Y. `COLUMN Grid` puts a column at every crossing of
+  the lines on the grid layer; the usual size is 230 x 450 mm.
 - Where one wall meets another, clean the junction with `TRIM`.
 
 ## Hatch

@@ -1,0 +1,116 @@
+using System.Globalization;
+
+namespace Arto.Cad;
+
+public static partial class Commands
+{
+    /// <summary>Bay widths as typed: "3000,4500" or "3x4000".</summary>
+    private static double[] Bays(string text)
+    {
+        var bays = new List<double>();
+        foreach (var part in text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var pieces = part.Split(['x', 'X'], StringSplitOptions.TrimEntries);
+            var count = 1;
+            if (pieces.Length > 2 || pieces.Length == 2 && !int.TryParse(pieces[0], CultureInfo.InvariantCulture, out count)
+                || !double.TryParse(pieces[^1], CultureInfo.InvariantCulture, out var width) || width <= 0 || count < 1 || bays.Count + count > 100)
+                throw new InvalidOperationException("Give the bay widths as 3000,4500 or 3x4000.");
+            bays.AddRange(Enumerable.Repeat(width, count));
+        }
+        return [.. bays];
+    }
+
+    private static IEnumerable<Prompt> Grid(Session s)
+    {
+        var mm = 0.001 / s.Drawing.MetresPerUnit;
+        var at = new Prompt(Ask.Point, "Specify the first grid intersection");
+        yield return at;
+        if (at.Entered) yield break;
+        var across = new Prompt(Ask.Text, "Bay widths along X (3000,4500 or 3x4000)");
+        yield return across;
+        var up = new Prompt(Ask.Text, "Bay widths along Y");
+        yield return up;
+        var xs = Stations(at.Point.X, across.Entered ? [] : Bays(across.Text));
+        var ys = Stations(at.Point.Y, up.Entered ? [] : Bays(up.Text));
+        if (xs.Length < 2 && ys.Length < 2) yield break;
+
+        var layer = EnsureLayer(s, "A-GRID", 8, "CENTER");
+        var (extend, radius) = (1500 * mm, 300 * mm);
+        void Axis(Pt from, Pt to, string mark)
+        {
+            s.Drawing.Add(new LineEntity(from, to) { Layer = layer });
+            var bubble = from - (to - from).Unit * radius;
+            s.Drawing.Add(new CircleEntity(bubble, radius) { Layer = layer });
+            s.Drawing.Add(new TextEntity(bubble - new Pt(0, radius * 0.55), radius * 1.1, 0, mark, 1) { Layer = layer });
+        }
+        if (xs.Length > 1)
+            for (var i = 0; i < xs.Length; i++)
+                Axis(new(xs[i], ys[0] - extend), new(xs[i], ys[^1] + extend), (i + 1).ToString(CultureInfo.InvariantCulture));
+        if (ys.Length > 1)
+            for (var i = 0; i < ys.Length; i++)
+                Axis(new(xs[0] - extend, ys[i]), new(xs[^1] + extend, ys[i]), Letters(i));
+
+        static double[] Stations(double from, double[] bays) => bays.Aggregate(new List<double> { from }, (all, bay) => { all.Add(all[^1] + bay); return all; }).ToArray();
+        // A to Z, then AA, AB and on.
+        static string Letters(int i) => i < 26 ? ((char)('A' + i)).ToString() : Letters(i / 26 - 1) + Letters(i % 26);
+    }
+
+    /// <summary>Where the lines of the grid layer cross.</summary>
+    private static List<Pt> Intersections(Drawing drawing)
+    {
+        var lines = drawing.Entities.OfType<LineEntity>().Where(l => drawing.Visible(l) && l.Layer.Contains("GRID", StringComparison.OrdinalIgnoreCase))
+            .Select(l => new Seg(l.A, l.B)).ToList();
+        var points = new List<Pt>();
+        for (var i = 0; i < lines.Count; i++)
+            for (var j = i + 1; j < lines.Count; j++)
+                foreach (var p in Geo.Intersect(lines[i], lines[j]))
+                    if (lines[i].Param(p) is >= 0 and <= 1 && lines[j].Param(p) is >= 0 and <= 1 && !points.Any(q => q.DistanceTo(p) < 1e-6))
+                        points.Add(p);
+        return points;
+    }
+
+    private static IEnumerable<Prompt> Column(Session s)
+    {
+        var mm = 0.001 / s.Drawing.MetresPerUnit;
+        while (true)
+        {
+            var (w, d) = s.ColumnSize is { X: > 0, Y: > 0 } kept ? (kept.X, kept.Y) : (230 * mm, 450 * mm);
+            var pick = new Prompt(Ask.Point, $"Specify column centre (size {s.Drawing.Format(w)} x {s.Drawing.Format(d)})", "Size", "Grid")
+            {
+                Preview = p => [Make(p)]
+            };
+            yield return pick;
+            if (pick.Entered) yield break;
+            if (pick.Keyword == "Size")
+            {
+                var width = new Prompt(Ask.Distance, "Specify width along X");
+                yield return width;
+                var depth = new Prompt(Ask.Distance, "Specify depth along Y");
+                yield return depth;
+                if (!width.Entered && !depth.Entered && width.Value > 0 && depth.Value > 0) s.ColumnSize = new(width.Value, depth.Value);
+                continue;
+            }
+            var layer = EnsureLayer(s, "A-COLS", 1);
+            if (pick.Keyword == "Grid")
+            {
+                var points = Intersections(s.Drawing);
+                if (points.Count == 0) throw new InvalidOperationException("There is no grid: draw one with GRID, or pick the centres.");
+                foreach (var p in points) s.Drawing.Add(Make(p) with { Layer = layer });
+                s.Say($"{points.Count} columns placed.");
+                yield break;
+            }
+            s.Drawing.Add(Make(pick.Point) with { Layer = layer });
+
+            PolyEntity Make(Pt c) => new(
+                [new(c + new Pt(-w / 2, -d / 2)), new(c + new Pt(w / 2, -d / 2)), new(c + new Pt(w / 2, d / 2)), new(c + new Pt(-w / 2, d / 2))], true);
+        }
+    }
+
+    /// <summary>The standard layer, added to a drawing that does not have it.</summary>
+    private static string EnsureLayer(Session s, string name, int color, string lineType = LineTypes.Continuous)
+    {
+        if (s.Drawing.Layers.FirstOrDefault(l => l.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } existing) return existing.Name;
+        s.Drawing.SetLayer(new(name, color, LineType: lineType));
+        return name;
+    }
+}

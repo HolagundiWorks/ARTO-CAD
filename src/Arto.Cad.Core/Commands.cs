@@ -19,6 +19,8 @@ public static partial class Commands
         new("WALL", ["WA"], "[Thickness/Centre/Left/Right] point point… [Close/Undo]", Wall),
         new("DOOR", ["DR"], "[Width] middle-on-wall swing-side…", Door),
         new("WINDOW", ["WIN"], "[Width] middle-on-wall…", WindowOpening),
+        new("GRID", ["GR"], "point x-bays y-bays", Grid),
+        new("COLUMN", ["COL"], "[Size/Grid] point…", Column),
         // Draw
         new("LINE", ["L"], "point point… [Close/Undo]", Line),
         new("PLINE", ["PL"], "point point… [Arc/Line/Close/Undo]", Polyline),

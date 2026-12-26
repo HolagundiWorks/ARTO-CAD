@@ -19,6 +19,8 @@ public sealed class Mcp(Func<Session> session, SkiaSharp.SKTypeface? font = null
           WALL T 230 0,0 6000,0 6000,4000 0,4000 C   (a wall on A-WALL, its points on the centre line; L or R puts them on a face)
           DOOR W 900 2000,0 1700,800                 (width, middle of the opening on the wall, a point on the swing side near the hinge)
           WINDOW W 1200 4000,0                       (cuts the wall and places the window)
+          GRID 0,0 3x4000 3000,4500                  (column grid: bay widths along X, then along Y)
+          COLUMN Size 230 450 Grid                   (a column at every grid intersection; or give centre points)
           LAYER Set A-WALL
           RECTANG 0,0 @6000,4000
           OFFSET 230 #12 100,100        (distance, object, a point on the side)

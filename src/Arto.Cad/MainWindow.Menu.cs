@@ -54,6 +54,8 @@ internal sealed partial class MainWindow
         Item(build, "Wall", () => Command("WALL"), "WA");
         Item(build, "Door", () => Command("DOOR"), "DR");
         Item(build, "Window", () => Command("WINDOW"), "WIN");
+        Item(build, "Column grid", () => Command("GRID"), "GR");
+        Item(build, "Column", () => Command("COLUMN"), "COL");
 
         var hatch = Add("Hatch");
         string[] names = ["Diagonal (ANSI31)", "Cross (ANSI37)", "Tiles or grid", "Brickwork", "Sand", "Concrete", "Solid"];

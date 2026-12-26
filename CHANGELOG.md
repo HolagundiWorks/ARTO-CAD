@@ -14,3 +14,4 @@
 - Object snap settings with `OSNAP`, with perpendicular and nearest snaps; the choice is kept.
 - A standard layer set and `LAYMAP`, which moves the layers of other drawings onto it after showing its suggestions.
 - Walls with `WALL`; `DOOR` and `WINDOW` cut an opening in the wall and place its block.
+- Column grids with `GRID` and columns with `COLUMN`, one at a time or at every grid intersection.
