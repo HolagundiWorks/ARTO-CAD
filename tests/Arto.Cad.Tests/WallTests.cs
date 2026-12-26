@@ -22,7 +22,7 @@ public class WallTests
     public void A_closed_wall_has_two_mitred_outlines()
     {
         var session = Run("WALL 0,0 4000,0 4000,3000 0,3000 C");
-        Assert.Equal(8, session.Drawing.Entities.Count);
+        Assert.IsType<WallEntity>(Assert.Single(session.Drawing.Entities));
         Assert.All(session.Drawing.Entities, e => Assert.Equal("A-WALL", e.Layer));
         var faces = Curves(session, "A-WALL").ToList();
         foreach (var corner in new Pt[] { new(115, 115), new(-115, -115), new(3885, 2885), new(4115, 3115) })
@@ -127,6 +127,35 @@ public class WallTests
         var session = Run("WALL 0,0 1000,0");
         Assert.False(session.Script(["WINDOW 500,0"]).Ok);
         Assert.False(session.Script(["DOOR 5000,5000 1,1"]).Ok);
-        Assert.Equal(4, session.Drawing.Entities.Count);
+        Assert.IsType<WallEntity>(Assert.Single(session.Drawing.Entities));
+    }
+
+    [Fact]
+    public void A_wall_object_closes_behind_a_door_that_moves_and_is_kept_in_the_file()
+    {
+        var session = Run("WALL S WT3 0,0 4000,0", "DOOR W 900 2000,0 1700,800");
+        var door = session.Drawing.Entities.OfType<InsertEntity>().Single();
+        Assert.False(Drawn(Curves(session, "A-WALL"), new(2000, 115)));
+        session.Change(d => d.Replace(door with { At = new(3000, 0) }));
+        Assert.True(Drawn(Curves(session, "A-WALL"), new(2000, 115)));
+        Assert.False(Drawn(Curves(session, "A-WALL"), new(3000, 115)));
+
+        var read = Dxf.Read(Encoding.UTF8.GetBytes(Dxf.Write(session.Drawing))).Drawing;
+        var wall = read.Entities.OfType<WallEntity>().Single();
+        Assert.Equal(("WT3", 230.0, 12.0), (wall.Type, wall.Core, wall.Finish));
+        session.Script([$"ERASE #{session.Drawing.Entities.OfType<WallEntity>().Single().Id} "]);
+        Assert.Empty(session.Drawing.Entities);
+    }
+
+    [Fact]
+    public void A_room_is_found_across_its_doorway_and_kept_in_the_file()
+    {
+        var session = Run("WALL 0,0 4000,0 4000,3000 0,3000 C", "DOOR W 900 2000,0 1700,800", "ROOM 1000,1000 Bed room");
+        var room = session.Drawing.Entities.OfType<RoomEntity>().Single();
+        Assert.Equal(("BED ROOM", "GF-R01"), (room.Name, room.Label));
+        Assert.Equal(3770.0 * 2770, room.Area, 3);
+        var read = Dxf.Read(Encoding.UTF8.GetBytes(Dxf.Write(session.Drawing))).Drawing;
+        var back = read.Entities.OfType<RoomEntity>().Single();
+        Assert.Equal((room.Name, room.Number, room.Outline.Count), (back.Name, back.Number, back.Outline.Count));
     }
 }

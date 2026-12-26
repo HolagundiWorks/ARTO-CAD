@@ -17,6 +17,8 @@ public static partial class Commands
     [
         // Architecture
         new("WALL", ["WA"], "[Thickness/Centre/Left/Right] point point… [Close/Undo]", Wall),
+        new("WALLTYPE", ["WT"], "code material core finish height", WallStyle),
+        new("ROOM", ["RM"], "point-inside|Outline name…", Room),
         new("DOOR", ["DR"], "[Width] middle-on-wall swing-side…", Door),
         new("WINDOW", ["WIN"], "[Width] middle-on-wall…", WindowOpening),
         new("NORTH", [], "[Pick] angle; north on the drawing and the title plate", SetNorth),

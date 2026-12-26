@@ -50,10 +50,19 @@ public sealed class PropertyTests
         Assert.Contains(session.Drawing.Entities.Single().Snaps(session.Drawing), s => s.Point.DistanceTo(new Pt(0, -150)) < 1e-6);
     }
 
+    // Walls of two face lines, as an imported plan has them.
+    private static Session LineWall(bool closed, params Pt[] path)
+    {
+        var session = new Session(Drawing.New());
+        session.Change(d => Walls.Build(d, path, closed, 100, 100, "A-WALL"));
+        return session;
+    }
+
     [Fact]
     public void A_wall_changes_length_and_thickness_with_its_caps_and_door()
     {
-        var session = Drawn("WALL T 200 0,0 4000,0 ", "DOOR W 900 2000,0 2000,500");
+        var session = LineWall(false, new(0, 0), new(4000, 0));
+        Assert.True(session.Script(["DOOR W 900 2000,0 2000,500"]).Ok);
         var face = session.Drawing.Entities.OfType<LineEntity>().First(l => Math.Abs(l.A.Y - 100) < 1e-6 && Math.Abs(l.B.Y - 100) < 1e-6);
         Assert.Equal("Wall", Properties.Of(session.Drawing, [face.Id]).Title);
         Assert.Equal("4000", Find(session.Drawing, face.Id, "Length").Value);
@@ -75,7 +84,7 @@ public sealed class PropertyTests
     [Fact]
     public void A_wall_shut_in_at_both_ends_keeps_its_length()
     {
-        var session = Drawn("WALL T 200 0,0 4000,0 4000,3000 0,3000 C");
+        var session = LineWall(true, new(0, 0), new(4000, 0), new(4000, 3000), new(0, 3000));
         var face = session.Drawing.Entities.OfType<LineEntity>().First();
         Assert.Null(Find(session.Drawing, face.Id, "Length").Set);
         Assert.NotNull(Find(session.Drawing, face.Id, "Thickness").Set);

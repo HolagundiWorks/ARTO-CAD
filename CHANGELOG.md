@@ -59,3 +59,4 @@
 - OSNAP opens a settings window; -OSNAP types the modes.
 - Grips, hover highlight, polar and snap tracking, length and angle at the pointer, double-click text editing.
 - POLYGON, SPLINE, DONUT, REVCLOUD, BREAK, LENGTHEN, ALIGN, PEDIT, DIVIDE, groups, QSELECT, FIND, PURGE, continued and baseline dimensions, DIMSTYLE, block editing.
+- WALL draws typed wall objects with live joins and openings; WALLTYPE; ROOM with number, area and finishes.

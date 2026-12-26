@@ -225,3 +225,13 @@ what was copied at the point picked, and works between ARTO CAD windows.
 `PEDIT`, `DIVIDE` (marks across the object), `GROUP` and `UNGROUP`, `QSELECT`, `FIND` (and replace), `PURGE`,
 `DIMCONTINUE`, `DIMBASELINE`, `DIMSTYLE` (tick, arrow or dot ends and text height, for all dimensions), and `BEDIT`
 with `BCLOSE` to change a block's own objects.
+
+## Walls and rooms
+
+- `WALL` draws each run as one object with a type: brick, plastered brick, block or RCC. `Style` picks the type and
+  `Thickness` draws a plain wall of any size. `WALLTYPE` changes or adds types and updates the walls that use them.
+- Wall joins and door and window gaps are worked out from the walls and openings, so moving a door closes the old gap
+  and opens a new one. Moving, copying or erasing a wall takes its doors and windows with it. Drag its grips to reshape it.
+- Walls of two face lines, as imported plans have them, still work, and a wall drawn against them is drawn the same way.
+- `ROOM` (`RM`): pick inside walls, or type `Outline` and pick the corners. It shows the name, number (GF-R01) and area.
+  Finishes and ceiling height are in Properties.

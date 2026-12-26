@@ -7,49 +7,89 @@ public static partial class Commands
         var mm = 0.001 / s.Drawing.MetresPerUnit;
         var justify = "Centre";
         Prompt first;
+        // A typed thickness is a plain wall of that size; otherwise the wall is of its type.
+        WallType Kind() => WallTypes.All(s.Drawing).FirstOrDefault(k => k.Code.Equals(s.WallType, StringComparison.OrdinalIgnoreCase))
+            ?? WallTypes.All(s.Drawing)[0];
+        double Whole() => s.WallThickness > 0 ? s.WallThickness : (Kind().Core + 2 * Kind().Finish) * mm;
         while (true)
         {
-            var thick = s.WallThickness > 0 ? s.WallThickness : 230 * mm;
-            first = new Prompt(Ask.Point, $"Specify start point (thickness {s.Drawing.Format(thick)}, {justify.ToLowerInvariant()})",
-                "Thickness", "Centre", "Left", "Right");
+            var what = s.WallThickness > 0 ? "plain" : $"{Kind().Code} {Kind().Material}";
+            first = new Prompt(Ask.Point, $"Specify start point ({what}, thickness {s.Drawing.Format(Whole())}, {justify.ToLowerInvariant()})",
+                "Style", "Thickness", "Centre", "Left", "Right");
             yield return first;
             if (first.Entered) yield break;
             if (first.Keyword.Length == 0) break;
+            if (first.Keyword == "Style")
+            {
+                var code = new Prompt(Ask.Text, $"Wall type ({string.Join(", ", WallTypes.All(s.Drawing).Select(k => k.Code))}) <{s.WallType}>");
+                yield return code;
+                if (code.Entered) continue;
+                if (!WallTypes.All(s.Drawing).Any(k => k.Code.Equals(code.Text.Trim(), StringComparison.OrdinalIgnoreCase)))
+                {
+                    s.Say($"No wall type {code.Text}. WALLTYPE makes one.");
+                    continue;
+                }
+                (s.WallType, s.WallThickness) = (code.Text.Trim().ToUpperInvariant(), 0);
+                continue;
+            }
             if (first.Keyword != "Thickness") { justify = first.Keyword; continue; }
             var enter = new Prompt(Ask.Distance, "Specify wall thickness");
             yield return enter;
             if (!enter.Entered && enter.Value > 0) s.WallThickness = enter.Value;
         }
-        var t = s.WallThickness > 0 ? s.WallThickness : 230 * mm;
+        var t = Whole();
+        var (finish, type) = s.WallThickness > 0 ? (0.0, "") : (Kind().Finish * mm, Kind().Code);
         // The picked points are the wall's centre, or the face that keeps the wall on their left or right.
         var (left, right) = justify switch { "Left" => (t, 0.0), "Right" => (0.0, t), _ => (t / 2, t / 2) };
         var layer = LayerFor(s, "A-WALL");
+        if (finish > 0) EnsureLayer(s, "A-WALL-FNSH", 8);
         var path = new List<Pt> { first.Point };
-        var made = new List<int>();
-        IEnumerable<LineEntity> Faces(IReadOnlyList<Pt> along, bool closed) =>
-            Walls.Lines(along, closed, left, right).Select(l => l with { Layer = layer });
+        var made = 0;
+        WallEntity Run(IReadOnlyList<Pt> along, bool closed)
+        {
+            // The wall is held by its centre, whichever face was picked.
+            var centre = Walls.Beside(along, closed, (left - right) / 2);
+            return new(centre, closed, t - 2 * finish, finish, type) { Layer = layer, Level = s.Drawing.CurrentLevel };
+        }
         void Show()
         {
-            s.Drawing.Remove(made);
-            made.Clear();
-            if (path.Count > 1) made.AddRange(Faces(path, false).Select(l => s.Drawing.Add(l).Id));
+            if (made > 0) s.Drawing.Remove([made]);
+            made = path.Count > 1 ? s.Drawing.Add(Run(path, false)).Id : 0;
         }
-        // The finished wall replaces the lines shown while drawing, joined to the walls it meets.
-        void Finish(bool closed)
+        // An end drawn into another wall runs to that wall's centre, so that the two join.
+        void Done(bool closed)
         {
-            s.Drawing.Remove(made);
-            Walls.Build(s.Drawing, path, closed, left, right, layer);
+            if (made > 0) s.Drawing.Remove([made]);
+            made = 0;
+            if (path.Count < 2) return;
+            var centre = Walls.Beside(path, closed, (left - right) / 2);
+            // Against walls drawn as two face lines, as an imported plan has them, the new one is drawn the same way.
+            if (centre.Any(p => Walls.Find(s.Drawing, p) is { First: not WallEntity }))
+            {
+                Walls.Build(s.Drawing, path, closed, left, right, layer);
+                return;
+            }
+            if (!closed)
+                foreach (var (end, next) in new[] { (0, 1), (centre.Count - 1, centre.Count - 2) })
+                {
+                    if (Walls.Find(s.Drawing, centre[end]) is not { } wall) continue;
+                    var along = (centre[end] - centre[next]).Unit;
+                    var across = Pt.Cross(wall.Along, along);
+                    if (Math.Abs(across) < 0.1 || Math.Abs(Pt.Cross(wall.Along, centre[end] - wall.Middle)) > wall.Thickness / 2 + Geo.Eps) continue;
+                    centre[end] = centre[next] + along * (Pt.Cross(wall.Along, wall.Middle - centre[next]) / across);
+                }
+            s.Drawing.Add(new WallEntity(centre, closed, t - 2 * finish, finish, type) { Layer = layer });
         }
         while (true)
         {
             var next = new Prompt(Ask.Point, "Specify next point", "Close", "Undo")
             {
-                From = path[^1], Preview = p => p.DistanceTo(path[^1]) > Geo.Eps ? Faces([path[^1], p], false) : []
+                From = path[^1], Preview = p => p.DistanceTo(path[^1]) > Geo.Eps ? [Run([path[^1], p], false)] : []
             };
             yield return next;
             if (next.Entered)
             {
-                Finish(false);
+                Done(false);
                 yield break;
             }
             if (next.Keyword == "Undo")
@@ -61,7 +101,7 @@ public static partial class Commands
             if (next.Keyword == "Close")
             {
                 if (path.Count < 3) continue;
-                Finish(true);
+                Done(true);
                 yield break;
             }
             if (next.Point.DistanceTo(path[^1]) <= Geo.Eps) continue;
@@ -114,7 +154,15 @@ public static partial class Commands
                 if (swing.Entered) yield break;
                 (scaleX, scaleY) = Turn(swing.Point);
             }
-            Walls.Cut(s.Drawing, place, width);
+            if (place.First is WallEntity && (place.FirstFace.Param(place.Middle - place.Along * (width / 2)) < -1e-9
+                || place.FirstFace.Param(place.Middle + place.Along * (width / 2)) > 1 + 1e-9))
+            {
+                if (s.Scripting) throw new InvalidOperationException("The wall is not long enough there.");
+                s.Say("The wall is not long enough there.");
+                continue;
+            }
+            // A wall object opens itself where a door or window stands; plain face lines are cut.
+            if (place.First is not WallEntity) Walls.Cut(s.Drawing, place, width);
             var name = door ? Walls.Door(s.Drawing, width, place.Thickness) : Walls.Window(s.Drawing, width, place.Thickness);
             var placed = (InsertEntity)s.Drawing.Add(new InsertEntity(name, place.Middle, scaleX, scaleY, place.Angle) { Layer = layer });
             s.Say($"{(door ? "Door" : "Window")} {placed.Code}, {Openings.Number(placed)}.");

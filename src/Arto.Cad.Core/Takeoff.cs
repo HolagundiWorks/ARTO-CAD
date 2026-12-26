@@ -47,11 +47,15 @@ public static class Takeoff
         if (mode == "Count") return (1, 0);
         if (mode == "Length")
         {
+            if (entity is WallEntity run) return (run.Length, 1);
+            if (entity is RoomEntity around) return (around.Perimeter, 1);
             if (entity is IAnnotation or HatchEntity or TextEntity or InsertEntity)
                 throw new ArgumentException("Length takes lines, polylines, arcs and circles.");
             return (entity.Curves(drawing).Sum(c => c.Length), 1);
         }
         if (entity is EllipseEntity { Full: true } ellipse) return (ellipse.Area, 2);
+        if (entity is RoomEntity room) return (room.Area, 2);
+        if (entity is WallEntity wall) return (wall.Length * wall.Thickness, 2);
         if (entity is HatchEntity hatch)
             return (Geo.Area(hatch.Curves(drawing).ToList()), 2);
         if (Edit.PathOf(entity, drawing) is not (var curves, true))

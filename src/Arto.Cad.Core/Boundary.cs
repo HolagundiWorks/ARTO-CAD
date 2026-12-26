@@ -17,6 +17,8 @@ public static class Boundary
                 var points = Geo.Flatten(e.Curves(drawing));
                 return points.Zip(points.Skip(1), (a, b) => new Seg(a, b));
             })
+            // Walls close their rooms across doorways, so their faces are taken uncut.
+            .Concat(drawing.Entities.OfType<WallEntity>().Where(drawing.Visible).SelectMany(w => w.Faces(drawing, false)).Select(f => f.Line))
             .Where(s => s.Length > Geo.Eps).ToList();
         if (source.Count > MaxSegments) throw new InvalidOperationException("Too many lines to find a boundary; select a closed outline instead.");
 

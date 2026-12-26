@@ -480,7 +480,14 @@ public sealed partial class Drawing
         if (Entities.RemoveAll(e => gone.Contains(e.Id)) > 0) Changed();
     }
 
-    public void Changed() => Version++;
+    public void Changed()
+    {
+        Version++;
+        WallLines.Clear();
+    }
+
+    // Worked out once after each change: a wall's lines depend on the walls and openings round it.
+    internal Dictionary<WallEntity, IReadOnlyList<(Seg Line, bool Outer)>> WallLines { get; } = new(ReferenceEqualityComparer.Instance);
 
     public Drawing Snapshot() => new()
     {
@@ -500,6 +507,7 @@ public sealed partial class Drawing
         Info = new(from.Info, StringComparer.Ordinal);
         (CurrentLevel, TraceLevel) = (from.CurrentLevel, from.TraceLevel);
         (Editing, DimEnds) = (from.Editing, from.DimEnds);
+        WallLines.Clear();
         // Ids are never reused, so that an agent's earlier ids cannot come to mean another object.
         nextId = Math.Max(nextId, from.nextId);
         Changed();

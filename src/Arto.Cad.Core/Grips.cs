@@ -16,6 +16,9 @@ public static class Grips
         MTextEntity m => [m.At],
         InsertEntity i => [i.At],
         XLineEntity x => [x.At],
+        // The corners of the centre line, then the middle of each stretch.
+        WallEntity w => [.. w.Path, .. Enumerable.Range(0, w.Path.Count - (w.Closed ? 0 : 1)).Select(i => (w.Path[i] + w.Path[(i + 1) % w.Path.Count]) * 0.5)],
+        RoomEntity r => [r.At, .. r.Outline],
         DimEntity d => [d.A, d.B, d.Line],
         LeaderEntity l => l.Points,
         HatchEntity h => h.Outline,
@@ -55,6 +58,13 @@ public static class Grips
                 if (grip == 0) return entity.Apply(Xf.Move(by));
                 Positive((to - e.Center).Length);
                 return e with { Major = to - e.Center };
+            case WallEntity w:
+                var path = w.Path.ToArray();
+                if (grip < path.Length) path[grip] = to;
+                else foreach (var at in new[] { grip - path.Length, (grip - path.Length + 1) % path.Length }) path[at] += by;
+                return w with { Path = path };
+            case RoomEntity room:
+                return grip == 0 ? room with { At = to } : room with { Outline = room.Outline.Select((p, i) => i == grip - 1 ? to : p).ToArray() };
             case DimEntity d:
                 return grip == 0 ? d with { A = to } : grip == 1 ? d with { B = to } : d with { Line = to };
             case LeaderEntity l:

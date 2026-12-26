@@ -53,6 +53,16 @@ public static class Walls
     public static Place? Find(Drawing drawing, Pt pick)
     {
         var mm = 0.001 / drawing.MetresPerUnit;
+        // A wall object knows its own centre and thickness.
+        var held = drawing.Entities.OfType<WallEntity>().Where(drawing.Editable)
+            .SelectMany(w => w.Stretches().Select(s => (Wall: w, Stretch: s, Away: s.DistanceTo(pick))))
+            .Where(x => x.Away <= x.Wall.Thickness / 2 + 100 * mm).OrderBy(x => x.Away).FirstOrDefault();
+        if (held.Wall is not null)
+        {
+            var way = (held.Stretch.B - held.Stretch.A).Unit;
+            var middle = held.Stretch.A + way * Math.Clamp(Pt.Dot(pick - held.Stretch.A, way), 0, held.Stretch.Length);
+            return new(middle, way, held.Wall.Thickness, held.Wall, held.Stretch, held.Wall, held.Stretch);
+        }
         var faces = Faces(drawing).ToList();
         // Faces on a wall layer are tried first; a pick between two faces is nearer than a wall's thickness to one.
         foreach (var (entity, face) in faces.Where(f => f.Face.DistanceTo(pick) <= 600 * mm)
@@ -185,7 +195,7 @@ public static class Walls
     }
 
     /// <summary>A line cut where it crosses the edges of an outline.</summary>
-    private static IEnumerable<Seg> Pieces(Seg line, Pt[] outline)
+    internal static IEnumerable<Seg> Pieces(Seg line, Pt[] outline)
     {
         var cuts = outline.SelectMany((p, i) => Geo.Intersect(line, new Seg(p, outline[(i + 1) % outline.Length])))
             .Select(line.Param).Where(t => t > 1e-9 && t < 1 - 1e-9).Append(0).Append(1).Order().ToList();
@@ -193,7 +203,7 @@ public static class Walls
     }
 
     /// <summary>Inside an outline and not on its edge.</summary>
-    private static bool Within(Pt[] outline, Pt p) =>
+    internal static bool Within(Pt[] outline, Pt p) =>
         Geo.Inside(outline, p) && outline.Select((a, i) => new Seg(a, outline[(i + 1) % outline.Length])).All(e => e.DistanceTo(p) > 1e-6);
 
     /// <summary>The door block of a size: hinged at the left jamb of the far face, opening away from the wall.</summary>

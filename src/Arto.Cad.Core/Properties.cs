@@ -97,6 +97,39 @@ public static class Properties
                     d.Replace(Now<PolyEntity>(d) with { Vertices = Corners(c, Pt.Polar(v, 1), l, w) });
                 });
                 break;
+            case WallEntity run:
+                title = "Wall";
+                items.Add(new("Type", run.Type.Length > 0 ? run.Type : "Plain", editable ? (d, v) =>
+                {
+                    var type = WallTypes.All(d).FirstOrDefault(t => t.Code.Equals(v.Trim(), StringComparison.OrdinalIgnoreCase))
+                        ?? throw new InvalidOperationException($"No wall type {v}. WALLTYPE makes one.");
+                    var mm = 0.001 / d.MetresPerUnit;
+                    Now<WallEntity>(d).Remake(d, type.Core * mm, type.Finish * mm, type.Code);
+                } : null));
+                if (run.Path.Count != 2) items.Add(new("Length", drawing.Format(run.Length), null));
+                if (run.Path.Count == 2)
+                    Size("Length", run.Length, (d, v) =>
+                    {
+                        var now = Now<WallEntity>(d);
+                        d.Replace(now with { Path = [now.Path[0], now.Path[0] + (now.Path[1] - now.Path[0]).Unit * v] });
+                    });
+                Size("Thickness", run.Core, (d, v) => Now<WallEntity>(d).Remake(d, v, run.Finish, ""));
+                if (run.Finish > 0) items.Add(new("With finish", drawing.Format(run.Thickness), null));
+                break;
+            case RoomEntity space:
+                title = "Room";
+                items.Add(new("Number", space.Label, null));
+                Words("Name", space.Name, (r, v) => r with { Name = v.ToUpperInvariant() });
+                items.Add(new("Area", space.AreaText(drawing), null));
+                items.Add(new("Perimeter", drawing.Format(space.Perimeter), null));
+                Words("Floor finish", space.FloorFinish, (r, v) => r with { FloorFinish = v });
+                Words("Wall finish", space.WallFinish, (r, v) => r with { WallFinish = v });
+                Words("Ceiling finish", space.CeilingFinish, (r, v) => r with { CeilingFinish = v });
+                Size("Ceiling height", space.CeilingHeight, (d, v) => d.Replace(Now<RoomEntity>(d) with { CeilingHeight = v }));
+                Size("Text height", space.Height, (d, v) => d.Replace(Now<RoomEntity>(d) with { Height = v }));
+                void Words(string label, string value, Func<RoomEntity, string, RoomEntity> with) =>
+                    items.Add(new(label, value, editable ? (d, v) => d.Replace(with(Now<RoomEntity>(d), v.Trim())) : null));
+                break;
             case LineEntity line when line.Layer.Contains("WALL", StringComparison.OrdinalIgnoreCase) && Wall.Of(drawing, line) is { } wall:
                 title = "Wall";
                 Size("Length", wall.Length, wall.FreeEnd is null ? null : (d, v) => Wall.Of(d, Now<LineEntity>(d))!.SetLength(d, v));

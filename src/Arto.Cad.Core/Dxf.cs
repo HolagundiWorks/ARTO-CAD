@@ -177,6 +177,20 @@ public static partial class Dxf
                 lines.AddRange(leader.Points.Select(p => string.Create(Invariant, $"P|{p.X:R}|{p.Y:R}")));
                 Words(leader.Text);
             }
+            if (entity is WallEntity wall)
+            {
+                lines.Add(string.Create(Invariant, $"WALL|{wall.Core:R}|{wall.Finish:R}|{(wall.Closed ? 1 : 0)}|{wall.Type}"));
+                lines.AddRange(wall.Path.Select(p => string.Create(Invariant, $"P|{p.X:R}|{p.Y:R}")));
+            }
+            if (entity is RoomEntity room)
+            {
+                lines.Add(string.Create(Invariant, $"ROOM|{room.Number}|{room.Height:R}|{room.CeilingHeight:R}|{room.At.X:R}|{room.At.Y:R}"));
+                lines.AddRange(room.Outline.Select(p => string.Create(Invariant, $"P|{p.X:R}|{p.Y:R}")));
+                lines.Add("RNAME|" + room.Name);
+                lines.Add("RFLOOR|" + room.FloorFinish);
+                lines.Add("RWALL|" + room.WallFinish);
+                lines.Add("RCEIL|" + room.CeilingFinish);
+            }
             if (entity.Group.Length > 0) lines.Add("GROUP|" + entity.Group);
             if (entity is DimEntity { Ends: not "Tick" } ended) lines.Add("DIMENDS|" + ended.Ends);
             if (entity is DimEntity { Override.Length: > 0 } worded)
@@ -379,7 +393,23 @@ public static partial class Dxf
             var flipped = record.Number(230, 1) < 0;
             if (Math.Abs(record.Number(210)) > 1e-9 || Math.Abs(record.Number(220)) > 1e-9) { skipped++; return null; }
             Entity? entity = null;
-            if (dim is not null)
+            var wall = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["WALL", _, _, _, _]);
+            var room = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["ROOM", _, _, _, _, _]);
+            string Value(string key) => own.FirstOrDefault(l => l.StartsWith(key + "|", StringComparison.Ordinal))?[(key.Length + 1)..] ?? "";
+            if (wall is not null)
+            {
+                if (Points() is { Length: > 1 } run) entity = new WallEntity(run, wall[3] == "1", Parse(wall[1]), Parse(wall[2]), wall[4]);
+            }
+            else if (room is not null)
+            {
+                if (Points() is { Length: > 2 } outline)
+                    entity = new RoomEntity(outline, new(Parse(room[4]), Parse(room[5])), Value("RNAME"), Parse(room[2]))
+                    {
+                        Number = (int)Parse(room[1]), CeilingHeight = Parse(room[3]),
+                        FloorFinish = Value("RFLOOR"), WallFinish = Value("RWALL"), CeilingFinish = Value("RCEIL")
+                    };
+            }
+            else if (dim is not null)
                 entity = new DimEntity(new(Parse(dim[3]), Parse(dim[4])), new(Parse(dim[5]), Parse(dim[6])),
                     new(Parse(dim[7]), Parse(dim[8])), dim[1], Parse(dim[2]));
             else if (guide is not null)

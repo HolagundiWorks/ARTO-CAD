@@ -3,13 +3,18 @@ namespace Arto.Cad;
 public static partial class Commands
 {
     private static Prompt Objects() => new(Ask.Objects, "Select objects");
-    private static List<Entity> Chosen(Session s, Prompt objects) => objects.Ids.Select(s.Drawing.Find).OfType<Entity>().ToList();
+    private static List<Entity> Chosen(Session s, Prompt objects) =>
+        WithOpenings(s, objects.Ids).Select(s.Drawing.Find).OfType<Entity>().ToList();
+
+    // A wall's doors and windows go where the wall goes.
+    private static IEnumerable<int> WithOpenings(Session s, IReadOnlyList<int> ids) => ids.Concat(ids.Select(s.Drawing.Find).OfType<WallEntity>()
+        .SelectMany(w => w.Openings(s.Drawing)).Select(o => o.Opening.Id)).Distinct().ToList();
 
     private static IEnumerable<Prompt> Erase(Session s)
     {
         var objects = Objects();
         yield return objects;
-        s.Drawing.Remove(objects.Ids);
+        s.Drawing.Remove(WithOpenings(s, objects.Ids));
     }
 
     private static IEnumerable<Prompt> Move(Session s) => MoveOrCopy(s, false);
