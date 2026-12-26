@@ -21,6 +21,7 @@ internal sealed partial class MainWindow : Window
     private readonly LeftPane leftPane;
     private readonly Settings settingsBar;
     private readonly RightPane rightPane;
+    private AutoPane leftHost = null!, rightHost = null!;
     private readonly Grid root = new();
     private readonly TextBlock history = new() { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
     private readonly ScrollViewer historyScroll = new();
@@ -129,20 +130,29 @@ internal sealed partial class MainWindow : Window
         root.RowDefinitions.Add(new() { Height = GridLength.Auto });
         root.RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new() { Height = GridLength.Auto });
-        root.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        // The outer columns hold a collapsed pane's strip, and widen to a whole pane when it is pinned.
+        var left = new ColumnDefinition { Width = new(AutoPane.Strip) };
+        var right = new ColumnDefinition { Width = new(AutoPane.Strip) };
+        root.ColumnDefinitions.Add(left);
         root.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
-        root.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        root.ColumnDefinitions.Add(right);
+        leftHost = new(leftPane, "properties", "list", true);
+        rightHost = new(rightPane, "layers and blocks", "layers", false);
+        leftHost.Pinned += keep => left.Width = new(keep ? AutoPane.Strip + Pane.Width : AutoPane.Strip);
+        rightHost.Pinned += keep => right.Width = new(keep ? AutoPane.Strip + Pane.Width : AutoPane.Strip);
         var menu = Menu();
         Grid.SetColumnSpan(menu, 3);
         root.Children.Add(menu);
-        Grid.SetRow(leftPane, 1);
-        root.Children.Add(leftPane);
         Grid.SetRow(canvas, 1);
         Grid.SetColumn(canvas, 1);
         root.Children.Add(canvas);
-        Grid.SetRow(rightPane, 1);
-        Grid.SetColumn(rightPane, 2);
-        root.Children.Add(rightPane);
+        // After the canvas, so that an open pane lies over the drawing.
+        foreach (var host in new[] { leftHost, rightHost })
+        {
+            Grid.SetRow(host, 1);
+            Grid.SetColumnSpan(host, 3);
+            root.Children.Add(host);
+        }
         Grid.SetRow(bar, 2);
         Grid.SetColumnSpan(bar, 3);
         root.Children.Add(bar);
@@ -318,7 +328,7 @@ internal sealed partial class MainWindow : Window
     {
         if (command == "HISTORY") { expanded = argument == "show" || !expanded; return; }
         if (command == "ZOOM") { canvas.Zoom(argument); return; }
-        if (command == "LAYERS") { rightPane.ShowLayers(); return; }
+        if (command == "LAYERS") { rightHost.Visibility = Visibility.Visible; rightHost.Pin(true); rightPane.ShowLayers(); return; }
         // After the command has ended, so that a dialog or picker does not open inside it.
         DispatcherQueue.TryEnqueue(async () =>
         {

@@ -246,7 +246,6 @@ internal sealed partial class RightPane : UserControl
 
     public void ShowLayers()
     {
-        Visibility = Visibility.Visible;
         tabs.SelectedItem = layersTab;
         layers.Refresh();
     }

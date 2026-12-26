@@ -40,6 +40,8 @@ dotnet build ArtoCad.slnx
 - `BEAM` draws a beam in plan, as a rectangle of its width between two points, on S-BEAM.
 - The right pane has **Layers**, with eye and padlock toggles, and **Blocks** by trade. Vehicles are with the furniture.
 - The bottom bar has Ortho, Snap and its points, line weights and the drawing units.
+- Both panes collapse to a strip and open over the drawing while the pointer is on them. The pin keeps one open beside the
+  drawing; `LAYER` pins the right one.
 
 ## Walls, doors and windows
 

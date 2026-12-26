@@ -47,8 +47,8 @@ internal sealed partial class MainWindow
         Item(file, "Exit", Close, icon: "logout");
 
         var view = Add("View");
-        Side(view, "Properties pane", leftPane);
-        Side(view, "Layers and blocks pane", rightPane);
+        Side(view, "Properties pane", leftHost);
+        Side(view, "Layers and blocks pane", rightHost);
         view.Items.Add(new MenuFlyoutSeparator());
         Item(view, "Zoom extents", () => canvas.Zoom("Extents"), "Z E", icon: "view");
         Item(view, "Object snap settings…", () => Command("OSNAP"), icon: "snap");

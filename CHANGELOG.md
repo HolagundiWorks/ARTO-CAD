@@ -21,3 +21,4 @@
 - Furniture, plumbing, electrical, HVAC and interior symbols with `LIBRARY` and the Library menu (CC0, see ATTRIBUTION.md). Grid bubbles have their own layer, so they are not dashed.
 - The canvas is white, every layer colour has at least 4.5:1 contrast on it, the title bar stays light and the window shows the ARTO icon.
 - Side panes hold properties, hatch and building elements on the left and layers and blocks on the right. Walls, columns and beams can be resized, with a new BEAM command, vehicle and landscape symbols, icons, drafting and unit toggles in the bottom bar and tighter spacing.
+- The side panes collapse to a strip, open over the drawing on hover and can be pinned open.
