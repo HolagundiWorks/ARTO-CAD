@@ -268,7 +268,7 @@ internal sealed partial class LeftPane : UserControl
     });
 }
 
-/// <summary>The right pane: the layers, then the blocks that come with ARTO CAD by trade, each in its own section.</summary>
+/// <summary>The right pane: the layers, then the blocks that come with ARTO Draft by trade, each in its own section.</summary>
 internal sealed partial class RightPane : UserControl
 {
     private readonly LayerPanel layers;

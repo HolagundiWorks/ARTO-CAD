@@ -1,4 +1,4 @@
-# ARTO CAD development rules
+# ARTO Draft development rules
 
 - Native Windows, WinUI 3, offline first, no account. The only network use is the AI agent the user turns on.
 - Command first: every action is a command the command line, the menu, a script and the agent share. No tool bars.

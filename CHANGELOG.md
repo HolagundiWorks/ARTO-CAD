@@ -69,3 +69,4 @@
 - SYNC keeps a .artodb beside the drawing in step with ARTO, both ways. It replaces the .artoproject file and CSV export.
 - Metric or imperial set with the project and then fixed; true inch standard sizes; the unit selector sets what a typed number means.
 - Fuller MCP server with guides, checks, views and exports; draws on each discipline's tab and layer. New AUTODIM. Fixed: rooms and building parts landed on the current layer; W in WINDOW chose type W1 instead of Width.
+- ARTO CAD is now ARTO Draft (ArtoDraft.exe). Settings come across; drawings are unchanged. Claude setups need the new program path.

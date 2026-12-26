@@ -1,14 +1,14 @@
 # Drawing with Claude
 
-ARTO CAD is an MCP server. Claude, or another MCP client, drafts, details and presents on the drawing open in the
+ARTO Draft is an MCP server. Claude, or another MCP client, drafts, details and presents on the drawing open in the
 window. You see every change and undo it with `U`. If no window is open, one is opened.
 
-The program to point the client at is `ArtoCad.exe --mcp`; type `AGENT` in ARTO CAD for its full path.
+The program to point the client at is `ArtoDraft.exe --mcp`; type `AGENT` in ARTO Draft for its full path.
 
 ## Claude Code
 
 ```powershell
-claude mcp add artocad -- "C:\path\to\ArtoCad.exe" --mcp
+claude mcp add artodraft -- "C:\path\to\ArtoDraft.exe" --mcp
 ```
 
 ## Claude Desktop
@@ -16,7 +16,7 @@ claude mcp add artocad -- "C:\path\to\ArtoCad.exe" --mcp
 Add this to `claude_desktop_config.json` (Settings, Developer, Edit Config) and restart Claude:
 
 ```json
-{ "mcpServers": { "artocad": { "command": "C:\\path\\to\\ArtoCad.exe", "args": ["--mcp"] } } }
+{ "mcpServers": { "artodraft": { "command": "C:\\path\\to\\ArtoDraft.exe", "args": ["--mcp"] } } }
 ```
 
 ## Ask for

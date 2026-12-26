@@ -11,19 +11,41 @@ namespace Arto.Cad;
 /// <param name="Arguments">{mcpConfig} stands for the file that points the agent back at this drawing.</param>
 public sealed record AgentSettings(bool Enabled, string Command, IReadOnlyList<string> Arguments)
 {
-    public static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Arto CAD");
+    public static readonly string Folder = Settled();
+
+    // The app was ARTO CAD: its settings, logo, snaps and recovery copies come across once, and the old folder is left.
+    private static string Settled()
+    {
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var (now, before) = (Path.Combine(local, "Arto Draft"), Path.Combine(local, "Arto CAD"));
+        try
+        {
+            if (!Directory.Exists(now) && Directory.Exists(before))
+                foreach (var file in Directory.EnumerateFiles(before, "*", SearchOption.AllDirectories))
+                {
+                    var to = Path.Combine(now, Path.GetRelativePath(before, file));
+                    Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                    System.IO.File.Copy(file, to);
+                }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+        return now;
+    }
     public static string File => Path.Combine(Folder, "agent.json");
 
     // Claude Code in print mode, with its own tools off and only the drawing's tools allowed.
     private static readonly AgentSettings Default = new(false, "claude",
-        ["-p", "--strict-mcp-config", "--mcp-config", "{mcpConfig}", "--tools", "", "--allowedTools", "mcp__artocad"]);
+        ["-p", "--strict-mcp-config", "--mcp-config", "{mcpConfig}", "--tools", "", "--allowedTools", "mcp__artodraft"]);
 
     public static AgentSettings Load()
     {
         try
         {
             var read = System.IO.File.Exists(File) ? JsonSerializer.Deserialize<AgentSettings>(System.IO.File.ReadAllText(File)) : null;
-            return read is { Command: not null, Arguments: not null } ? read : Default;
+            // The tools were allowed by the app's earlier name.
+            return read is { Command: not null, Arguments: not null }
+                ? read with { Arguments = read.Arguments.Select(a => a == "mcp__artocad" ? "mcp__artodraft" : a).ToArray() }
+                : Default;
         }
         catch (Exception exception) when (exception is IOException or JsonException or UnauthorizedAccessException) { return Default; }
     }
@@ -52,16 +74,16 @@ public sealed record AgentSettings(bool Enabled, string Command, IReadOnlyList<s
 /// </summary>
 public sealed class Agent(Mcp mcp, DispatcherQueue dispatcher)
 {
-    public static readonly string PipeName = $"artocad-mcp-{Environment.UserName}";
+    public static readonly string PipeName = $"artodraft-mcp-{Environment.UserName}";
     private Process? running;
     public bool Busy => running is not null;
 
     public static string ClientConfig => JsonSerializer.Serialize(new
     {
-        mcpServers = new { artocad = new { command = Environment.ProcessPath, args = new[] { "--mcp" } } }
+        mcpServers = new { artodraft = new { command = Environment.ProcessPath, args = new[] { "--mcp" } } }
     }, new JsonSerializerOptions { WriteIndented = true });
 
-    /// <summary>Serves the pipe until the window closes. False when another ARTO CAD window already serves it.</summary>
+    /// <summary>Serves the pipe until the window closes. False when another ARTO Draft window already serves it.</summary>
     public bool Listen()
     {
         NamedPipeServerStream first;
@@ -143,7 +165,7 @@ public sealed class Agent(Mcp mcp, DispatcherQueue dispatcher)
         {
             var output = process.StandardOutput.ReadToEndAsync();
             var errors = process.StandardError.ReadToEndAsync();
-            await process.StandardInput.WriteAsync("Work on the open ARTO CAD drawing through the artocad tools. Request: " + sentence);
+            await process.StandardInput.WriteAsync("Work on the open ARTO Draft drawing through the artodraft tools. Request: " + sentence);
             process.StandardInput.Close();
             using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(5));
             try { await process.WaitForExitAsync(limit.Token); }

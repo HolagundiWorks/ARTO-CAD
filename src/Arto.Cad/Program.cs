@@ -11,7 +11,7 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        // "ArtoCad.exe --mcp" is the stdio server an agent starts; it passes messages to the window that is open.
+        // "ArtoDraft.exe --mcp" is the stdio server an agent starts; it passes messages to the window that is open.
         if (args is ["--mcp"]) return Bridge().GetAwaiter().GetResult();
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Microsoft.UI.Xaml.Application.Start(_ =>
@@ -40,7 +40,7 @@ public static class Program
         catch (Exception exception) when (exception is TimeoutException or IOException or UnauthorizedAccessException
             or System.ComponentModel.Win32Exception)
         {
-            await Console.Error.WriteLineAsync("ARTO CAD could not be reached. Open it and try again.");
+            await Console.Error.WriteLineAsync("ARTO Draft could not be reached. Open it and try again.");
             return 1;
         }
         using var input = new StreamReader(Console.OpenStandardInput(), utf8);

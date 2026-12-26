@@ -14,7 +14,7 @@ public sealed partial class Mcp(Func<Session> session, SkiaSharp.SKTypeface? fon
     public event Action? Started;
 
     private const string Instructions = """
-        You are working on the drawing open in ARTO CAD, a 2D CAD app for architects. The user sees every change and can
+        You are working on the drawing open in ARTO Draft, a 2D CAD app for architects. The user sees every change and can
         undo it with U. Call get_drawing first, and get_guide before drafting, detailing or presenting. Numbers you type are
         in the drawing's draftUnit. Draw with run_commands, using AutoCAD command lines: a space or ; is Enter,
         and the end of a line ends the command. Each line is one command. Examples:
@@ -75,7 +75,7 @@ public sealed partial class Mcp(Func<Session> session, SkiaSharp.SKTypeface? fon
                     {
                         ["protocolVersion"] = parameters?["protocolVersion"]?.DeepClone() ?? "2025-06-18",
                         ["capabilities"] = new JsonObject { ["tools"] = new JsonObject(), ["prompts"] = new JsonObject() },
-                        ["serverInfo"] = new JsonObject { ["name"] = "artocad", ["version"] = "0.2" },
+                        ["serverInfo"] = new JsonObject { ["name"] = "artodraft", ["version"] = "0.2" },
                         ["instructions"] = Instructions
                     };
                     break;

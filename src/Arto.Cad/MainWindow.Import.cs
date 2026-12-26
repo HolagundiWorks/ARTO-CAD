@@ -30,7 +30,7 @@ internal sealed partial class MainWindow
             });
             SuggestLayerMap();
             session.Say($"Imported {count} objects from {file.Name}{(block.Length > 0 ? $" as block {block}" : "")}." +
-                (loaded.Skipped > 0 ? $" {loaded.Skipped} of kinds ARTO CAD does not read are left out." : ""));
+                (loaded.Skipped > 0 ? $" {loaded.Skipped} of kinds ARTO Draft does not read are left out." : ""));
             canvas.Fit();
         }
         catch (Exception exception) when (Unreadable(exception) || exception is InvalidOperationException)

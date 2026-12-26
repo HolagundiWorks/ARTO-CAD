@@ -1,6 +1,6 @@
 # Sizing
 
-ARTO CAD uses the ultra-compact column of the owner's universal desktop sizing standard. All sizes are in
+ARTO Draft uses the ultra-compact column of the owner's universal desktop sizing standard. All sizes are in
 device-independent pixels at 100% scaling.
 
 | Element | Size |

@@ -1,6 +1,6 @@
 namespace Arto.Cad;
 
-/// <summary>The symbols that come with ARTO CAD, kept as DXF files and loaded into a drawing as blocks.</summary>
+/// <summary>The symbols that come with ARTO Draft, kept as DXF files and loaded into a drawing as blocks.</summary>
 public static class Library
 {
     private const string Prefix = "library/";

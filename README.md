@@ -1,4 +1,4 @@
-# ARTO CAD
+# ARTO Draft
 
 A native Windows 2D drawing app for architects. You type commands as in AutoCAD, and the same command line takes a request
 for an AI agent. No tool bars.
@@ -17,7 +17,7 @@ dotnet build ArtoCad.slnx
 ```
 
 ```powershell
-.\src\Arto.Cad\bin\Debug\net10.0-windows10.0.19041.0\win-x64\ArtoCad.exe
+.\src\Arto.Cad\bin\Debug\net10.0-windows10.0.19041.0\win-x64\ArtoDraft.exe
 ```
 
 ```powershell

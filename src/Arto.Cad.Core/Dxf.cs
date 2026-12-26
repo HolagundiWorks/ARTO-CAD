@@ -7,7 +7,7 @@ namespace Arto.Cad;
 public sealed record DxfLoad(Drawing Drawing, int Skipped, bool UnitsGiven = true);
 
 /// <summary>
-/// ASCII DXF, ARTO CAD's only drawing file. It writes the R12 form, which other CAD programs read. Dimensions and
+/// ASCII DXF, ARTO Draft's only drawing file. It writes the R12 form, which other CAD programs read. Dimensions and
 /// hatches are written as blocks with extended data, so they show elsewhere and come back here as they were.
 /// </summary>
 public static partial class Dxf
@@ -387,7 +387,7 @@ public static partial class Dxf
 
         Entity? Convert(Raw record)
         {
-            // Paper space is a sheet layout, which ARTO CAD does not have.
+            // Paper space is a sheet layout, which ARTO Draft does not have.
             if (record.Text(67) == "1") { skipped++; return null; }
             var layer = Unescape(record.Text(8, "0"));
             var own = new List<string>();

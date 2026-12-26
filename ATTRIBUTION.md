@@ -1,9 +1,9 @@
 # Attribution
 
-The vehicle (`VEHC-`), landscape (`LAND-`) and plant (`TREE-`, `PALM-`, `SHRB-`, `PERN-`) symbols were drawn for ARTO CAD and are under its licence.
+The vehicle (`VEHC-`), landscape (`LAND-`) and plant (`TREE-`, `PALM-`, `SHRB-`, `PERN-`) symbols were drawn for ARTO Draft and are under its licence.
 The doors (`DOOR-`), windows (`WIND-`), and `PLMB-Bathtub...in`, `PLMB-ShowerBase...in`, `PLMB-CornerShower36x36in`,
 `PLMB-ToiletUS` and `PLMB-VanityBasinUS` come from dxfBlocks by GSStnb (CC0 1.0, https://github.com/GSStnb/dxfBlocks),
-converted to ARTO CAD's DXF on 2026-12-26, with slide arrows redrawn as lines. They are US sizes, in inches.
+converted to ARTO Draft's DXF on 2026-12-26, with slide arrows redrawn as lines. They are US sizes, in inches.
 
 The other symbols in `src/Arto.Cad.Core/Library` are Innerscene models released under CC0 1.0 (public domain) in the
 Innerscene Drawing Library. They came here through MynaCAD, which read each licence from the item's own page on
@@ -85,7 +85,7 @@ Innerscene Drawing Library. They came here through MynaCAD, which read each lice
 | `PLMB-WallBasin.dxf` | CC0 1.0 | https://www.innerscene.com/tools/library/drawings/wall-basin-plan-plumbing-and-hvac-cad-symbol-7e5accba |
 | `PLMB-WallHungWc.dxf` | CC0 1.0 | https://www.innerscene.com/tools/library/drawings/wall-hung-wc-plan-plumbing-and-hvac-cad-symbol-850c442c |
 
-These symbols were also drawn for ARTO CAD and are under its licence, along with every `PEOP-` and `ELVN-` symbol:
+These symbols were also drawn for ARTO Draft and are under its licence, along with every `PEOP-` and `ELVN-` symbol:
 `ELEC-CeilingFan`, `ELEC-FloorLamp`, `ELEC-PendantLight`, `ELEC-TableLamp`, `ELEC-WallLight`, `ELVN-ArmchairFront`, 
 `ELVN-BarStool`, `ELVN-BasinPedestal`, `ELVN-BathtubSide`, `ELVN-BedFront`, `ELVN-BedSide`, `ELVN-Bookshelf`, 
 `ELVN-ChairFront`, `ELVN-ChairSide`, `ELVN-CoffeeTable`, `ELVN-DiningSet`, `ELVN-DoorFlush`, `ELVN-DoorFourPanel`, 

@@ -29,7 +29,7 @@ internal sealed partial class MainWindow
         Activated += async (_, _) => await ReadClipboard();
     }
 
-    // Another ARTO CAD window may have copied something.
+    // Another ARTO Draft window may have copied something.
     private async Task ReadClipboard()
     {
         try

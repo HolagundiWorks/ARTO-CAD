@@ -6,7 +6,7 @@ using Microsoft.Data.Sqlite;
 namespace Arto.Cad;
 
 /// <summary>
-/// The database ARTO CAD makes beside its drawings, which ARTO and ARTO CAD both read and write while they are open.
+/// The database ARTO Draft makes beside its drawings, which ARTO and ARTO Draft both read and write while they are open.
 /// Each shared thing is one row, "section/key" with its value as JSON, and every change raises the revision.
 /// ARTO reads the same form, so a change here is a change there (the Esti repository's ADR 0053).
 /// </summary>
@@ -44,9 +44,9 @@ public static class SharedDatabase
         try
         {
             if (Number(db, null, "PRAGMA application_id") != ApplicationId)
-                throw new InvalidDataException("That is not an ARTO CAD drawing database.");
+                throw new InvalidDataException("That is not an ARTO Draft drawing database.");
             if (Number(db, null, "PRAGMA user_version") != Version)
-                throw new InvalidDataException("That drawing database was made by a newer version of ARTO CAD.");
+                throw new InvalidDataException("That drawing database was made by a newer version of ARTO Draft.");
             return db;
         }
         catch

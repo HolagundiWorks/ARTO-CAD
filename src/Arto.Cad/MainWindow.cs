@@ -79,8 +79,8 @@ internal sealed partial class MainWindow : Window
         AppWindow.TitleBar.PreferredTheme = Microsoft.UI.Windowing.TitleBarTheme.Light;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "arto.ico"));
 
-        session.Say("ARTO CAD. Type a command (HELP lists them) or a sentence for the AI. Tab asks the AI.");
-        if (!agent.Listen()) session.Say("Another ARTO CAD window holds the agent connection.");
+        session.Say("ARTO Draft. Type a command (HELP lists them) or a sentence for the AI. Tab asks the AI.");
+        if (!agent.Listen()) session.Say("Another ARTO Draft window holds the agent connection.");
         if (open is not null && File.Exists(open)) Load(open);
         if (recovery.Left() is { } left)
             session.Say($"Unsaved work from {File.GetLastWriteTime(left):dd MMM HH:mm} was found. Type RECOVER to open it.");
@@ -382,7 +382,7 @@ internal sealed partial class MainWindow : Window
         northDial.Refresh();
         rightPane.Refresh();
         RefreshViews();
-        Title = $"{(session.Drawing.Version != savedVersion ? "• " : "")}{(path is null ? "Untitled" : Path.GetFileName(path))} - ARTO CAD";
+        Title = $"{(session.Drawing.Version != savedVersion ? "• " : "")}{(path is null ? "Untitled" : Path.GetFileName(path))} - ARTO Draft";
         Status();
         canvas.Invalidate();
     }
@@ -569,7 +569,7 @@ internal sealed partial class MainWindow : Window
             NoticeProject();
             if (IsDwg(file)) session.Say("Saving writes a DXF; the DWG is not changed.");
             SuggestLayerMap();
-            if (skipped > 0) session.Say($"{skipped} objects of kinds ARTO CAD does not read are left out. " +
+            if (skipped > 0) session.Say($"{skipped} objects of kinds ARTO Draft does not read are left out. " +
                 "Saving asks for a new name, so the original keeps them.");
             canvas.Fit();
         }

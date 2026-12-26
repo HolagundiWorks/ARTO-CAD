@@ -7,7 +7,7 @@ using ACadSharp.Tables;
 namespace Arto.Cad;
 
 /// <summary>
-/// Reads a DWG into a drawing. ARTO CAD never writes DWG. Model space is read; kinds it has no object for are counted.
+/// Reads a DWG into a drawing. ARTO Draft never writes DWG. Model space is read; kinds it has no object for are counted.
 /// </summary>
 public static class DwgImport
 {

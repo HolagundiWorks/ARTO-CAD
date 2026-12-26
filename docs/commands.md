@@ -1,6 +1,6 @@
-# Using ARTO CAD
+# Using ARTO Draft
 
-ARTO CAD is a 2D drawing app for architects. You type commands as in AutoCAD.
+ARTO Draft is a 2D drawing app for architects. You type commands as in AutoCAD.
 
 ## Start
 
@@ -8,7 +8,7 @@ From the source folder:
 
 ```powershell
 dotnet build ArtoCad.slnx
-.\src\Arto.Cad\bin\Debug\net10.0-windows10.0.19041.0\win-x64\ArtoCad.exe
+.\src\Arto.Cad\bin\Debug\net10.0-windows10.0.19041.0\win-x64\ArtoDraft.exe
 ```
 
 ## Command line
@@ -127,7 +127,7 @@ pane such a kind is one picture with its count; press it to pick the one to plac
 another of its kind with Visibility in Properties, or `BSTATE`. People and elevation blocks, for sections and elevations,
 have sections of their own.
 
-`LIBRARY` places the furniture, plumbing, electrical, air conditioning and interior symbols that come with ARTO CAD, by
+`LIBRARY` places the furniture, plumbing, electrical, air conditioning and interior symbols that come with ARTO Draft, by
 name (`LIBRARY FURN-DoubleBed`) or from the Library menu. The point is the middle of the symbol; **Rotate** turns it.
 `LIBRARY ?` lists them. See [ATTRIBUTION.md](../ATTRIBUTION.md).
 
@@ -158,9 +158,9 @@ which keeps them in an estimate.
 - While a drawing has unsaved changes, a copy is kept every 30 seconds. After a crash, `RECOVER` opens it.
 - Each save keeps the earlier version in a `<name>.backups` folder beside the drawing: the newest five, none older than 90
   days except the newest. Open one with `OPEN`.
-- ARTO CAD saves DXF. The **File** menu also opens or imports a DWG. ARTO CAD does not write DWG, so a drawing opened from
+- ARTO Draft saves DXF. The **File** menu also opens or imports a DWG. ARTO Draft does not write DWG, so a drawing opened from
   DWG is saved as DXF.
-- `LAYMAP` puts the layers of a drawing from elsewhere onto ARTO CAD's standard set. It lists its suggestions and moves
+- `LAYMAP` puts the layers of a drawing from elsewhere onto ARTO Draft's standard set. It lists its suggestions and moves
   nothing until you answer Yes; `LAYMAP Map` moves one layer by hand. The name an object came from is kept in the DXF.
   `LAYMAP ?` lists the standard layers.
 - Layers can be CONTINUOUS, DASHED, HIDDEN, CENTER, PHANTOM or DOT: `-LAYER Ltype name type`. `LTSCALE` makes the dashes
@@ -179,7 +179,7 @@ Type a sentence in the command line and press Tab, or start it with `?`. This ne
 service receives what it reads from your drawing. Undo with `U`.
 
 Claude Desktop, Claude Code or another MCP client can draw too: see [Drawing with Claude](mcp.md).
-The first ARTO CAD window you open is the one it works on.
+The first ARTO Draft window you open is the one it works on.
 
 ## Door and window codes
 
@@ -207,7 +207,7 @@ turns the rectangle. Scripts give places, as before.
 
 **Edit** has Cut (`Ctrl+X`), Copy (`Ctrl+C`), Paste (`Ctrl+V`), Paste to original coordinates, Erase and Select all
 (`Ctrl+A`). The commands are `CUTCLIP`, `COPYCLIP`, `PASTECLIP` and `PASTEORIG`. Paste puts the lower left corner of
-what was copied at the point picked, and works between ARTO CAD windows.
+what was copied at the point picked, and works between ARTO Draft windows.
 
 ## Direct editing and aids
 
