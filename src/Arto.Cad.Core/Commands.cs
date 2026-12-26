@@ -23,6 +23,7 @@ public static partial class Commands
 
 
         new("SYNC", [], "share the project and quantities with ARTO, live", s => Do(() => s.Request("SYNC", ""))),
+        new("VERSION", ["VER"], "version history: save the chosen tabs, compare, restore", s => Do(() => s.Request("VERSIONS", "")), true),
         new("SLAB", [], "corner corner | Polygon corners…", Slab),
         new("FLOOROPENING", ["FO"], "corner corner", FloorOpening),
         new("SHAFT", [], "corner corner", Shaft),
@@ -55,7 +56,7 @@ public static partial class Commands
         new("COLUMN", ["COL"], "[Size/Grid] point…", Column),
         new("BEAM", ["BM"], "[Width] start end…", Beam),
         new("LEVEL", ["LVL"], "New/Set/Copy/Trace/Elevation/Delete/? name", Level),
-        new("TAB", [], "All/Working/Electrical/Plumbing/Structural/Site", Tab),
+        new("TAB", [], "All/Concept/Working/Electrical/Plumbing/Structural/Site", Tab),
         new("TRACE", [], "Off/discipline", TraceDiscipline),
         new("LINTEL", ["LT"], "doors-and-windows ⏎", Lintel),
         new("LEVELMARK", ["LM"], "point [value]…", LevelMark),

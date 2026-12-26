@@ -54,6 +54,7 @@ internal sealed partial class MainWindow
         }
         file.Items.Add(schedules);
         Item(file, "Sync with ARTO (live)", () => Command("SYNC"), icon: "link");
+        Item(file, "Version history…", () => Command("VERSION"), "VER", icon: "list");
         file.Items.Add(new MenuFlyoutSeparator());
         Item(file, "Plot to PDF…", () => Command("PLOT"), "Ctrl+P", icon: "document--pdf");
         file.Items.Add(new MenuFlyoutSeparator());

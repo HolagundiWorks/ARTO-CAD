@@ -8,9 +8,24 @@ public static class Disciplines
 {
     public static readonly IReadOnlyList<DisciplineTab> Tabs =
     [
-        new("All", "All layers", ""), new("Working", "Working drawing", "A-WALL"), new("Electrical", "Electrical", "E-LITE"),
+        new("All", "All layers", ""), new("Concept", "Concept", SketchLayer), new("Working", "Working drawing", "A-WALL"), new("Electrical", "Electrical", "E-LITE"),
         new("Plumbing", "Plumbing", "P-PIPE"), new("Structural", "Structural", "S-BEAM"), new("Site", "Site plan", "L-SITE")
     ];
+
+    /// <summary>Rough design sketches. What is drawn on the Concept tab stays on it, apart from the working drawings.</summary>
+    public const string SketchLayer = "SK-CONC";
+    public static bool Sketch(string layer) => layer.StartsWith("SK-", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The tab whose own work a layer is; the others only read it as background. P-FIXT is plumbing's.</summary>
+    public static string Owner(string layer) => layer.Split('-')[0].ToUpperInvariant() switch
+    {
+        "SK" => "Concept",
+        "E" or "M" => "Electrical",
+        "P" => "Plumbing",
+        "S" => "Structural",
+        "L" or "C" => "Site",
+        _ => "Working"
+    };
 
     // What a services drawing is read against.
     private static readonly string[] Background =
@@ -31,7 +46,8 @@ public static class Disciplines
         {
             // Layers from elsewhere that are not a services or site layer are part of the working drawing.
             // With the sanitary fittings, which a working drawing is read with.
-            "Working" => In(["P-FIXT"]) || !Starts("E-") && !Starts("P-") && !Starts("M-") && !Starts("L-") && !Starts("C-"),
+            "Concept" => In(["0", "A-LEVL"]) || Sketch(layer),
+            "Working" => In(["P-FIXT"]) || !Starts("E-") && !Starts("P-") && !Starts("M-") && !Starts("L-") && !Starts("C-") && !Sketch(layer),
             "Electrical" => In(Background) || Starts("E-") || Starts("M-"),
             "Plumbing" => In(Background) || Starts("P-"),
             "Structural" => In(Frame) || Starts("S-"),
@@ -44,6 +60,7 @@ public static class Disciplines
     public static bool Offers(string tab, string group) => tab switch
     {
         "Working" => group is "DOOR" or "WIND" or "FURN" or "INTR" or "PLMB" or "PEOP" or "ELVN",
+        "Concept" => group is "FURN" or "PEOP" or "TREE" or "VEHC",
         "Electrical" => group is "ELEC" or "HVAC",
         "Plumbing" => group is "PLMB",
         // The frame is drawn, not placed.
@@ -55,7 +72,7 @@ public static class Disciplines
     // The layers a discipline draws on, listed when its tab is opened.
     private static readonly Dictionary<string, string[]> Own = new()
     {
-        ["Working"] = ["A-WALL", "A-DOOR", "A-GLAZ", "A-FURN", "A-ANNO-TEXT", "A-ANNO-DIMS"],
+        ["Concept"] = [SketchLayer], ["Working"] = ["A-WALL", "A-DOOR", "A-GLAZ", "A-FURN", "A-ANNO-TEXT", "A-ANNO-DIMS"],
         ["Electrical"] = ["E-LITE", "E-POWR"], ["Plumbing"] = ["P-FIXT", "P-PIPE"],
         ["Structural"] = ["S-COLS", "S-BEAM", "S-FOOT", "S-LINT"], ["Site"] = ["L-SITE", "C-PROP"]
     };

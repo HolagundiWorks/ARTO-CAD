@@ -15,7 +15,7 @@ public static class LayerMap
         new("A-ANNO-TTLB", 7), new("S-COLS", 1), new("S-BEAM", 30, LineType: "HIDDEN"), new("S-LINT", 30, LineType: "DASHED"), new("S-FOOT", 30),
         new("E-LITE", 6), new("E-POWR", 2), new("P-FIXT", 6), new("P-PIPE", 4), new("M-HVAC", 140),
         new("A-LEVL", 8, LineType: "CENTER"), new("L-SITE", 3), new("C-PROP", 1, LineType: "PHANTOM"),
-        new("A-ANNO-SYMB", 7), new("A-ANNO-SECT", 7, LineType: "CENTER"), new("A-ANNO-NOTE", 1, LineType: "DASHED")
+        new("SK-CONC", 8), new("A-ANNO-SYMB", 7), new("A-ANNO-SECT", 7, LineType: "CENTER"), new("A-ANNO-NOTE", 1, LineType: "DASHED")
     ];
 
     // The first rule that fits wins, so writing and hatching are known before what they are written on.

@@ -36,7 +36,7 @@ public static class Schedules
 
     private static Schedule Openings(Drawing drawing)
     {
-        var rows = drawing.Entities.OfType<InsertEntity>().Where(i => i.Code.Length > 0)
+        var rows = drawing.Entities.OfType<InsertEntity>().Where(i => i.Code.Length > 0 && !Disciplines.Sketch(i.Layer))
             .GroupBy(i => (i.Code, i.Height, i.Sill)).OrderBy(g => g.Key.Code, StringComparer.OrdinalIgnoreCase).Select(group =>
             {
                 var first = group.First();
@@ -61,7 +61,7 @@ public static class Schedules
     // Placed symbols other than openings and drawing annotations.
     private static Schedule Furniture(Drawing drawing) => new("Schedule of furniture and fixtures", ["Item", "Layer", "Nos", "Specification"],
         drawing.Entities.OfType<InsertEntity>()
-            .Where(i => i.Code.Length == 0 && !i.Block.StartsWith("ANNO-", StringComparison.Ordinal) && !i.Layer.Contains("ANNO", StringComparison.OrdinalIgnoreCase)
+            .Where(i => i.Code.Length == 0 && !Disciplines.Sketch(i.Layer) && !i.Block.StartsWith("ANNO-", StringComparison.Ordinal) && !i.Layer.Contains("ANNO", StringComparison.OrdinalIgnoreCase)
                 && !i.Block.StartsWith("XREF", StringComparison.Ordinal))
             .GroupBy(i => (Name: Named(i.Block), i.Layer))
             .OrderBy(g => g.Key.Layer).ThenBy(g => g.Key.Name)

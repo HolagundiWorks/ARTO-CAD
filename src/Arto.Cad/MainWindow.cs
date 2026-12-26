@@ -241,6 +241,7 @@ internal sealed partial class MainWindow : Window
         if (text.Length > 0 && (typed.Count == 0 || typed[^1] != text)) typed.Add(text);
         recall = typed.Count;
         canvas.CancelWindow();
+        canvas.Compare(null, null);
         if (session.Current?.Kind == Ask.Text) session.Submit(text);
         else if (ForAgent(text) && text.Length > 1) AskAgent(text[1..].Trim());
         else if (asking && text.Length > 0) AskAgent(text);
@@ -297,6 +298,7 @@ internal sealed partial class MainWindow : Window
                 input.Text = "";
                 asking = false;
                 canvas.CancelWindow();
+                canvas.Compare(null, null);
                 if (agent.Busy) { agent.Stop(); session.Say("AI stopped."); }
                 session.Cancel();
                 break;
@@ -433,6 +435,7 @@ internal sealed partial class MainWindow : Window
                 case "SPECS": await StandardsDialog.Specs(session, root.XamlRoot); Refresh(); break;
                 case "STANDARDS": await StandardsDialog.Show(session, root.XamlRoot); Refresh(); break;
                 case "SYNC": SyncProject(); break;
+                case "VERSIONS": await VersionHistory(); break;
                 case "OSNAP": await SnapDialog.Show(session, root.XamlRoot); Refresh(); break;
                 case "RECOVER": await Recover(); break;
                 case "PLOT": await PlotSheet(argument); break;

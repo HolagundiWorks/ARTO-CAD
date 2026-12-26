@@ -33,8 +33,8 @@ public sealed class ViewTests
         Assert.False(Disciplines.Offers("Structural", "FURN"));
         Assert.True(Disciplines.Offers("Plumbing", "PLMB"));
         Assert.False(Disciplines.Offers("Electrical", "DOOR"));
-        // Every group offered on a tab is placed on a layer that tab shows.
-        foreach (var tab in Disciplines.Tabs)
+        // Every group offered on a tab is placed on a layer that tab shows. Concept moves what it places to the sketch layer.
+        foreach (var tab in Disciplines.Tabs.Where(t => t.Name != "Concept"))
             foreach (var (group, value) in Library.Groups)
                 if (Disciplines.Offers(tab.Name, group)) Assert.True(Disciplines.Shows(tab.Name, value.Layer), $"{tab.Name} {group}");
     }

@@ -177,6 +177,32 @@ internal sealed partial class DrawingCanvas : UserControl
         Invalidate();
     }
 
+    // A saved version laid against the drawing: kept only while that drawing is open, and never saved with it.
+    private (Drawing Of, VersionDifference Difference)? comparison;
+
+    public void Compare(Drawing? drawing, VersionDifference? difference)
+    {
+        comparison = drawing is null || difference is null ? null : (drawing, difference);
+        Invalidate();
+    }
+
+    private void DrawComparison(SKCanvas canvas, Func<Pt, SKPoint> screen)
+    {
+        if (comparison is not var (drawing, difference) || !ReferenceEquals(drawing, session.Drawing)) return;
+        using var mark = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 3 };
+        foreach (var (entities, color) in new[] { (difference.Removed, Renderer.Color(1)), (difference.Added, Renderer.Color(3)) })
+        {
+            mark.Color = color;
+            foreach (var entity in entities.Where(e => drawing.InTab(e.Layer)
+                && (e.Level == "" || e.Level.Equals(drawing.CurrentLevel, StringComparison.OrdinalIgnoreCase) || e.Level == Drawing.EveryLevel)))
+                foreach (var curve in entity.Curves(drawing))
+                {
+                    var points = Geo.Flatten([curve]).Select(screen).ToList();
+                    for (var i = 1; i < points.Count; i++) canvas.DrawLine(points[i - 1], points[i], mark);
+                }
+        }
+    }
+
     public void Invalidate()
     {
         if (queued) return;
@@ -209,6 +235,7 @@ internal sealed partial class DrawingCanvas : UserControl
                 var s = view.ToScreen(new DrawingPoint(p.X, p.Y));
                 return new((float)s.X, (float)s.Y);
             }
+            DrawComparison(canvas, Screen);
             DrawAids(canvas, Screen);
             if (window is { } first)
             {

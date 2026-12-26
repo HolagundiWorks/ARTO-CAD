@@ -121,7 +121,7 @@ public static class Takeoff
     private static IEnumerable<SheetRow> Standing(Drawing drawing, string drawingName)
     {
         // Sections and elevations show the floors again, so nothing is counted there.
-        var entities = drawing.Entities.Where(e => !Levels.IsView(e.Level)).ToList();
+        var entities = drawing.Entities.Where(e => !Levels.IsView(e.Level) && !Disciplines.Sketch(e.Layer)).ToList();
         SheetRow Row(string mark, string unit, decimal quantity, IEnumerable<Pt> where, string layers, string inputs) =>
             new(mark, unit, quantity, $"{drawingName} · {layers}",
                 Hash(string.Join(';', where.Select(p => string.Create(CultureInfo.InvariantCulture, $"{p.X:0.####},{p.Y:0.####}")))),

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Concept tab for rough design, and VERSION: save tabs as versions, compare with now, and restore or keep current.
 - ARTO receives counts of openings and fixtures and room floor areas; ARTO Sheets makes a full sheet set in one step.
 - OVERKILL removes duplicates and overlapping lines, WIPEOUT blanks what is beneath it, and ROOMDIM dimensions a room clear inside.
 - Floor hatches stop at furniture and fixtures, and the MCP link opens a window only when a tool is used.

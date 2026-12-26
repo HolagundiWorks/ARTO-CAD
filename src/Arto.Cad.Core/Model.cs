@@ -538,6 +538,12 @@ public sealed partial class Drawing
         {
             Id = nextId++, Layer = entity.Layer == "" ? CurrentLayer : entity.Layer, Level = entity.Level == "" ? CurrentLevel : entity.Level
         };
+        // Drawn on the Concept tab, it is a sketch whatever command made it, and stays in sight there.
+        if (Tab == "Concept" && !InTab(added.Layer))
+        {
+            if (!Layers.Any(l => l.Name == Disciplines.SketchLayer)) SetLayer(new(Disciplines.SketchLayer, 8));
+            added = added with { Layer = Disciplines.SketchLayer };
+        }
         if (added is InsertEntity insert) added = Openings.Marked(this, insert);
         Entities.Add(added);
         Changed();

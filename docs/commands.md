@@ -223,7 +223,7 @@ what was copied at the point picked, and works between ARTO Draft windows.
 ## More drafting commands
 
 `POLYGON`, `SPLINE` (a smooth curve kept as a fine polyline), `DONUT`, `REVCLOUD`, `BREAK`, `LENGTHEN`, `ALIGN`,
-`PEDIT`, `DIVIDE` (marks across the object), `GROUP` and `UNGROUP`, `QSELECT`, `FIND` (and replace), `PURGE`, `OVERKILL` `OV`, `WIPEOUT` `WO`,
+`PEDIT`, `DIVIDE` (marks across the object), `GROUP` and `UNGROUP`, `QSELECT`, `FIND` (and replace), `PURGE`, `VERSION` `VER` (version history), `OVERKILL` `OV`, `WIPEOUT` `WO`,
 `DIMCONTINUE`, `DIMBASELINE`, `DIMSTYLE` (tick, arrow or dot ends and text height, for all dimensions), and `BEDIT`
 with `BCLOSE` to change a block's own objects.
 
