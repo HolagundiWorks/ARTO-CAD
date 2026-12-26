@@ -18,7 +18,8 @@ public static class Plot
     };
 
     /// <summary>Writes the sheet and returns a note on the scale used and on anything cut off.</summary>
-    public static string Pdf(Drawing drawing, Stream target, PlotSettings settings, SKTypeface? font, string title)
+    /// <param name="logo">The firm's logo for the title plate, when there is one.</param>
+    public static string Pdf(Drawing drawing, Stream target, PlotSettings settings, SKTypeface? font, string title, byte[]? logo = null)
     {
         if (!Papers.TryGetValue(settings.Paper, out var paper)) throw new ArgumentException("Choose A4, A3, A2, A1 or A0.");
         var points = settings.First is { } a && settings.Second is { } b
@@ -48,7 +49,11 @@ public static class Plot
         using var paint = new SKPaint { IsAntialias = true, Color = SKColors.Black };
         using var face = new SKFont(font ?? SKTypeface.Default, 8);
         var note = settings.Scale > 0 ? $"1:{settings.Scale:0.##}" : $"Fit (about 1:{used:0})";
-        if (plate > 0) TitleBlock.Draw(canvas, drawing, frame, plate, font, note, settings.Paper);
+        if (plate > 0)
+        {
+            using var picture = logo is null ? null : SKBitmap.Decode(logo);
+            TitleBlock.Draw(canvas, drawing, frame, plate, font, note, settings.Paper, picture);
+        }
         else canvas.DrawText($"{title}    {note}    {settings.Paper}    {DateTime.Now:dd MMM yyyy}", page.Width - Margin, page.Height - Margin,
             SKTextAlign.Right, face, paint);
         document.EndPage();

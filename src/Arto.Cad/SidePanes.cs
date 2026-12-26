@@ -99,57 +99,14 @@ internal sealed partial class LeftPane : UserControl
             new("hatch", "Hatch", Pane.Section("hatch", "Hatch", Pane.Tools(HatchEntity.Patterns.Zip(hatches)
                 .Select(h => (h.Second.Icon, h.Second.Text, (Action)(() => command(["HATCH", h.First]))))), false)),
             new("building", "Building", Pane.Section("building", "Building",
-                Pane.Tools(elements.Select(e => (e.Icon, e.Text, (Action)(() => command([e.Command]))))), false)),
-            new("floorplan", "Project", Pane.Section("floorplan", "Project", ProjectForm(), false))
+                Pane.Tools(elements.Select(e => (e.Icon, e.Text, (Action)(() => command([e.Command]))))), false))
         ];
         foreach (var section in Sections) stack.Children.Add(section.Body);
         Content = Pane.Edge(new ScrollViewer { Content = stack }, "0,0,1,0");
     }
 
-    private readonly List<(TextBox Box, string Key)> project = [];
-
-    /// <summary>Raised after one of the firm's details is changed by hand, so that it can be kept for new drawings.</summary>
-    public event Action? FirmChanged;
-
-    private StackPanel ProjectForm()
-    {
-        var form = new StackPanel { Spacing = 4 };
-        foreach (var group in Project.Fields.GroupBy(f => f.Group))
-        {
-            form.Children.Add(new TextBlock { Text = group.Key, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new(0, 4, 0, 0) });
-            foreach (var field in group)
-            {
-                var row = new Grid { ColumnSpacing = 8, MinHeight = 28 };
-                row.ColumnDefinitions.Add(new() { Width = new(96) });
-                row.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
-                row.Children.Add(new TextBlock { Text = field.Label, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
-                var box = new TextBox { IsSpellCheckEnabled = false, MaxLength = Project.MaxLength };
-                AutomationProperties.SetName(box, field.Label);
-                void Commit()
-                {
-                    if (box.Text.Trim() == Project.Get(session.Drawing, field.Key)) return;
-                    var text = box.Text;
-                    DispatcherQueue.TryEnqueue(() =>
-                    {
-                        session.Change(drawing => Project.Set(drawing, field.Key, text));
-                        if (field.Group == "Firm") FirmChanged?.Invoke();
-                    });
-                }
-                box.KeyDown += (_, args) => { if (args.Key == Windows.System.VirtualKey.Enter) { args.Handled = true; Commit(); } };
-                box.LostFocus += (_, _) => Commit();
-                Grid.SetColumn(box, 1);
-                row.Children.Add(box);
-                form.Children.Add(row);
-                project.Add((box, field.Key));
-            }
-        }
-        return form;
-    }
-
     public void Refresh()
     {
-        foreach (var (box, key) in project)
-            if (box.FocusState == FocusState.Unfocused) box.Text = Project.Get(session.Drawing, key);
         var (title, items) = Properties.Of(session.Drawing, session.Selection);
         // Controls are kept while the same things are selected, so that the one in use keeps the focus.
         var state = $"{title}|{string.Join(',', session.Selection)}|" +

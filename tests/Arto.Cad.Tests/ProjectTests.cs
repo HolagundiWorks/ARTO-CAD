@@ -44,6 +44,34 @@ public sealed class ProjectTests
     }
 
     [Fact]
+    public void A_logo_is_shrunk_and_plotted()
+    {
+        var folder = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            var file = Path.Combine(folder, "logo.jpg");
+            using (var bitmap = new SkiaSharp.SKBitmap(1200, 300))
+            {
+                bitmap.Erase(SkiaSharp.SKColors.Navy);
+                using var data = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, 90);
+                File.WriteAllBytes(file, data.ToArray());
+            }
+            var logo = Project.Logo(file);
+            using var read = SkiaSharp.SKBitmap.Decode(logo);
+            Assert.Equal((600, 150), (read.Width, read.Height));
+            var session = Filled();
+            using var plain = new MemoryStream();
+            using var marked = new MemoryStream();
+            Plot.Pdf(session.Drawing, plain, new("A4", 0, true), null, "plan");
+            Plot.Pdf(session.Drawing, marked, new("A4", 0, true), null, "plan", logo);
+            Assert.True(marked.Length > plain.Length);
+            File.WriteAllText(file, "not a picture");
+            Assert.Throws<InvalidDataException>(() => Project.Logo(file));
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Fact]
     public void A_sheet_with_details_has_a_title_plate_on_every_paper()
     {
         var session = Filled();

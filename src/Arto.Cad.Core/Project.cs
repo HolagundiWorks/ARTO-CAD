@@ -61,6 +61,22 @@ public static class Project
         }
     }
 
+    /// <summary>Reads a picture for the title plate and returns it as a PNG no more than 600 pixels on a side.</summary>
+    public static byte[] Logo(string path)
+    {
+        const int Side = 600;
+        if (new FileInfo(path).Length > 10_000_000) throw new InvalidDataException("Choose a picture under 10 MB.");
+        using var codec = SkiaSharp.SKCodec.Create(new MemoryStream(File.ReadAllBytes(path)));
+        using var source = (codec is null ? null : SkiaSharp.SKBitmap.Decode(codec))
+            ?? throw new InvalidDataException("That file is not a PNG or JPEG picture.");
+        var shrink = Math.Min(1f, (float)Side / Math.Max(source.Width, source.Height));
+        using var sized = source.Resize(new SkiaSharp.SKImageInfo(Math.Max(1, (int)(source.Width * shrink)), Math.Max(1, (int)(source.Height * shrink))),
+            new SkiaSharp.SKSamplingOptions(SkiaSharp.SKCubicResampler.Mitchell))
+            ?? throw new InvalidDataException("The picture could not be resized.");
+        using var data = sized.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+
     public static void SaveFirm(string path, Drawing drawing)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

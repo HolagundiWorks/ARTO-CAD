@@ -9,7 +9,8 @@ internal static class TitleBlock
 
     public static float Width(int shortSide) => (shortSide <= 210 ? 55 : 75) * Mm;
 
-    public static void Draw(SKCanvas canvas, Drawing drawing, SKRect frame, float width, SKTypeface? font, string scale, string paper)
+    public static void Draw(SKCanvas canvas, Drawing drawing, SKRect frame, float width, SKTypeface? font, string scale, string paper,
+        SKBitmap? logo)
     {
         using var rule = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 0.5f, Color = SKColors.Black };
         using var ink = new SKPaint { IsAntialias = true, Color = SKColors.Black };
@@ -33,6 +34,16 @@ internal static class TitleBlock
 
         canvas.Save();
         canvas.ClipRect(new SKRect(strip.Left, strip.Top, strip.Right, table));
+        if (logo is { Width: > 0, Height: > 0 })
+        {
+            // As large as fits the column and 18 mm, keeping its shape.
+            var fit = Math.Min(room / logo.Width, 18 * Mm / logo.Height);
+            y += 2 * Mm;
+            using var image = SKImage.FromBitmap(logo);
+            canvas.DrawImage(image, SKRect.Create(x, y, logo.Width * fit, logo.Height * fit),
+                new SKSamplingOptions(SKCubicResampler.Mitchell));
+            y += logo.Height * fit;
+        }
         Section("", (Get("firm.name"), 11, true), (Get("firm.address"), 7, false), (Get("firm.phone"), 7, false),
             (Get("firm.email"), 7, false), (Get("firm.website"), 7, false),
             (Get("firm.registration") is { Length: > 0 } number ? $"Reg. no. {number}" : "", 7, false));

@@ -47,11 +47,13 @@ dotnet build ArtoCad.slnx
 
 ## Project details and title plate
 
-- The **Project** tab of the left pane (File, Project details, or `PROJECT`) holds the project, client and site, the
-  drawing's title, number, revision, stage and signatures, and your firm's name, address, contacts and registration.
+- File, Project details, or `PROJECT`, opens a window with the project, client and site, the
+  drawing's title, number, revision, stage and signatures, and your firm's name, address, contacts and registration, with
+  Previous and Next between the project, the drawing and the firm. Details already entered open read only; Edit changes them.
+- The firm's logo (PNG or JPEG) is chosen on the firm step and kept on this PC, not in the drawing.
 - They are saved in the drawing. The firm's details are also kept on this PC and filled into new drawings.
 - When a drawing has any of them, the PDF plot gets a frame and a title plate down the right. Otherwise it has one title
-  line at the foot. A logo is not placed on the plate yet.
+  line at the foot.
 - In a script or from an agent, `PROJECT client.name Asha Rao` sets one field and `PROJECT ?` lists them.
 
 ## Walls, doors and windows

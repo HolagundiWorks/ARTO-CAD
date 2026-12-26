@@ -55,7 +55,6 @@ internal sealed partial class MainWindow : Window
         agent = new(mcp, DispatcherQueue);
         plotFont = font;
         leftPane = new(session, Run);
-        leftPane.FirmChanged += KeepFirm;
         LoadFirm(session.Drawing);
         rightPane = new(session, Run);
         settingsBar = new(session, () => { Refresh(); input.Focus(FocusState.Programmatic); });
@@ -360,7 +359,7 @@ internal sealed partial class MainWindow : Window
         if (command == "HISTORY") { expanded = argument == "show" || !expanded; return; }
         if (command == "ZOOM") { canvas.Zoom(argument); return; }
         if (command == "LAYERS") { rightHost.Open(rightPane.Sections[0]); return; }
-        if (command == "PROJECT") { leftHost.Open(leftPane.Sections[^1]); return; }
+        if (command == "PROJECT") { ProjectDetails(); return; }
         // After the command has ended, so that a dialog or picker does not open inside it.
         DispatcherQueue.TryEnqueue(async () =>
         {
@@ -563,7 +562,8 @@ internal sealed partial class MainWindow : Window
             string note;
             using (var sheet = new MemoryStream())
             {
-                note = Cad.Plot.Pdf(session.Drawing, sheet, settings, plotFont, name);
+                note = Cad.Plot.Pdf(session.Drawing, sheet, settings, plotFont, name,
+                    File.Exists(LogoFile) ? File.ReadAllBytes(LogoFile) : null);
                 await File.WriteAllBytesAsync(target, sheet.ToArray());
             }
             session.Say($"Plotted {Path.GetFileName(target)}: {note}");
