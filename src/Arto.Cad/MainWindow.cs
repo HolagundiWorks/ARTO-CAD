@@ -118,12 +118,6 @@ internal sealed partial class MainWindow : Window
         line.Children.Add(input);
         historyScroll.Content = history;
         var stack = new StackPanel { Spacing = 2 };
-        // The level tabs sit right under the drawing, above the command area.
-        stack.Children.Add(new ScrollViewer
-        {
-            Content = levelTabs, HorizontalScrollMode = ScrollMode.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            VerticalScrollMode = ScrollMode.Disabled
-        });
         stack.Children.Add(historyScroll);
         stack.Children.Add(line);
         status.VerticalAlignment = VerticalAlignment.Center;
@@ -158,9 +152,21 @@ internal sealed partial class MainWindow : Window
         menu.Children.Add(tabs);
         Grid.SetColumnSpan(menu, 3);
         root.Children.Add(menu);
-        Grid.SetRow(canvas, 1);
-        Grid.SetColumn(canvas, 1);
-        root.Children.Add(canvas);
+        // The level tabs hang from the drawing's lower edge, with no gap or rule between them.
+        var drawing = new Grid();
+        drawing.RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star) });
+        drawing.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        drawing.Children.Add(canvas);
+        var levels = new ScrollViewer
+        {
+            Content = levelTabs, HorizontalScrollMode = ScrollMode.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollMode = ScrollMode.Disabled
+        };
+        Grid.SetRow(levels, 1);
+        drawing.Children.Add(levels);
+        Grid.SetRow(drawing, 1);
+        Grid.SetColumn(drawing, 1);
+        root.Children.Add(drawing);
         // After the canvas, so that an open pane lies over the drawing.
         foreach (var host in new[] { leftHost, rightHost })
         {

@@ -57,7 +57,7 @@ dotnet build ArtoCad.slnx
   each door and window picked (or `ALL`), as thick as the wall and bearing 150 mm on each side, on layer S-LINT.
 - **Trace** shows another floor, another discipline, or both, faded under what you are drawing. It can be snapped to but
   not changed. `LEVEL Trace` and `TRACE` do the same.
-- The tabs above the command bar are the floors, then the sections and elevations. Each is a space of its own.
+- The tabs along the bottom of the drawing are the floors, then the sections and elevations. Each is a space of its own.
 - A new drawing offers Ground, Section-A and North-Elevation; choosing a section or elevation defines all three.
 - Name, add and remove them on the Levels step of Project details (the Edit levels button by the tabs), or with `LEVEL New`. A name with
   Section or Elevation in it is a view; any other is a floor.

@@ -8,7 +8,7 @@ namespace Arto.Cad;
 internal sealed partial class MainWindow
 {
     private readonly StackPanel disciplineTabs = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
-    private readonly StackPanel levelTabs = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
+    private readonly StackPanel levelTabs = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
     private string levelsShown = "-";
 
     private readonly DropDownButton trace = new() { Height = 24, MinHeight = 24, Padding = new(8, 0, 8, 0), Margin = new(8, 0, 0, 0) };
@@ -42,6 +42,13 @@ internal sealed partial class MainWindow
         };
         trace.Flyout = menu;
         return trace;
+    }
+
+    // Square where it meets the drawing.
+    private static T Hanging<T>(T tab) where T : Control
+    {
+        tab.CornerRadius = new(0, 0, 4, 4);
+        return tab;
     }
 
     private static ToggleButton ViewTab(string text, string name, Action run)
@@ -79,10 +86,10 @@ internal sealed partial class MainWindow
             levelsShown = state;
             levelTabs.Children.Clear();
             foreach (var name in names)
-                levelTabs.Children.Add(ViewTab(name, name, () => ShowLevel(name)));
+                levelTabs.Children.Add(Hanging(ViewTab(name, name, () => ShowLevel(name))));
             var define = new Button { Content = "Edit levels…", Height = 24, MinHeight = 24, Padding = new(8, 0, 8, 0), FontSize = TextSizes.Body };
             define.Click += (_, _) => ProjectDetails("Levels");
-            levelTabs.Children.Add(define);
+            levelTabs.Children.Add(Hanging(define));
         }
         // A drawing without levels is its ground floor.
         var current = drawing.Levels.Count > 0 ? drawing.CurrentLevel : "Ground";
