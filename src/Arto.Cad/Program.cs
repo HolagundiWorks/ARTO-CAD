@@ -26,6 +26,23 @@ public static class Program
     {
         var utf8 = new UTF8Encoding(false);
         using var pipe = new NamedPipeClientStream(".", Agent.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var input = new StreamReader(Console.OpenStandardInput(), utf8);
+        await using var output = new StreamWriter(Console.OpenStandardOutput(), utf8) { AutoFlush = true, NewLine = "\n" };
+
+        // A client starts this with every session. Only a call to a tool needs a window, so until one comes the
+        // greeting and the lists are answered here.
+        var idle = new Mcp(() => new Session(Drawing.New()));
+        string? first = null;
+        while (first is null && await input.ReadLineAsync() is { } asked)
+        {
+            JsonObject? request;
+            try { request = JsonNode.Parse(asked) as JsonObject; }
+            catch (System.Text.Json.JsonException) { continue; }
+            if (request is null) continue;
+            if (request["method"]?.GetValue<string>() == "tools/call") first = asked;
+            else if (idle.Handle(request) is { } answer) await output.WriteLineAsync(answer.ToJsonString());
+        }
+        if (first is null) return 0;
         try
         {
             try { await pipe.ConnectAsync(1500); }
@@ -43,8 +60,6 @@ public static class Program
             await Console.Error.WriteLineAsync("ARTO Draft could not be reached. Open it and try again.");
             return 1;
         }
-        using var input = new StreamReader(Console.OpenStandardInput(), utf8);
-        await using var output = new StreamWriter(Console.OpenStandardOutput(), utf8) { AutoFlush = true, NewLine = "\n" };
         using var reader = new StreamReader(pipe, utf8, false, 4096, leaveOpen: true);
         var writer = new StreamWriter(pipe, utf8, 4096, leaveOpen: true) { AutoFlush = true, NewLine = "\n" };
         var waiting = 0;
@@ -56,7 +71,7 @@ public static class Program
                 Interlocked.Decrement(ref waiting);
             }
         });
-        while (await input.ReadLineAsync() is { } line)
+        for (var line = first; line is not null; line = await input.ReadLineAsync())
         {
             if (line.Length == 0) continue;
             try { if (JsonNode.Parse(line) is JsonObject request && request["id"] is not null) Interlocked.Increment(ref waiting); }

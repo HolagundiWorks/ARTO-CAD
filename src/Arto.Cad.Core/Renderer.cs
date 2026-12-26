@@ -151,7 +151,7 @@ public static class Renderer
                     {
                         // Pattern strokes are never dashed.
                         line.PathEffect = selected || ghost ? dash : null;
-                        foreach (var segment in hatch.Lines(hatch.Spacing))
+                        foreach (var segment in hatch.Lines(drawing, hatch.Spacing))
                             canvas.DrawLine(Screen(view, segment.A), Screen(view, segment.B), line);
                     }
                     if (selected || !style.Paper && hatch.Spacing * view.Scale <= 2 && hatch.Pattern is not ("SOLID" or "FILL"))

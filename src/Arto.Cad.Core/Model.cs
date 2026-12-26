@@ -284,7 +284,58 @@ public sealed record DimEntity(Pt A, Pt B, Pt Line, string Mode, double Height) 
 public sealed record HatchEntity(IReadOnlyList<Pt> Outline, string Pattern, double Spacing, double Angle) : Entity, IComposite
 {
     public IEnumerable<Entity> Parts(Drawing drawing) =>
-        Lines(Pattern is "SOLID" or "FILL" ? Spacing / 8 : Spacing).Select(l => (Entity)new LineEntity(l.A, l.B) { Layer = Layer });
+        Lines(drawing, Pattern is "SOLID" or "FILL" ? Spacing / 8 : Spacing).Select(l => (Entity)new LineEntity(l.A, l.B) { Layer = Layer });
+
+    /// <summary>
+    /// The strokes as they are shown: a floor's pattern stops at the furniture and fixtures standing on it, wherever
+    /// they are moved to. A block is taken as the convex shape around its lines.
+    /// </summary>
+    public IEnumerable<Seg> Lines(Drawing drawing, double spacing)
+    {
+        var lines = Lines(spacing);
+        if (Pattern is "SOLID" or "FILL" || Layer is not ("A-ANNO-PATT" or "A-FLOR")) return lines;
+        var standing = drawing.Entities.OfType<InsertEntity>()
+            .Where(i => i.Layer is "A-FURN" or "A-CASE" or "P-FIXT" or "L-SITE")
+            .Select(i => Footprint(i, drawing)).Where(f => f.Count > 2).ToList();
+        return standing.Aggregate(lines, (strokes, shape) => strokes.SelectMany(s => Outside(s, shape)));
+    }
+
+    // Anticlockwise.
+    private static List<Pt> Footprint(InsertEntity insert, Drawing drawing)
+    {
+        var points = insert.Contents(drawing).SelectMany(c => Geo.Flatten(c.Curves(drawing)))
+            .OrderBy(p => p.X).ThenBy(p => p.Y).ToList();
+        List<Pt> Half(IEnumerable<Pt> ordered)
+        {
+            var hull = new List<Pt>();
+            foreach (var p in ordered)
+            {
+                while (hull.Count > 1 && Pt.Dot(p - hull[^2], (hull[^1] - hull[^2]).Left) <= 0) hull.RemoveAt(hull.Count - 1);
+                hull.Add(p);
+            }
+            hull.RemoveAt(hull.Count - 1);
+            return hull;
+        }
+        return points.Count < 3 ? [] : [.. Half(points), .. Half(Enumerable.Reverse(points))];
+    }
+
+    // What is left of a stroke outside a convex shape: the part before it and the part after.
+    private static IEnumerable<Seg> Outside(Seg stroke, List<Pt> shape)
+    {
+        double enter = 0, leave = 1;
+        var way = stroke.B - stroke.A;
+        for (var i = 0; i < shape.Count && enter < leave; i++)
+        {
+            var inward = (shape[(i + 1) % shape.Count] - shape[i]).Left;
+            double from = Pt.Dot(stroke.A - shape[i], inward), along = Pt.Dot(way, inward);
+            if (Math.Abs(along) < 1e-12) { if (from < 0) enter = leave; }
+            else if (along > 0) enter = Math.Max(enter, -from / along);
+            else leave = Math.Min(leave, -from / along);
+        }
+        if (leave - enter <= 1e-9) { yield return stroke; yield break; }
+        if (enter > 1e-9) yield return new Seg(stroke.A, stroke.A + way * enter);
+        if (leave < 1 - 1e-9) yield return new Seg(stroke.A + way * leave, stroke.B);
+    }
     public static readonly string[] Patterns = ["ANSI31", "ANSI37", "NET", "BRICK", "SAND", "CONCRETE", "SOLID"];
 
     /// <summary>Pattern strokes clipped to the outline. A solid fill is painted; its strokes are used only when saved.</summary>

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Floor hatches stop at furniture and fixtures, and the MCP link opens a window only when a tool is used.
 - A line starting with / goes to the AI, which also works with only the Claude desktop app installed. LIBRARY ?, PROJECT ? and VISIBILITY ? list their names again, and MCP exports work on an opened drawing.
 - First ARTO CAD repository: the C# app moved out of the ARTO source tree. MynaCAD features will be brought over one at a time.
 - A copy of unsaved work is kept every 30 seconds, and `RECOVER` opens it after a crash.
