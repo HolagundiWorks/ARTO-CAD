@@ -25,6 +25,8 @@ internal sealed partial class AutoPane : UserControl
     public AutoPane(FrameworkElement pane, IReadOnlyList<PaneSection> sections, bool left)
     {
         body = pane;
+        // Clear of the level tabs under the drawing.
+        body.Margin = new(0, 0, 0, 28);
         body.Visibility = Visibility.Collapsed;
 
         var strip = new StackPanel { Spacing = 2, Padding = new(4), Width = Strip };
