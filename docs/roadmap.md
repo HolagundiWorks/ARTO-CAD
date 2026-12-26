@@ -3,7 +3,8 @@
 ## Have now
 
 Draw and change commands, layers and layer panel, blocks, linear and aligned dimensions, hatching by pick or object, room
-tags, takeoff with CSV export, DXF read and write, DWG open and import, PDF plot, MCP server and command-line agent.
+tags, takeoff with CSV export, DXF read and write, DWG open and import, PDF plot, autosave with `RECOVER`, MCP server and
+command-line agent.
 
 ## Not yet checked
 
@@ -14,7 +15,7 @@ accessibility, display scaling.
 
 The order is a proposal. MynaCAD's `docs/status.md` says what it had and how far each part was tested.
 
-1. **Do not lose work:** autosave, crash recovery, backups.
+1. **Do not lose work:** autosave and recovery are done; dated backups are left.
 2. **Drawing basics still missing:** line types, lineweights, MTEXT, leaders, ellipses and splines, radial and angular
    dimensions, polar tracking, object snap settings.
 3. **Layer set and layer mapper** for drawings from others.

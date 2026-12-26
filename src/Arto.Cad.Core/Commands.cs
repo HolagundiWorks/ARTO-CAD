@@ -71,6 +71,7 @@ public static partial class Commands
         Window("SAVE", ["QSAVE"], "save DXF"),
         Window("SAVEAS", [], "save DXF under a new name"),
         Window("IMPORT", [], "bring a DWG or DXF into this drawing"),
+        Window("RECOVER", [], "open unsaved work left by a crash"),
         new("PLOT", ["PRINT"], "paper scale [Window/Extents] [Mono/Color] to PDF", PlotCommand, true),
         new("ZOOM", ["Z"], "Extents, Window, In, Out", Zoom, true),
         Window("AGENT", ["AI"], "set up the AI agent"),

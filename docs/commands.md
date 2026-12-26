@@ -25,7 +25,7 @@ dotnet build ArtoCad.slnx
 | Blocks | BLOCK `B`, INSERT `I` |
 | Measure | DIMLINEAR `DLI`, DIMALIGNED `DAL`, DIST `DI`, AREA `AA`, ROOMTAG `RT`, TAKEOFF `TO` |
 | Layers | LAYER `LA`, -LAYER, LAYISO, LAYUNISO, LAYOFF, LAYON, CHLAYER |
-| Other | UNITS `UN`, TEXTSIZE, U, REDO, ZOOM `Z`, PLOT, NEW, OPEN, SAVE, SAVEAS, IMPORT, AGENT `AI` |
+| Other | UNITS `UN`, TEXTSIZE, U, REDO, ZOOM `Z`, PLOT, NEW, OPEN, SAVE, SAVEAS, IMPORT, RECOVER, AGENT `AI` |
 
 ## Hatch
 
@@ -40,6 +40,7 @@ reads.
 
 ## Files and plotting
 
+- While a drawing has unsaved changes, a copy is kept every 30 seconds. After a crash, `RECOVER` opens it.
 - ARTO CAD saves DXF. The **File** menu also opens or imports a DWG. ARTO CAD does not write DWG, so a drawing opened from
   DWG is saved as DXF. Line types such as dashed are not supported.
 - **Plot** makes a PDF at a chosen paper size and scale, in black or colour. Print the PDF to get paper.

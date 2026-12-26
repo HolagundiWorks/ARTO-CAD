@@ -35,6 +35,8 @@ internal sealed partial class MainWindow : Window
     private Pt at;
     private string hint = "";
     private readonly SKTypeface? plotFont;
+    private readonly Recovery recovery = new(Path.Combine(AgentSettings.Folder, "recovery"));
+    private long keptVersion;
 
     public MainWindow(string? open)
     {
@@ -55,12 +57,19 @@ internal sealed partial class MainWindow : Window
         canvas.CursorMoved += point => { at = point; Status(); };
         canvas.Used += () => input.Focus(FocusState.Programmatic);
         AppWindow.Closing += Closing;
-        Closed += (_, _) => agent.Stop();
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromSeconds(30);
+        timer.Tick += (_, _) => Keep();
+        timer.Start();
+        // A window that closes normally has nothing to recover.
+        Closed += (_, _) => { timer.Stop(); agent.Stop(); recovery.Clear(); recovery.Dispose(); };
         AppWindow.Resize(new(1280, 800));
 
         session.Say("ARTO CAD. Type a command (HELP lists them) or a sentence for the AI. Tab asks the AI.");
         if (!agent.Listen()) session.Say("Another ARTO CAD window holds the agent connection.");
         if (open is not null && File.Exists(open)) Load(open);
+        if (recovery.Left() is { } left)
+            session.Say($"Unsaved work from {File.GetLastWriteTime(left):dd MMM HH:mm} was found. Type RECOVER to open it.");
         Refresh();
         root.Loaded += (_, _) => { canvas.Fit(); input.Focus(FocusState.Programmatic); };
     }
@@ -276,6 +285,7 @@ internal sealed partial class MainWindow : Window
                 case "SAVEAS": await Save(true); break;
                 case "EXPORT": await Export(); break;
                 case "IMPORT": await Import(); break;
+                case "RECOVER": await Recover(); break;
                 case "PLOT": await PlotSheet(argument); break;
                 case "AGENT": await SetUpAgent(); break;
             }
@@ -321,6 +331,51 @@ internal sealed partial class MainWindow : Window
         if (!await Discard()) return;
         closing = true;
         Close();
+    }
+
+    private void Keep()
+    {
+        var version = session.Drawing.Version;
+        try
+        {
+            if (version == savedVersion) recovery.Clear();
+            else if (version != keptVersion) recovery.Keep(session.Drawing);
+            keptVersion = version;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            session.Say($"Could not keep a recovery copy. {exception.Message}");
+            Refresh();
+        }
+    }
+
+    private async Task Recover()
+    {
+        if (recovery.Left() is not { } left)
+        {
+            session.Say("There is no unsaved work to recover.");
+            Refresh();
+            return;
+        }
+        if (!await Discard()) return;
+        try
+        {
+            var loaded = Read(left);
+            session.Load(loaded.Drawing);
+            // It has no file and counts as unsaved until the user saves it.
+            (path, skipped, savedVersion, keptVersion) = (null, 0, -1, -1);
+            suggested = "Recovered";
+            // The old copy goes only when this window has its own.
+            recovery.Keep(session.Drawing);
+            Recovery.Delete(left);
+            session.Say($"Recovered {loaded.Drawing.Entities.Count} objects. Save the drawing to keep it.");
+            canvas.Fit();
+        }
+        catch (Exception exception) when (Unreadable(exception))
+        {
+            session.Say($"Could not recover. {exception.Message}");
+        }
+        Refresh();
     }
 
     private async Task NewDrawing()
