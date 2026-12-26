@@ -15,7 +15,9 @@ public static class Library
         ["FURN"] = ("Furniture", "A-FURN"), ["INTR"] = ("Interior", "A-FURN"), ["PLMB"] = ("Plumbing", "P-FIXT"),
         ["ELEC"] = ("Electrical", "E-LITE"), ["HVAC"] = ("Air conditioning and ventilation", "M-HVAC"),
         ["VEHC"] = ("Vehicles", "A-FURN"), ["LAND"] = ("Landscape", "L-SITE"),
-        ["DOOR"] = ("Doors", "A-DOOR"), ["WIND"] = ("Windows", "A-GLAZ")
+        ["DOOR"] = ("Doors", "A-DOOR"), ["WIND"] = ("Windows", "A-GLAZ"),
+        ["TREE"] = ("Trees", "L-SITE"), ["PALM"] = ("Conifers and palms", "L-SITE"),
+        ["SHRB"] = ("Shrubs and hedges", "L-SITE"), ["PERN"] = ("Perennials and groundcover", "L-SITE")
     };
 
     public static string Group(string name) => name.Split('-')[0];
@@ -24,6 +26,22 @@ public static class Library
     public static string? Find(string wanted) =>
         Names.FirstOrDefault(n => n.Equals(wanted, StringComparison.OrdinalIgnoreCase))
         ?? (Names.Where(n => n[(n.IndexOf('-') + 1)..].Equals(wanted, StringComparison.OrdinalIgnoreCase)).Take(2).ToList() is [var only] ? only : null);
+
+    /// <summary>A small black-on-white picture of the symbol, as a PNG.</summary>
+    public static byte[] Preview(string name, int side)
+    {
+        var drawing = Drawing.New();
+        foreach (var part in Load(drawing, name).Entities) drawing.Add(part with { Id = 0 });
+        var points = drawing.Entities.SelectMany(e => Geo.Flatten(e.Curves(drawing))).ToList();
+        double left = points.Min(p => p.X), right = points.Max(p => p.X), bottom = points.Min(p => p.Y), top = points.Max(p => p.Y);
+        var scale = (side - 4) / Math.Max(Math.Max(right - left, top - bottom), 1e-9);
+        var view = new DrawingView(scale, side / 2.0 - (left + right) / 2 * scale, side / 2.0 + (bottom + top) / 2 * scale);
+        using var bitmap = new SkiaSharp.SKBitmap(side, side);
+        using (var canvas = new SkiaSharp.SKCanvas(bitmap))
+            Renderer.Draw(canvas, drawing, view, null, [], [], new RenderStyle(true, true));
+        using var data = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
 
     /// <summary>The symbol as a block in the drawing's units, with its base at its middle.</summary>
     public static Block Load(Drawing drawing, string name)

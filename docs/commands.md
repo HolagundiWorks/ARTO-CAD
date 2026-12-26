@@ -41,6 +41,8 @@ dotnet build ArtoCad.slnx
 - The right pane has **Layers**, with eye and padlock toggles; the current layer is in bold blue. Doors and windows have their own
   sections, then the blocks in a section for each trade. Vehicles are
   with the furniture.
+- Blocks are shown as previews; press one to place it. Landscape holds trees, conifers and palms, shrubs and hedges, and
+  groundcover.
 - The bottom bar has Ortho, Snap and its points, line weights and the drawing units.
 - Each pane has a strip with its sections' icons stacked on it. The sections work as tabs, one open at a time. The pane
   opens over the drawing while the pointer is on it, or from an icon at that section, and collapses by itself. `LAYER`

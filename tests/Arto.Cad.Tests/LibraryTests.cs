@@ -8,7 +8,7 @@ public class LibraryTests
     [Fact]
     public void Every_symbol_loads_with_a_size_a_person_would_recognise()
     {
-        Assert.Equal(219, Library.Names.Count);
+        Assert.Equal(319, Library.Names.Count);
         var drawing = Drawing.New();
         foreach (var name in Library.Names)
         {
@@ -17,6 +17,17 @@ public class LibraryTests
             var size = Math.Max(points.Max(p => p.X) - points.Min(p => p.X), points.Max(p => p.Y) - points.Min(p => p.Y));
             Assert.True(size is > 20 and < 20000, $"{name} is {size} mm");
             Assert.Contains(Library.Group(name), Library.Groups.Keys);
+        }
+    }
+
+    [Fact]
+    public void Every_symbol_has_a_preview_with_ink_on_it()
+    {
+        foreach (var name in Library.Names)
+        {
+            using var picture = SkiaSharp.SKBitmap.Decode(Library.Preview(name, 64));
+            Assert.Equal(64, picture.Width);
+            Assert.True(picture.Pixels.Any(p => p.Red < 160), name);
         }
     }
 

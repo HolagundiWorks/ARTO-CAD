@@ -216,7 +216,7 @@ internal sealed partial class RightPane : UserControl
         {
             ("door", "Doors", ["DOOR"]), ("window", "Windows", ["WIND"]),
             ("electrical", "Electrical", ["ELEC"]), ("plumbing", "Plumbing", ["PLMB"]),
-            ("furniture", "Furniture and vehicles", ["FURN", "VEHC"]), ("landscape", "Landscape", ["LAND"]),
+            ("furniture", "Furniture and vehicles", ["FURN", "VEHC"]), ("landscape", "Landscape", ["TREE", "PALM", "SHRB", "PERN", "LAND"]),
             ("air", "Air conditioning", ["HVAC"]), ("interior", "Interior", ["INTR"])
         })
         {
@@ -240,18 +240,39 @@ internal sealed partial class RightPane : UserControl
 
     public void Refresh() => layers.Refresh();
 
-    private static ListView Symbols(IEnumerable<string> names, Action<string[]> command)
+    private static readonly Dictionary<string, byte[]> Previews = [];
+
+    /// <summary>The symbols as pictures, three across, each placed by a press.</summary>
+    private static GridView Symbols(IEnumerable<string> names, Action<string[]> command)
     {
-        var list = new ListView { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = true };
+        var grid = new GridView { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = true };
         foreach (var name in names)
         {
             var label = Spaced().Replace(name[(name.IndexOf('-') + 1)..], " ");
-            var item = new TextBlock { Text = label, Tag = name, TextTrimming = TextTrimming.CharacterEllipsis };
+            var picture = new Image { Width = 64, Height = 64 };
+            var item = new StackPanel { Width = 72, Tag = name };
+            item.Children.Add(picture);
+            item.Children.Add(new TextBlock
+            {
+                Text = label, FontSize = TextSizes.Label, TextTrimming = TextTrimming.CharacterEllipsis,
+                HorizontalAlignment = HorizontalAlignment.Center
+            });
+            AutomationProperties.SetName(item, label);
             ToolTipService.SetToolTip(item, label);
-            list.Items.Add(item);
+            picture.Loaded += async (_, _) =>
+            {
+                if (picture.Source is not null) return;
+                // Drawn off the interface thread, and once.
+                if (!Previews.TryGetValue(name, out var bytes)) Previews[name] = bytes = await Task.Run(() => Library.Preview(name, 128));
+                var image = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage();
+                using var stream = new MemoryStream(bytes);
+                await image.SetSourceAsync(stream.AsRandomAccessStream());
+                picture.Source = image;
+            };
+            grid.Items.Add(item);
         }
-        list.ItemClick += (_, args) => command(["LIBRARY", (string)((TextBlock)args.ClickedItem).Tag]);
-        return list;
+        grid.ItemClick += (_, args) => command(["LIBRARY", (string)((StackPanel)args.ClickedItem).Tag]);
+        return grid;
     }
 
     [GeneratedRegex("(?<=[a-z0-9])(?=[A-Z])")]
