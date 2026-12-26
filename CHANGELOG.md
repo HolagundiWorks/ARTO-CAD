@@ -11,3 +11,4 @@
 - Leaders with `LEADER`: an arrow and a note of one or more lines.
 - Ellipses with `ELLIPSE`, kept as ellipses through DXF and DWG, with exact area in the takeoff.
 - Radius, diameter and angle dimensions: `DIMRADIUS`, `DIMDIAMETER`, `DIMANGULAR`.
+- Object snap settings with `OSNAP`, with perpendicular and nearest snaps; the choice is kept.

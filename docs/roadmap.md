@@ -16,8 +16,7 @@ accessibility, display scaling.
 The order is a proposal. MynaCAD's `docs/status.md` says what it had and how far each part was tested.
 
 1. **Do not lose work:** done (autosave, recovery, dated backups).
-2. **Drawing basics still missing:** splines,
-   dimensions, polar tracking, object snap settings.
+2. **Drawing basics:** done except splines and polar tracking.
 3. **Layer set and layer mapper** for drawings from others.
 4. **Architecture:** walls, doors and windows, rooms, column grid, stairs, levels.
 5. **Block libraries:** furniture, interior, electrical, plumbing and HVAC symbols. Check `ATTRIBUTION.md` for each asset.

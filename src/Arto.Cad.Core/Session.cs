@@ -56,6 +56,7 @@ public sealed partial class Session
     public bool Ortho { get; set; }
     public bool OSnap { get; set; } = true;
     public bool ShowWeights { get; set; }
+    public IReadOnlyList<string> Snaps { get; set; } = SnapModes.Usual;
     public event Action? Updated;
     /// <summary>File and view commands the window carries out: NEW, OPEN, SAVE, SAVEAS, EXPORT, ZOOM, AGENT, HISTORY.</summary>
     public event Action<string, string>? HostRequested;
@@ -352,21 +353,36 @@ public sealed partial class Session
     public (Pt Point, string Snap) Resolve(Pt raw, double tolerance)
     {
         var picking = Current?.Kind is Ask.Point or Ask.Distance;
-        if (picking && OSnap)
+        if (picking && OSnap && Snapped(raw, tolerance) is { } snapped) return snapped;
+        if (picking && Ortho && Current!.From is { } from)
+            raw = Math.Abs(raw.X - from.X) >= Math.Abs(raw.Y - from.Y) ? raw with { Y = from.Y } : raw with { X = from.X };
+        return (raw, "");
+    }
+
+    private (Pt Point, string Snap)? Snapped(Pt raw, double tolerance)
+    {
+        bool Wanted(string kind) => Snaps.Contains(kind switch
         {
-            var near = Drawing.Entities.Where(Drawing.Visible)
-                .SelectMany(e => e.Snaps(Drawing)).Where(s => s.Point.DistanceTo(raw) <= tolerance)
-                .OrderBy(s => s.Kind == "mid" ? 1 : 0).ThenBy(s => s.Point.DistanceTo(raw)).FirstOrDefault();
-            if (near.Kind is not null) return (near.Point, near.Kind);
-            var curves = Drawing.Entities.Where(Drawing.Visible).SelectMany(e => e.Curves(Drawing))
-                .Where(c => c.DistanceTo(raw) <= tolerance).Take(8).ToList();
+            "end" => "END", "mid" => "MID", "center" => "CEN", "quadrant" => "QUA", _ => "INS"
+        });
+        var near = Drawing.Entities.Where(Drawing.Visible)
+            .SelectMany(e => e.Snaps(Drawing)).Where(s => Wanted(s.Kind) && s.Point.DistanceTo(raw) <= tolerance)
+            .OrderBy(s => s.Kind == "mid" ? 1 : 0).ThenBy(s => s.Point.DistanceTo(raw)).FirstOrDefault();
+        if (near.Kind is not null) return (near.Point, near.Kind);
+        // The rest come from the lines and arcs under the cursor.
+        var curves = Drawing.Entities.Where(Drawing.Visible).SelectMany(e => e.Curves(Drawing))
+            .Where(c => c.DistanceTo(raw) <= tolerance).Take(8).ToList();
+        if (Snaps.Contains("INT"))
+        {
             var cross = curves.SelectMany((a, i) => curves.Skip(i + 1).SelectMany(b => Geo.Intersect(a, b)))
                 .Where(p => p.DistanceTo(raw) <= tolerance).Cast<Pt?>().FirstOrDefault();
             if (cross is { } at) return (at, "intersection");
         }
-        if (picking && Ortho && Current!.From is { } from)
-            raw = Math.Abs(raw.X - from.X) >= Math.Abs(raw.Y - from.Y) ? raw with { Y = from.Y } : raw with { X = from.X };
-        return (raw, "");
+        if (Snaps.Contains("PER") && Current!.From is { } from)
+            foreach (var curve in curves)
+                if (curve.Param(from) is >= -1e-9 and <= 1 + 1e-9) return (curve.At(curve.Param(from)), "perpendicular");
+        if (Snaps.Contains("NEA") && curves.Count > 0) return (curves.MinBy(c => c.DistanceTo(raw))!.Nearest(raw), "nearest");
+        return null;
     }
 
     // Input parsing.

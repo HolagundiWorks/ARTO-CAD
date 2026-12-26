@@ -37,6 +37,8 @@ internal sealed partial class MainWindow : Window
     private readonly SKTypeface? plotFont;
     private readonly Recovery recovery = new(Path.Combine(AgentSettings.Folder, "recovery"));
     private long keptVersion;
+    private static readonly string SnapFile = Path.Combine(AgentSettings.Folder, "snaps.txt");
+    private IReadOnlyList<string> keptSnaps = [];
 
     public MainWindow(string? open)
     {
@@ -49,6 +51,7 @@ internal sealed partial class MainWindow : Window
         plotFont = font;
         layerPanel = new(session);
         layerPanel.Closed += () => input.Focus(FocusState.Programmatic);
+        session.Snaps = keptSnaps = SnapModes.Load(SnapFile);
         Build();
         savedVersion = session.Drawing.Version;
 
@@ -242,8 +245,20 @@ internal sealed partial class MainWindow : Window
         args.Handled = handled;
     }
 
+    private void KeepSnaps()
+    {
+        if (ReferenceEquals(session.Snaps, keptSnaps)) return;
+        keptSnaps = session.Snaps;
+        try { SnapModes.Save(SnapFile, keptSnaps); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            session.Say($"Could not keep the snap settings. {exception.Message}");
+        }
+    }
+
     private void Refresh()
     {
+        KeepSnaps();
         var lines = expanded ? session.Log.TakeLast(200) : session.Log.TakeLast(3);
         history.Text = string.Join('\n', lines);
         historyScroll.MaxHeight = expanded ? 320 : 56;

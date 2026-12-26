@@ -193,7 +193,7 @@ internal sealed partial class DrawingCanvas : UserControl
                 {
                     paint.Color = Renderer.Color(2);
                     paint.StrokeWidth = 2;
-                    if (snap == "center") canvas.DrawCircle(mark, 6, paint);
+                    if (snap is "center" or "nearest") canvas.DrawCircle(mark, 6, paint);
                     else canvas.DrawRect(mark.X - 6, mark.Y - 6, 12, 12, paint);
                     using var text = new SKFont(font ?? SKTypeface.Default, 11);
                     using var fill = new SKPaint { Color = paint.Color, IsAntialias = true };

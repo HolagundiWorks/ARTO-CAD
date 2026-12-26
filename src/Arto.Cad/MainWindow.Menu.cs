@@ -56,6 +56,7 @@ internal sealed partial class MainWindow
 
         var view = Add("View");
         Item(view, "Zoom extents", () => canvas.Zoom("Extents"), "Z E");
+        Item(view, "Object snap settings…", () => Command("OSNAP"));
         Item(view, "Command history", () => { expanded = !expanded; Refresh(); }, "F2");
         Item(view, "AI agent…", () => Command("AGENT"));
         Item(view, "All commands", () => Command("HELP"));

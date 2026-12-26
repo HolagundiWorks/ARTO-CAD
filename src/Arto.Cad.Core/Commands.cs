@@ -72,7 +72,7 @@ public static partial class Commands
         new("REDO", [], "", s => Do(() => { if (!s.Redo()) s.Say("Nothing to redo."); })),
         new("ORTHO", [], "F8", s => Do(() => { s.Ortho = !s.Ortho; s.Say($"Ortho {(s.Ortho ? "on" : "off")}"); })),
         new("LWDISPLAY", ["LWT"], "show line weights on screen", s => Do(() => { s.ShowWeights = !s.ShowWeights; s.Say($"Line weights {(s.ShowWeights ? "shown" : "hidden")}"); })),
-        new("OSNAP", ["OS"], "F3", s => Do(() => { s.OSnap = !s.OSnap; s.Say($"Object snap {(s.OSnap ? "on" : "off")}"); })),
+        new("OSNAP", ["OS"], "END,MID,CEN,QUA,INT,INS,PER,NEA or ON/OFF (F3)", SnapSettings, true),
         new("HELP", ["?"], "", Help),
         Window("NEW", [], "new drawing"),
         Window("OPEN", [], "open a DXF"),
@@ -85,6 +85,22 @@ public static partial class Commands
         Window("AGENT", ["AI"], "set up the AI agent"),
         Window("HISTORY", [], "show or hide the command history (F2)")
     ];
+
+    private static IEnumerable<Prompt> SnapSettings(Session s)
+    {
+        while (true)
+        {
+            var modes = new Prompt(Ask.Text, $"Snap modes <{(s.OSnap ? string.Join(',', s.Snaps) : "off")}> ({string.Join(' ', SnapModes.All)}, ON, OFF)");
+            yield return modes;
+            if (modes.Entered) yield break;
+            var word = modes.Text.ToUpperInvariant();
+            if (word is "ON" or "OFF") s.OSnap = word == "ON";
+            else if (SnapModes.Parse(word) is { Count: > 0 } chosen) (s.Snaps, s.OSnap) = (chosen, true);
+            else { s.Say($"Choose from {string.Join(", ", SnapModes.All)}, ON or OFF."); continue; }
+            s.Say(s.OSnap ? $"Object snap: {string.Join(", ", s.Snaps)}" : "Object snap off");
+            yield break;
+        }
+    }
 
     private static Command Window(string name, string[] aliases, string help) =>
         new(name, aliases, help, s => Do(() => s.Request(name, "")), true);
