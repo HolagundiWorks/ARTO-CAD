@@ -61,6 +61,7 @@ public sealed partial class Session
     public double DoorWidth { get; set; }
     public double WindowWidth { get; set; }
     public Pt ColumnSize { get; set; }
+    public double BeamWidth { get; set; }
     public double StairWidth { get; set; }
     public bool Dogleg { get; set; }
     public IReadOnlyList<string> Snaps { get; set; } = SnapModes.Usual;

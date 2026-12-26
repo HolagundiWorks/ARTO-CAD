@@ -21,6 +21,7 @@ public static partial class Commands
         new("WINDOW", ["WIN"], "[Width] middle-on-wall…", WindowOpening),
         new("GRID", ["GR"], "point x-bays y-bays", Grid),
         new("COLUMN", ["COL"], "[Size/Grid] point…", Column),
+        new("BEAM", ["BM"], "[Width] start end…", Beam),
         new("LEVEL", ["LVL"], "New/Set/Copy/Trace/Elevation/Delete/? name", Level),
         new("LEVELMARK", ["LM"], "point [value]…", LevelMark),
         new("STAIR", ["ST"], "[Rise/Width/Straight/Dogleg] corner direction", Stairs),

@@ -18,7 +18,9 @@ internal sealed partial class MainWindow : Window
     private readonly Session session = new(Drawing.New());
     private readonly DrawingCanvas canvas;
     private readonly Agent agent;
-    private readonly LayerPanel layerPanel;
+    private readonly LeftPane leftPane;
+    private readonly Settings settingsBar;
+    private readonly RightPane rightPane;
     private readonly Grid root = new();
     private readonly TextBlock history = new() { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
     private readonly ScrollViewer historyScroll = new();
@@ -49,8 +51,9 @@ internal sealed partial class MainWindow : Window
         mcp.Started += () => canvas.Fit();
         agent = new(mcp, DispatcherQueue);
         plotFont = font;
-        layerPanel = new(session);
-        layerPanel.Closed += () => input.Focus(FocusState.Programmatic);
+        leftPane = new(session, Run);
+        rightPane = new(session, Run);
+        settingsBar = new(session, () => { Refresh(); input.Focus(FocusState.Programmatic); });
         session.Snaps = keptSnaps = SnapModes.Load(SnapFile);
         Build();
         savedVersion = session.Drawing.Version;
@@ -101,7 +104,7 @@ internal sealed partial class MainWindow : Window
         var bar = (Border)Microsoft.UI.Xaml.Markup.XamlReader.Load("""
             <Border xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     Background="{ThemeResource EstiBackground}" BorderBrush="{ThemeResource EstiBorder}"
-                    BorderThickness="0,1,0,0" Padding="12,4,12,4" />
+                    BorderThickness="0,1,0,0" Padding="8,2,8,2" />
             """);
         var line = new Grid { ColumnSpacing = 8 };
         line.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
@@ -110,33 +113,52 @@ internal sealed partial class MainWindow : Window
         Grid.SetColumn(input, 1);
         line.Children.Add(input);
         historyScroll.Content = history;
-        var stack = new StackPanel { Spacing = 4 };
+        var stack = new StackPanel { Spacing = 2 };
         stack.Children.Add(historyScroll);
         stack.Children.Add(line);
-        stack.Children.Add(status);
+        status.VerticalAlignment = VerticalAlignment.Center;
+        var foot = new Grid { ColumnSpacing = 12 };
+        foot.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
+        foot.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        foot.Children.Add(status);
+        Grid.SetColumn(settingsBar, 1);
+        foot.Children.Add(settingsBar);
+        stack.Children.Add(foot);
         bar.Child = stack;
 
         root.RowDefinitions.Add(new() { Height = GridLength.Auto });
         root.RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        root.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         root.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
         root.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         var menu = Menu();
-        Grid.SetColumnSpan(menu, 2);
+        Grid.SetColumnSpan(menu, 3);
         root.Children.Add(menu);
+        Grid.SetRow(leftPane, 1);
+        root.Children.Add(leftPane);
         Grid.SetRow(canvas, 1);
+        Grid.SetColumn(canvas, 1);
         root.Children.Add(canvas);
-        Grid.SetRow(layerPanel, 1);
-        Grid.SetColumn(layerPanel, 1);
-        root.Children.Add(layerPanel);
+        Grid.SetRow(rightPane, 1);
+        Grid.SetColumn(rightPane, 2);
+        root.Children.Add(rightPane);
         Grid.SetRow(bar, 2);
-        Grid.SetColumnSpan(bar, 2);
+        Grid.SetColumnSpan(bar, 3);
         root.Children.Add(bar);
         root.RequestedTheme = ElementTheme.Light;
         Content = root;
 
         input.TextChanged += (_, _) => Typed();
         root.PreviewKeyDown += Key;
+    }
+
+    /// <summary>Starts a command chosen from a menu or a pane, ending whatever was running.</summary>
+    private void Run(string[] words)
+    {
+        session.Cancel();
+        foreach (var word in words) session.Submit(word);
+        input.Focus(FocusState.Programmatic);
     }
 
     // The command bar.
@@ -203,6 +225,9 @@ internal sealed partial class MainWindow : Window
     {
         if (dialog) return;
         var control = Down(VirtualKey.Control);
+        // In a box of a pane, undo belongs to what is being typed there.
+        if (control && args.Key is VirtualKey.Z or VirtualKey.Y
+            && FocusManager.GetFocusedElement(root.XamlRoot) is TextBox box && box != input) return;
         // In the menu or the layer panel, keys do what they do there; only Esc and shortcuts reach the drawing.
         if (!ReferenceEquals(FocusManager.GetFocusedElement(root.XamlRoot), input) && !control
             && args.Key is not (VirtualKey.Escape or VirtualKey.F2 or VirtualKey.F3 or VirtualKey.F8)) return;
@@ -269,7 +294,9 @@ internal sealed partial class MainWindow : Window
         historyScroll.ChangeView(null, historyScroll.ScrollableHeight, null, true);
         prompt.Text = asking ? "Ask AI:" : session.PromptText;
         input.PlaceholderText = asking ? "Say what to draw or change" : "Command, or a sentence for the AI";
-        layerPanel.Refresh();
+        leftPane.Refresh();
+        settingsBar.Refresh();
+        rightPane.Refresh();
         Title = $"{(session.Drawing.Version != savedVersion ? "• " : "")}{(path is null ? "Untitled" : Path.GetFileName(path))} - ARTO CAD";
         Status();
         canvas.Invalidate();
@@ -280,9 +307,8 @@ internal sealed partial class MainWindow : Window
         if (hint.Length > 0) { status.Text = hint; return; }
         var drawing = session.Drawing;
         status.Text = string.Create(CultureInfo.InvariantCulture,
-            $"{drawing.Format(at.X)}, {drawing.Format(at.Y)}    {drawing.CurrentLayer}    {drawing.Units}    ") +
+            $"{drawing.Format(at.X)}, {drawing.Format(at.Y)}    {drawing.CurrentLayer}    ") +
             $"{(drawing.CurrentLevel.Length > 0 ? $"Level {drawing.CurrentLevel}    " : "")}" +
-            $"ORTHO {(session.Ortho ? "on" : "off")} (F8)    OSNAP {(session.OSnap ? "on" : "off")} (F3)    " +
             $"{(session.Selection.Count > 0 ? $"{session.Selection.Count} selected    " : "")}{(agent.Busy ? "AI working" : "")}";
     }
 
@@ -292,7 +318,7 @@ internal sealed partial class MainWindow : Window
     {
         if (command == "HISTORY") { expanded = argument == "show" || !expanded; return; }
         if (command == "ZOOM") { canvas.Zoom(argument); return; }
-        if (command == "LAYERS") { layerPanel.Toggle(); return; }
+        if (command == "LAYERS") { rightPane.ShowLayers(); return; }
         // After the command has ended, so that a dialog or picker does not open inside it.
         DispatcherQueue.TryEnqueue(async () =>
         {

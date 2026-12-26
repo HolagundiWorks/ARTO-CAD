@@ -1,6 +1,7 @@
 # Attribution
 
-The symbols in `src/Arto.Cad.Core/Library` are Innerscene models released under CC0 1.0 (public domain) in the
+The vehicle (`VEHC-`) and landscape (`LAND-`) symbols were drawn for ARTO CAD and are under its licence.
+The other symbols in `src/Arto.Cad.Core/Library` are Innerscene models released under CC0 1.0 (public domain) in the
 Innerscene Drawing Library. They came here through MynaCAD, which read each licence from the item's own page on
 2026-10-27. Geometry is 1:1 millimetres; check sizes against the product before building from them.
 

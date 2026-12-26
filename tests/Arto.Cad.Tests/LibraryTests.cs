@@ -8,7 +8,7 @@ public class LibraryTests
     [Fact]
     public void Every_symbol_loads_with_a_size_a_person_would_recognise()
     {
-        Assert.Equal(73, Library.Names.Count);
+        Assert.Equal(85, Library.Names.Count);
         var drawing = Drawing.New();
         foreach (var name in Library.Names)
         {

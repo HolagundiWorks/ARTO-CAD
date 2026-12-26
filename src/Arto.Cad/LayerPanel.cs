@@ -5,10 +5,10 @@ using Microsoft.UI.Xaml.Media;
 
 namespace Arto.Cad;
 
-/// <summary>The layers beside the drawing: current layer, colour, on and lock, and a box to add one. LAYER shows it.</summary>
+/// <summary>The layers tab: current layer, colour, on and lock, and a box to add one. LAYER shows it.</summary>
 internal sealed partial class LayerPanel : UserControl
 {
-    private const string Widths = "*,28,28,28,28";
+    private const string Widths = "*,24,24,32";
     private static readonly (int Index, string Name)[] Colours =
         [(7, "Black"), (1, "Red"), (2, "Yellow"), (3, "Green"), (4, "Cyan"), (5, "Blue"), (6, "Magenta"), (8, "Grey"), (9, "Light grey"), (30, "Orange")];
 
@@ -17,35 +17,42 @@ internal sealed partial class LayerPanel : UserControl
     private readonly TextBox name = new() { PlaceholderText = "New layer name", IsSpellCheckEnabled = false };
     private string shown = "";
 
-    public event Action? Closed;
-
-    public LayerPanel(Session session)
+    public LayerPanel(Session session, Action<string[]> command)
     {
         this.session = session;
-        Width = 300;
-        Visibility = Visibility.Collapsed;
-        var add = new Button { Content = "Add layer", Height = 28 };
+        FontSize = 13;
+        var add = new Button { Content = Icons.Label("add", "Add layer"), Height = 28 };
+        AutomationProperties.SetName(add, "Add layer");
         add.Click += (_, _) => Add();
         name.KeyDown += (_, args) => { if (args.Key == Windows.System.VirtualKey.Enter) { args.Handled = true; Add(); } };
         AutomationProperties.SetName(name, "New layer name");
-        var close = new Button { Content = "Close", Height = 28 };
-        close.Click += (_, _) => Toggle(false);
+        var actions = new MenuFlyout();
+        foreach (var (icon, text, words) in new (string, string, string[])[]
+        {
+            ("view", "Isolate layers of objects", ["LAYISO"]), ("layers", "Restore isolated layers", ["LAYUNISO"]),
+            ("checkmark", "Turn all layers on", ["LAYON"]), ("map", "Map to standard layers…", ["LAYMAP", "Suggest"])
+        })
+        {
+            var item = new MenuFlyoutItem { Text = text, Icon = Icons.Get(icon) };
+            item.Click += (_, _) => command(words);
+            actions.Items.Add(item);
+        }
+        var more = new DropDownButton { Content = Icons.Label("tools", "Layer actions"), Height = 28, Flyout = actions };
+        AutomationProperties.SetName(more, "Layer actions");
 
         var header = Line();
         foreach (var (text, column) in new[] { ("Layer", 0), ("Col", 1), ("On", 2), ("Lock", 3) })
         {
             var title = new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center };
             Place(header, title, column);
-            // The last heading is wider than its box, so it also takes the spare column.
-            if (column == 3) Grid.SetColumnSpan(title, 2);
         }
-        var foot = new Grid { ColumnSpacing = 8 };
+        var foot = new Grid { ColumnSpacing = 4 };
         foot.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
         foot.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         foot.Children.Add(name);
         Place(foot, add, 1);
 
-        var page = new Grid { RowSpacing = 8, Padding = new(12, 8, 12, 8) };
+        var page = new Grid { RowSpacing = 4, Padding = new(8, 4, 4, 4) };
         foreach (var height in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto })
             page.RowDefinitions.Add(new() { Height = height });
         page.Children.Add(header);
@@ -54,24 +61,25 @@ internal sealed partial class LayerPanel : UserControl
         page.Children.Add(scroll);
         Grid.SetRow(foot, 2);
         page.Children.Add(foot);
-        close.HorizontalAlignment = HorizontalAlignment.Right;
-        Grid.SetRow(close, 3);
-        page.Children.Add(close);
+        Grid.SetRow(more, 3);
+        page.Children.Add(more);
         Content = page;
     }
 
-    public void Toggle(bool? show = null)
+    private static Button Flip(string icon, string label)
     {
-        var open = show ?? Visibility != Visibility.Visible;
-        Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        shown = "";
-        if (open) Refresh();
-        else Closed?.Invoke();
+        var button = new Button
+        {
+            Content = Icons.Get(icon), Width = 24, Height = 28, MinWidth = 0, Padding = new(0),
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new(0)
+        };
+        Named(button, label);
+        return button;
     }
 
     private static Grid Line()
     {
-        var grid = new Grid { ColumnSpacing = 4, MinHeight = 28 };
+        var grid = new Grid { ColumnSpacing = 2, MinHeight = 28 };
         foreach (var width in Widths.Split(','))
             grid.ColumnDefinitions.Add(new() { Width = width == "*" ? new(1, GridUnitType.Star) : new(double.Parse(width, System.Globalization.CultureInfo.InvariantCulture)) });
         return grid;
@@ -111,7 +119,6 @@ internal sealed partial class LayerPanel : UserControl
 
     public void Refresh()
     {
-        if (Visibility != Visibility.Visible) return;
         var drawing = session.Drawing;
         // Rows are rebuilt only when the layers change, so that a control keeps the focus while it is used.
         var state = drawing.CurrentLayer + string.Join('|', drawing.Layers);
@@ -121,7 +128,12 @@ internal sealed partial class LayerPanel : UserControl
         foreach (var layer in drawing.Layers)
         {
             var line = Line();
-            var pick = new RadioButton { Content = layer.Name, GroupName = "layer", IsChecked = layer.Name == drawing.CurrentLayer, MinWidth = 0 };
+            var pick = new RadioButton
+            {
+                Content = layer.Name, GroupName = "layer", IsChecked = layer.Name == drawing.CurrentLayer,
+                MinWidth = 0, MinHeight = 28, Height = 28, Padding = new(4, 0, 0, 0), FontSize = 13,
+                VerticalContentAlignment = VerticalAlignment.Center
+            };
             Named(pick, $"Make {layer.Name} current");
             pick.Click += (_, _) => session.Change(d =>
             {
@@ -167,13 +179,12 @@ internal sealed partial class LayerPanel : UserControl
             menu.Items.Add(weights);
             swatch.Flyout = menu;
             Place(line, swatch, 1);
-            var on = new CheckBox { IsChecked = layer.Visible, MinWidth = 0 };
-            Named(on, $"Show {layer.Name}");
-            on.Click += (_, _) => session.Change(d => d.SetLayer(d.LayerOf(layer.Name) with { Visible = on.IsChecked == true }));
+            // The icon shows the state, and the name says what a press does.
+            var on = Flip(layer.Visible ? "eye" : "eye-off", layer.Visible ? $"Hide {layer.Name}" : $"Show {layer.Name}");
+            on.Click += (_, _) => session.Change(d => d.SetLayer(d.LayerOf(layer.Name) with { Visible = !layer.Visible }));
             Place(line, on, 2);
-            var locked = new CheckBox { IsChecked = layer.Locked, MinWidth = 0 };
-            Named(locked, $"Lock {layer.Name}");
-            locked.Click += (_, _) => session.Change(d => d.SetLayer(d.LayerOf(layer.Name) with { Locked = locked.IsChecked == true }));
+            var locked = Flip(layer.Locked ? "lock" : "unlock", layer.Locked ? $"Unlock {layer.Name}" : $"Lock {layer.Name}");
+            locked.Click += (_, _) => session.Change(d => d.SetLayer(d.LayerOf(layer.Name) with { Locked = !layer.Locked }));
             Place(line, locked, 3);
             rows.Children.Add(line);
         }

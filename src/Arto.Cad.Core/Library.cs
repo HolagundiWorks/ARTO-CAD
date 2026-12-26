@@ -13,7 +13,8 @@ public static class Library
     public static readonly IReadOnlyDictionary<string, (string Title, string Layer)> Groups = new Dictionary<string, (string, string)>
     {
         ["FURN"] = ("Furniture", "A-FURN"), ["INTR"] = ("Interior", "A-FURN"), ["PLMB"] = ("Plumbing", "P-FIXT"),
-        ["ELEC"] = ("Electrical", "E-LITE"), ["HVAC"] = ("Air conditioning and ventilation", "M-HVAC")
+        ["ELEC"] = ("Electrical", "E-LITE"), ["HVAC"] = ("Air conditioning and ventilation", "M-HVAC"),
+        ["VEHC"] = ("Vehicles", "A-FURN"), ["LAND"] = ("Landscape", "L-SITE")
     };
 
     public static string Group(string name) => name.Split('-')[0];

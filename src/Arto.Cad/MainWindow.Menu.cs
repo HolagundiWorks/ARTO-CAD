@@ -13,9 +13,10 @@ internal sealed partial class MainWindow
             bar.Items.Add(item);
             return item;
         }
-        void Item(MenuBarItem menu, string text, Action run, string keys = "")
+        void Item(MenuBarItem menu, string text, Action run, string keys = "", string icon = "")
         {
             var item = new MenuFlyoutItem { Text = text, KeyboardAcceleratorTextOverride = keys };
+            if (icon.Length > 0) item.Icon = Icons.Get(icon);
             item.Click += (_, _) =>
             {
                 run();
@@ -23,71 +24,37 @@ internal sealed partial class MainWindow
             };
             menu.Items.Add(item);
         }
-        // A menu starts its command afresh, ending whatever was running.
-        void Command(params string[] words)
+        void Command(params string[] words) => Run(words);
+        // Layers, building elements, blocks and hatches are in the side panes.
+        void Side(MenuBarItem menu, string text, Microsoft.UI.Xaml.FrameworkElement pane)
         {
-            session.Cancel();
-            foreach (var word in words) session.Submit(word);
+            var item = new ToggleMenuFlyoutItem { Text = text, IsChecked = true };
+            item.Click += (_, _) => pane.Visibility = item.IsChecked ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+            menu.Items.Add(item);
         }
 
         var file = Add("File");
-        Item(file, "New", () => Command("NEW"), "Ctrl+N");
-        Item(file, "Open…", () => Command("OPEN"), "Ctrl+O");
-        Item(file, "Import DWG or DXF…", () => Command("IMPORT"));
+        Item(file, "New", () => Command("NEW"), "Ctrl+N", icon: "document--add");
+        Item(file, "Open…", () => Command("OPEN"), "Ctrl+O", icon: "folder--open");
+        Item(file, "Import DWG or DXF…", () => Command("IMPORT"), icon: "upload");
         file.Items.Add(new MenuFlyoutSeparator());
-        Item(file, "Save", () => Command("SAVE"), "Ctrl+S");
-        Item(file, "Save as…", () => Command("SAVEAS"), "Ctrl+Shift+S");
+        Item(file, "Save", () => Command("SAVE"), "Ctrl+S", icon: "save");
+        Item(file, "Save as…", () => Command("SAVEAS"), "Ctrl+Shift+S", icon: "save");
         file.Items.Add(new MenuFlyoutSeparator());
-        Item(file, "Plot to PDF…", () => Command("PLOT"), "Ctrl+P");
-        Item(file, "Export takeoff CSV…", () => Command("TAKEOFF", "Export"));
+        Item(file, "Plot to PDF…", () => Command("PLOT"), "Ctrl+P", icon: "document--pdf");
+        Item(file, "Export takeoff CSV…", () => Command("TAKEOFF", "Export"), icon: "download");
         file.Items.Add(new MenuFlyoutSeparator());
-        Item(file, "Exit", Close);
-
-        var layers = Add("Layers");
-        Item(layers, "Layer panel", () => layerPanel.Toggle(), "LA");
-        Item(layers, "Isolate layers of objects", () => Command("LAYISO"));
-        Item(layers, "Restore isolated layers", () => Command("LAYUNISO"));
-        Item(layers, "Turn all layers on", () => Command("LAYON"));
-        Item(layers, "Map to standard layers…", () => Command("LAYMAP", "Suggest"));
-
-        var build = Add("Architecture");
-        Item(build, "Wall", () => Command("WALL"), "WA");
-        Item(build, "Door", () => Command("DOOR"), "DR");
-        Item(build, "Window", () => Command("WINDOW"), "WIN");
-        Item(build, "Stair", () => Command("STAIR"), "ST");
-        Item(build, "Levels…", () => Command("LEVEL"), "LVL");
-        Item(build, "Level mark", () => Command("LEVELMARK"), "LM");
-        Item(build, "Column grid", () => Command("GRID"), "GR");
-        Item(build, "Column", () => Command("COLUMN"), "COL");
-
-        var symbols = Add("Library");
-        foreach (var group in Arto.Cad.Library.Names.GroupBy(Arto.Cad.Library.Group))
-        {
-            var sub = new MenuFlyoutSubItem { Text = Arto.Cad.Library.Groups[group.Key].Title };
-            foreach (var name in group)
-            {
-                var item = new MenuFlyoutItem { Text = name[(name.IndexOf('-') + 1)..] };
-                item.Click += (_, _) =>
-                {
-                    Command("LIBRARY", name);
-                    input.Focus(Microsoft.UI.Xaml.FocusState.Programmatic);
-                };
-                sub.Items.Add(item);
-            }
-            symbols.Items.Add(sub);
-        }
-
-        var hatch = Add("Hatch");
-        string[] names = ["Diagonal (ANSI31)", "Cross (ANSI37)", "Tiles or grid", "Brickwork", "Sand", "Concrete", "Solid"];
-        foreach (var (pattern, name) in HatchEntity.Patterns.Zip(names))
-            Item(hatch, name, () => Command("HATCH", pattern));
+        Item(file, "Exit", Close, icon: "logout");
 
         var view = Add("View");
-        Item(view, "Zoom extents", () => canvas.Zoom("Extents"), "Z E");
-        Item(view, "Object snap settings…", () => Command("OSNAP"));
-        Item(view, "Command history", () => { expanded = !expanded; Refresh(); }, "F2");
-        Item(view, "AI agent…", () => Command("AGENT"));
-        Item(view, "All commands", () => Command("HELP"));
+        Side(view, "Properties pane", leftPane);
+        Side(view, "Layers and blocks pane", rightPane);
+        view.Items.Add(new MenuFlyoutSeparator());
+        Item(view, "Zoom extents", () => canvas.Zoom("Extents"), "Z E", icon: "view");
+        Item(view, "Object snap settings…", () => Command("OSNAP"), icon: "snap");
+        Item(view, "Command history", () => { expanded = !expanded; Refresh(); }, "F2", icon: "list");
+        Item(view, "AI agent…", () => Command("AGENT"), icon: "settings");
+        Item(view, "All commands", () => Command("HELP"), icon: "help");
         return bar;
     }
 }

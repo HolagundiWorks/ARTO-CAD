@@ -109,6 +109,37 @@ public static partial class Commands
         }
     }
 
+    /// <summary>A beam in plan: a rectangle of its width along two points, on the beam layer.</summary>
+    private static IEnumerable<Prompt> Beam(Session s)
+    {
+        var mm = 0.001 / s.Drawing.MetresPerUnit;
+        while (true)
+        {
+            var width = s.BeamWidth > 0 ? s.BeamWidth : 230 * mm;
+            var start = new Prompt(Ask.Point, $"Specify beam start (width {s.Drawing.Format(width)})", "Width");
+            yield return start;
+            if (start.Entered) yield break;
+            if (start.Keyword == "Width")
+            {
+                var wanted = new Prompt(Ask.Distance, "Specify beam width");
+                yield return wanted;
+                if (!wanted.Entered && wanted.Value > 0) s.BeamWidth = wanted.Value;
+                continue;
+            }
+            var end = new Prompt(Ask.Point, "Specify beam end") { From = start.Point, Preview = p => p.DistanceTo(start.Point) > Geo.Eps ? [Make(p)] : [] };
+            yield return end;
+            if (end.Entered) yield break;
+            if (end.Point.DistanceTo(start.Point) <= Geo.Eps) throw new InvalidOperationException("A beam needs two different points.");
+            s.Drawing.Add(Make(end.Point) with { Layer = EnsureLayer(s, "S-BEAM", 30, "HIDDEN") });
+
+            PolyEntity Make(Pt to)
+            {
+                var side = (to - start.Point).Unit.Left * (width / 2);
+                return new([new(start.Point - side), new(to - side), new(to + side), new(start.Point + side)], true);
+            }
+        }
+    }
+
     /// <summary>The standard layer, added to a drawing that does not have it.</summary>
     private static string EnsureLayer(Session s, string name, int color, string lineType = LineTypes.Continuous)
     {
@@ -160,7 +191,7 @@ public static partial class Commands
                 continue;
             }
             s.Drawing.Blocks.TryAdd(name, block);
-            var layer = EnsureLayer(s, standard, standard == "A-FURN" ? 6 : 4);
+            var layer = EnsureLayer(s, standard, LayerMap.Standard.FirstOrDefault(l => l.Name == standard)?.Color ?? 7);
             s.Drawing.Add(Make(at.Point) with { Layer = layer });
         }
     }

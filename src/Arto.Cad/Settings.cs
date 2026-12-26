@@ -1,0 +1,96 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+
+namespace Arto.Cad;
+
+/// <summary>The drafting settings at the end of the bottom bar: ortho, object snap and its points, line weights and units.</summary>
+internal sealed partial class Settings : UserControl
+{
+    private readonly Session session;
+    private readonly ToggleButton ortho = Toggle("ortho", "Ortho", "Ortho (F8)");
+    private readonly ToggleButton snap = Toggle("snap", "Snap", "Object snap (F3)");
+    private readonly ToggleButton weights = Toggle("weights", "Weights", "Show line weights");
+    private readonly DropDownButton units = new() { Height = 28, MinWidth = 0 };
+    private readonly List<(ToggleMenuFlyoutItem Item, string Mode)> points = [];
+    private readonly List<(ToggleMenuFlyoutItem Item, string Unit)> unitItems = [];
+
+    /// <param name="changed">Redraws the window after a setting.</param>
+    public Settings(Session session, Action changed)
+    {
+        this.session = session;
+        FontSize = 13;
+        ortho.Click += (_, _) => { session.Ortho = ortho.IsChecked == true; changed(); };
+        snap.Click += (_, _) => { session.OSnap = snap.IsChecked == true; changed(); };
+        weights.Click += (_, _) => { session.ShowWeights = weights.IsChecked == true; changed(); };
+
+        var snaps = new MenuFlyout { Placement = FlyoutPlacementMode.Top };
+        string[] names = ["Endpoint", "Midpoint", "Centre", "Quadrant", "Intersection", "Insertion", "Perpendicular", "Nearest"];
+        foreach (var (mode, name) in SnapModes.All.Zip(names))
+        {
+            var item = new ToggleMenuFlyoutItem { Text = name };
+            item.Click += (_, _) =>
+            {
+                session.Snaps = SnapModes.All.Where(m => m == mode ? item.IsChecked : session.Snaps.Contains(m)).ToArray();
+                if (item.IsChecked) session.OSnap = true;
+                changed();
+            };
+            snaps.Items.Add(item);
+            points.Add((item, mode));
+        }
+        var choose = new DropDownButton { Content = Icons.Get("settings"), Height = 28, MinWidth = 0, Flyout = snaps };
+        Named(choose, "Object snap points");
+
+        var chosen = new MenuFlyout { Placement = FlyoutPlacementMode.Top };
+        string[] words = ["Millimetres", "Centimetres", "Metres", "Inches", "Feet"];
+        foreach (var (unit, word) in Drawing.UnitNames.Zip(words))
+        {
+            var item = new ToggleMenuFlyoutItem { Text = $"{word} ({unit})" };
+            item.Click += (_, _) =>
+            {
+                session.Change(drawing =>
+                {
+                    if (drawing.Units == unit) return;
+                    drawing.Units = unit;
+                    drawing.Changed();
+                    session.Say($"Units are {unit}. Objects keep their numbers; SCALE them if needed.");
+                });
+                changed();
+            };
+            chosen.Items.Add(item);
+            unitItems.Add((item, unit));
+        }
+        units.Flyout = chosen;
+
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        foreach (var control in new FrameworkElement[] { ortho, snap, choose, weights, units }) row.Children.Add(control);
+        Content = row;
+    }
+
+    public void Refresh()
+    {
+        ortho.IsChecked = session.Ortho;
+        snap.IsChecked = session.OSnap;
+        weights.IsChecked = session.ShowWeights;
+        foreach (var (item, mode) in points) item.IsChecked = session.Snaps.Contains(mode);
+        foreach (var (item, unit) in unitItems) item.IsChecked = session.Drawing.Units == unit;
+        if (units.Tag as string == session.Drawing.Units) return;
+        units.Tag = session.Drawing.Units;
+        units.Content = Icons.Label("ruler", session.Drawing.Units);
+        Named(units, $"Drawing units: {session.Drawing.Units}");
+    }
+
+    private static ToggleButton Toggle(string icon, string text, string name)
+    {
+        var button = new ToggleButton { Content = Icons.Label(icon, text), Height = 28, MinWidth = 0 };
+        Named(button, name);
+        return button;
+    }
+
+    private static void Named(Control control, string label)
+    {
+        AutomationProperties.SetName(control, label);
+        ToolTipService.SetToolTip(control, label);
+    }
+}
