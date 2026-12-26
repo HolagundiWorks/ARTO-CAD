@@ -29,12 +29,28 @@ public sealed partial class Drawing
         return free;
     }
 
+    /// <summary>Brings copied objects in, moved by <paramref name="by"/>, onto the current level.</summary>
+    public int Paste(Drawing clip, Pt by)
+    {
+        var move = Xf.Move(by);
+        foreach (var entity in Incoming(clip)) Add(entity.Apply(move));
+        return clip.Entities.Count;
+    }
+
     /// <summary>The corners around everything, or null when there is nothing with a size. Lines without end do not count.</summary>
     public (Pt Min, Pt Max)? Extent()
     {
         var points = Entities.Where(e => e is not XLineEntity).SelectMany(e => Geo.Flatten(e.Curves(this))).ToList();
         return points.Count == 0 ? null
             : (new(points.Min(p => p.X), points.Min(p => p.Y)), new(points.Max(p => p.X), points.Max(p => p.Y)));
+    }
+
+    // What a block shows: its grip, its lines and its writing.
+    private string Look(Pt basePoint, IEnumerable<Entity> entities)
+    {
+        var parts = entities.ToList();
+        return FormattableString.Invariant($"{basePoint.X:0.#},{basePoint.Y:0.#}|{DynamicBlocks.Shape(this, parts)}|")
+            + string.Join('|', parts.OfType<TextEntity>().Select(t => t.Text).Order(StringComparer.Ordinal));
     }
 
     // Brings over the other drawing's layers and blocks, and gives its objects in this drawing's units.
@@ -47,14 +63,21 @@ public sealed partial class Drawing
             if (!Layers.Any(l => l.Name.Equals(layer.Name, StringComparison.OrdinalIgnoreCase))) SetLayer(layer);
         // A block whose name is taken keeps this drawing's definition under its own name; the incoming one is renamed.
         var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var name in other.Blocks.Keys)
+        var same = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, block) in other.Blocks)
         {
+            // A block that is the same as this drawing's own is that block, as when something copied is pasted back.
+            if (Blocks.TryGetValue(name, out var mine) && Look(mine.Base, mine.Entities) == Look(scale.Apply(block.Base), block.Entities.Select(Converted)))
+            {
+                same.Add(name);
+                continue;
+            }
             var free = name;
             for (var i = 2; Blocks.ContainsKey(free) || names.ContainsValue(free); i++) free = $"{name}_{i}";
             names[name] = free;
         }
         Entity Renamed(Entity e) => e is InsertEntity insert && names.TryGetValue(insert.Block, out var to) ? insert with { Block = to } : e;
-        foreach (var (name, block) in other.Blocks)
+        foreach (var (name, block) in other.Blocks.Where(b => !same.Contains(b.Key)))
             Blocks[names[name]] = new(scale.Apply(block.Base), block.Entities.Select(e => Converted(Renamed(e))).ToArray());
         return other.Entities.Select(e => Converted(Renamed(e)) with { Level = "" }).ToList();
     }

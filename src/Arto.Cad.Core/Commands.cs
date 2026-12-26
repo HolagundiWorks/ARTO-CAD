@@ -45,6 +45,10 @@ public static partial class Commands
         new("MTEXT", ["MT"], "corner width text… (\\P breaks a line)", MText),
         // Modify
         new("ERASE", ["E"], "objects ⏎", Erase),
+        new("COPYCLIP", [], "objects ⏎ (Ctrl+C)", CopyClip),
+        new("CUTCLIP", [], "objects ⏎ (Ctrl+X)", CutClip),
+        new("PASTECLIP", [], "point (Ctrl+V)", PasteClip),
+        new("PASTEORIG", [], "paste where it was copied from", PasteOriginal),
         new("MOVE", ["M"], "objects ⏎ base second", Move),
         new("COPY", ["CO", "CP"], "objects ⏎ base second…", Copy),
         new("ROTATE", ["RO"], "objects ⏎ base angle", Rotate),

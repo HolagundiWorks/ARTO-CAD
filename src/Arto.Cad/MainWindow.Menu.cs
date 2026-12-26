@@ -47,6 +47,18 @@ internal sealed partial class MainWindow
         file.Items.Add(new MenuFlyoutSeparator());
         Item(file, "Exit", Close, icon: "logout");
 
+        var edit = Add("Edit");
+        Item(edit, "Undo", () => Command("UNDO"), "Ctrl+Z");
+        Item(edit, "Redo", () => Command("REDO"), "Ctrl+Y");
+        edit.Items.Add(new MenuFlyoutSeparator());
+        Item(edit, "Cut", () => EditCommand("CUTCLIP"), "Ctrl+X");
+        Item(edit, "Copy", () => EditCommand("COPYCLIP"), "Ctrl+C");
+        Item(edit, "Paste", () => EditCommand("PASTECLIP"), "Ctrl+V");
+        Item(edit, "Paste to original coordinates", () => EditCommand("PASTEORIG"));
+        Item(edit, "Erase", () => EditCommand("ERASE"), "Del");
+        edit.Items.Add(new MenuFlyoutSeparator());
+        Item(edit, "Select all", session.SelectAll, "Ctrl+A");
+
         var view = Add("View");
         Side(view, "Properties pane", leftHost);
         Side(view, "Layers and blocks pane", rightHost);

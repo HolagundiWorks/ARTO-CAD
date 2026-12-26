@@ -201,3 +201,9 @@ inside; right to left (dashed) also takes what it crosses.
 At RECTANG's second corner, `3000,2000` is a length and width from the first corner and `#3000,2000` a place on the
 drawing. `D` asks for the length and width, `A` for the area and one side, then a click picks the side it goes to. `R`
 turns the rectangle. Scripts give places, as before.
+
+## Cut, copy and paste
+
+**Edit** has Cut (`Ctrl+X`), Copy (`Ctrl+C`), Paste (`Ctrl+V`), Paste to original coordinates, Erase and Select all
+(`Ctrl+A`). The commands are `CUTCLIP`, `COPYCLIP`, `PASTECLIP` and `PASTEORIG`. Paste puts the lower left corner of
+what was copied at the point picked, and works between ARTO CAD windows.

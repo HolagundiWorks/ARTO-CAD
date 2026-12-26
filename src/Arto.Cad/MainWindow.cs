@@ -197,6 +197,7 @@ internal sealed partial class MainWindow : Window
 
         input.TextChanged += (_, _) => Typed();
         root.PreviewKeyDown += Key;
+        StartClipboard();
     }
 
     private static Border Shelf(string padding) => (Border)Microsoft.UI.Xaml.Markup.XamlReader.Load(
@@ -313,6 +314,7 @@ internal sealed partial class MainWindow : Window
             case VirtualKey.Delete when input.Text.Length == 0 && !session.Busy && session.Selection.Count > 0:
                 session.Submit("ERASE");
                 break;
+            case VirtualKey.C or VirtualKey.X or VirtualKey.V or VirtualKey.A when control: handled = ClipboardKey(args.Key); break;
             case VirtualKey.Z when control: session.Cancel(); session.Undo(); break;
             case VirtualKey.Y when control: session.Cancel(); session.Redo(); break;
             case VirtualKey.S when control: _ = Save(Down(VirtualKey.Shift)); break;

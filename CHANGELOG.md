@@ -55,3 +55,4 @@
 - A north arrow at the top right of the drawing sets north (also NORTH); the title plate and North symbols follow it.
 - Blocks imported from a file in other units keep their scale instead of being converted twice.
 - Pick box and drag-to-select; RECTANG takes length,width, Dimensions, Area and Rotation.
+- Edit menu with cut, copy, paste, paste in place, erase and select all.
