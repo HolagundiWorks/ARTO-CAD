@@ -134,7 +134,7 @@ internal sealed partial class LeftPane : UserControl
             new("building", "Building", Pane.Section("building", "Building",
                 Pane.Tools(elements.Select(e => (e.Icon, e.Text, (Action)(() => command([e.Command]))))), false)),
             new("annotation", "Annotation", Pane.Section("annotation", "Annotation", Symbols(command), false)),
-            new("types", "Project types", Pane.Section("list", "Project types", types, false))
+            new("tiles", "Project types", Pane.Section("tiles", "Project types", types, false))
         ];
         this.command = command;
         foreach (var section in Sections) stack.Children.Add(section.Body);

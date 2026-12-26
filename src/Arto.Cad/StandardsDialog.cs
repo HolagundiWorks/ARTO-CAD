@@ -65,18 +65,19 @@ internal static class StandardsDialog
             return (level.Key, level.Label, Box: box);
         }).ToList();
 
-        var walls = new Table("Walls", [new("Code", 56), new("Material", 140), new("Core", 64), new("Finish", 64), new("Height", 64)],
-            WallTypes.All(drawing).Select(t => new[] { t.Code, t.Material, Text(t.Core), Text(t.Finish), Text(t.Height) }));
+        var walls = new Table("Walls", [new("Code", 56), new("Material", 140), new("Core", 64), new("Finish", 64), new("Height", 64), new("Specification", 220)],
+            WallTypes.All(drawing).Select(t => new[] { t.Code, t.Material, Text(t.Core), Text(t.Finish), Text(t.Height), t.Spec }));
         var tables = Standards.Groups.Select(group =>
         {
             var depth = group is Standards.Column or Standards.Beam;
             var kinds = group == Standards.Door ? Standards.DoorKinds : group == Standards.Window ? Standards.WindowKinds : [];
             Column[] columns =
             [
-                new("Code", 56), new(kinds.Length > 0 ? string.Join(" / ", kinds) : "", kinds.Length > 0 ? 140 : 0), new("Width", 64),
+                new("Code", 56), new(kinds.Length > 0 ? "Kind" : "", kinds.Length > 0 ? 96 : 0), new("Width", 64),
                 new(depth ? "Depth" : "Height", 64), new("Sill", group == Standards.Window ? 64 : 0), new("Specification", 220)
             ];
-            return (Group: group, Table: new Table(char.ToUpperInvariant(group[0]) + group[1..] + "s", columns,
+            var title = char.ToUpperInvariant(group[0]) + group[1..] + "s" + (kinds.Length > 0 ? $"  (kind: {string.Join(", ", kinds)})" : "");
+            return (Group: group, Table: new Table(title, columns,
                 Standards.All(drawing, group).Select(t => new[] { t.Code, t.Kind, Text(t.Width), Text(t.Height), Text(t.Sill), t.Spec })));
         }).ToList();
 
@@ -102,7 +103,7 @@ internal static class StandardsDialog
                 var file = ProjectFile.Read(ProjectFile.Write(drawing)) with
                 {
                     Heights = levels.ToDictionary(l => l.Key, l => Number(l.Box.Text.Trim(), l.Label)),
-                    Walls = walls.Values.Select(r => new WallType(r[0].ToUpperInvariant(), r[1], Number(r[2], r[0]), Number(r[3], r[0]), Number(r[4], r[0]))).ToList(),
+                    Walls = walls.Values.Select(r => new WallType(r[0].ToUpperInvariant(), r[1], Number(r[2], r[0]), Number(r[3], r[0]), Number(r[4], r[0]), r[5])).ToList(),
                     Types = tables.ToDictionary(t => t.Group, t => t.Table.Values.Select(r => new ComponentType(r[0].ToUpperInvariant(),
                         r[1].Length == 0 ? "" : char.ToUpperInvariant(r[1][0]) + r[1][1..].ToLowerInvariant(),
                         Number(r[2], r[0]), Number(r[3], r[0]), Number(r[4], r[0]), r[5])).ToList())

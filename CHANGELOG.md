@@ -61,3 +61,4 @@
 - POLYGON, SPLINE, DONUT, REVCLOUD, BREAK, LENGTHEN, ALIGN, PEDIT, DIVIDE, groups, QSELECT, FIND, PURGE, continued and baseline dimensions, DIMSTYLE, block editing.
 - WALL draws typed wall objects with live joins and openings; WALLTYPE; ROOM with number, area and finishes.
 - Project standards for walls, doors, windows, columns and beams; typed placing; .artoproject import, export and SYNC.
+- Fixed a startup crash; wall types keep a specification; clearer kind columns.

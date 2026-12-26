@@ -3,7 +3,7 @@ using System.Globalization;
 namespace Arto.Cad;
 
 /// <summary>A wall's make-up. The finish is on both faces; sizes are in millimetres.</summary>
-public sealed record WallType(string Code, string Material, double Core, double Finish, double Height);
+public sealed record WallType(string Code, string Material, double Core, double Finish, double Height, string Spec = "");
 
 public static class WallTypes
 {
@@ -21,8 +21,8 @@ public static class WallTypes
     {
         var types = Usual.ToDictionary(t => t.Code, StringComparer.OrdinalIgnoreCase);
         foreach (var (key, value) in drawing.Info)
-            if (key.StartsWith(Key, StringComparison.Ordinal) && value.Split('|') is [var material, var core, var finish, var height])
-                types[key[Key.Length..]] = new(key[Key.Length..], material, Number(core), Number(finish), Number(height));
+            if (key.StartsWith(Key, StringComparison.Ordinal) && value.Split('|') is [var material, var core, var finish, var height, .. var spec])
+                types[key[Key.Length..]] = new(key[Key.Length..], material, Number(core), Number(finish), Number(height), spec.Length > 0 ? spec[0] : "");
         return types.Values.OrderBy(t => t.Code, StringComparer.OrdinalIgnoreCase).ToList();
 
         static double Number(string text) => double.TryParse(text, CultureInfo.InvariantCulture, out var value) ? value : 0;
@@ -31,7 +31,7 @@ public static class WallTypes
     public static void Set(Drawing drawing, WallType type)
     {
         drawing.Info[Key + type.Code.ToUpperInvariant()] = string.Create(CultureInfo.InvariantCulture,
-            $"{type.Material.Replace('|', ' ')}|{type.Core}|{type.Finish}|{type.Height}");
+            $"{type.Material.Replace('|', ' ')}|{type.Core}|{type.Finish}|{type.Height}|{(type.Spec ?? "").Replace('|', ' ')}");
         drawing.Changed();
     }
 }

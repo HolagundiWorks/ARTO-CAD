@@ -22,7 +22,7 @@ public static partial class Commands
             if (!size.Entered) values[i] = size.Value;
         }
         if (values[0] <= 0 || values[1] < 0) throw new ArgumentException("A wall needs a core, and a finish cannot be negative.");
-        WallTypes.Set(s.Drawing, new(name, material.Entered ? was.Material : material.Text, values[0], values[1], values[2]));
+        WallTypes.Set(s.Drawing, new(name, material.Entered ? was.Material : material.Text, values[0], values[1], values[2], was.Spec));
         s.WallType = name;
         s.WallThickness = 0;
         // Walls already drawn of this type take its new make-up.
