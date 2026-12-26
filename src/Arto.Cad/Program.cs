@@ -1,0 +1,59 @@
+using System.IO.Pipes;
+using System.Text;
+using System.Text.Json.Nodes;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+
+namespace Arto.Cad;
+
+public static class Program
+{
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        // "ArtoCad.exe --mcp" is the stdio server an agent starts; it passes messages to the window that is open.
+        if (args is ["--mcp"]) return Bridge().GetAwaiter().GetResult();
+        WinRT.ComWrappersSupport.InitializeComWrappers();
+        Microsoft.UI.Xaml.Application.Start(_ =>
+        {
+            SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
+            new App();
+        });
+        return 0;
+    }
+
+    private static async Task<int> Bridge()
+    {
+        var utf8 = new UTF8Encoding(false);
+        using var pipe = new NamedPipeClientStream(".", Agent.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        try { await pipe.ConnectAsync(5000); }
+        catch (Exception exception) when (exception is TimeoutException or IOException or UnauthorizedAccessException)
+        {
+            await Console.Error.WriteLineAsync("Open ARTO CAD first; this connects the agent to its drawing.");
+            return 1;
+        }
+        using var input = new StreamReader(Console.OpenStandardInput(), utf8);
+        await using var output = new StreamWriter(Console.OpenStandardOutput(), utf8) { AutoFlush = true, NewLine = "\n" };
+        using var reader = new StreamReader(pipe, utf8, false, 4096, leaveOpen: true);
+        var writer = new StreamWriter(pipe, utf8, 4096, leaveOpen: true) { AutoFlush = true, NewLine = "\n" };
+        var waiting = 0;
+        var replies = Task.Run(async () =>
+        {
+            while (await reader.ReadLineAsync() is { } reply)
+            {
+                await output.WriteLineAsync(reply);
+                Interlocked.Decrement(ref waiting);
+            }
+        });
+        while (await input.ReadLineAsync() is { } line)
+        {
+            if (line.Length == 0) continue;
+            try { if (JsonNode.Parse(line) is JsonObject request && request["id"] is not null) Interlocked.Increment(ref waiting); }
+            catch (System.Text.Json.JsonException) { continue; }
+            await writer.WriteLineAsync(line);
+        }
+        // Give the answers still on their way a moment to arrive.
+        for (var i = 0; i < 100 && Volatile.Read(ref waiting) > 0 && !replies.IsCompleted; i++) await Task.Delay(100);
+        return 0;
+    }
+}

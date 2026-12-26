@@ -1,0 +1,139 @@
+using SkiaSharp;
+
+namespace Arto.Cad;
+
+/// <summary>How the model is painted: on the dark screen, or on a sheet with real line widths.</summary>
+public sealed record RenderStyle(bool Paper, bool Monochrome)
+{
+    public static readonly RenderStyle Screen = new(false, false);
+    public static readonly RenderStyle Mono = new(true, true);
+    public static readonly RenderStyle Colour = new(true, false);
+
+    public SKColor Ink(Layer layer) => !Paper ? Renderer.Color(layer.Color)
+        // White on the screen is black on paper.
+        : Monochrome || layer.Color == 7 || layer.Color >= 254 ? SKColors.Black : Renderer.Color(layer.Color);
+
+    /// <summary>Line width: one pixel on screen; on paper walls and columns are heavy, hatching fine.</summary>
+    public float Width(Entity entity) => !Paper ? 1
+        : (entity is HatchEntity ? 0.13f : entity.Layer is "A-WALL" or "A-COLS" ? 0.5f : 0.25f) * 72 / 25.4f;
+}
+
+/// <summary>
+/// Draws the model, for the window and for the picture an agent asks for. The colours are CAD index colours and belong
+/// to the drawing, not to the app's theme.
+/// </summary>
+public static class Renderer
+{
+    private static readonly SKColor Background = new(0x16, 0x16, 0x16);
+
+    public static SKColor Color(int index) => index switch
+    {
+        1 => new(0xFF, 0x5A, 0x5A), 2 => new(0xF1, 0xC2, 0x1B), 3 => new(0x42, 0xBE, 0x65), 4 => new(0x33, 0xD6, 0xD6),
+        5 => new(0x78, 0xA9, 0xFF), 6 => new(0xD4, 0x8C, 0xFF), 7 => new(0xF4, 0xF4, 0xF4), 8 => new(0x8D, 0x8D, 0x8D),
+        9 => new(0xC6, 0xC6, 0xC6),
+        >= 250 => SKColor.FromHsv(0, 0, 30 + (index - 250) * 12),
+        // The standard palette: 24 hues, five shades each, full and half saturation.
+        _ => SKColor.FromHsv((index / 10 - 1) * 15, index % 2 == 0 ? 100 : 50, ((index % 10) / 2) switch { 0 => 100, 1 => 80, 2 => 60, 3 => 50, _ => 30 })
+    };
+
+    private static SKPoint Screen(DrawingView view, Pt p)
+    {
+        var at = view.ToScreen(new DrawingPoint(p.X, p.Y));
+        return new((float)at.X, (float)at.Y);
+    }
+
+    public static void Draw(SKCanvas canvas, Drawing drawing, DrawingView view, SKTypeface? font,
+        IReadOnlyCollection<int> selection, IEnumerable<Entity> preview, RenderStyle? style = null)
+    {
+        style ??= RenderStyle.Screen;
+        canvas.Clear(style.Paper ? SKColors.White : Background);
+        using var line = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1 };
+        using var fill = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Fill };
+        using var dash = SKPathEffect.CreateDash([6, 4], 0);
+        using var face = new SKFont(font ?? SKTypeface.Default);
+        var chosen = selection as HashSet<int> ?? [.. selection];
+        foreach (var entity in drawing.Entities.Where(drawing.Visible)) Draw(entity, chosen.Contains(entity.Id), false);
+        foreach (var entity in preview) Draw(entity, false, true);
+
+        void Draw(Entity entity, bool selected, bool ghost)
+        {
+            var layer = drawing.LayerOf(entity.Layer == "" ? drawing.CurrentLayer : entity.Layer);
+            var color = style.Ink(layer);
+            if (layer.Locked && !style.Paper) color = color.WithAlpha(0x77);
+            line.Color = ghost ? color.WithAlpha(0x99) : color;
+            line.StrokeWidth = selected ? 2.5f : style.Width(entity);
+            line.PathEffect = selected || ghost ? dash : null;
+            fill.Color = line.Color;
+            switch (entity)
+            {
+                case InsertEntity insert:
+                    foreach (var child in insert.Contents(drawing)) Draw(child, selected, ghost);
+                    break;
+                case DimEntity dim:
+                    foreach (var part in dim.Parts(drawing).ToList()) Draw(part with { Layer = entity.Layer }, selected, ghost);
+                    break;
+                case TextEntity text:
+                    face.Size = (float)(text.Height * view.Scale * 1.35);
+                    if (face.Size < 2 && !style.Paper) break;
+                    canvas.Save();
+                    var at = Screen(view, text.At);
+                    canvas.RotateDegrees((float)(-text.Rotation * 180 / Math.PI), at.X, at.Y);
+                    canvas.DrawText(text.Text, at.X, at.Y, text.Align == 1 ? SKTextAlign.Center : SKTextAlign.Left, face, fill);
+                    if (selected) canvas.DrawLine(at.X - (text.Align == 1 ? (float)(text.Width * view.Scale / 2) : 0), at.Y + 3,
+                        at.X + (float)(text.Width * view.Scale / (text.Align == 1 ? 2 : 1)), at.Y + 3, line);
+                    canvas.Restore();
+                    break;
+                case HatchEntity hatch:
+                    if (hatch.Pattern == "SOLID")
+                    {
+                        using var region = Path(hatch.Outline, true);
+                        fill.Color = color.WithAlpha(0x66);
+                        canvas.DrawPath(region, fill);
+                    }
+                    else if (hatch.Spacing * view.Scale > 2 || style.Paper)
+                        foreach (var segment in hatch.Lines(hatch.Spacing))
+                            canvas.DrawLine(Screen(view, segment.A), Screen(view, segment.B), line);
+                    if (selected || !style.Paper && hatch.Spacing * view.Scale <= 2 && hatch.Pattern != "SOLID")
+                    {
+                        using var edge = Path(hatch.Outline, true);
+                        canvas.DrawPath(edge, line);
+                    }
+                    break;
+                default:
+                    var points = Geo.Flatten(entity.Curves(drawing));
+                    if (points.Count < 2) break;
+                    using (var path = Path(points, false)) canvas.DrawPath(path, line);
+                    break;
+            }
+        }
+
+        SKPath Path(IReadOnlyList<Pt> points, bool closed)
+        {
+            using var builder = new SKPathBuilder();
+            builder.MoveTo(Screen(view, points[0]));
+            for (var i = 1; i < points.Count; i++) builder.LineTo(Screen(view, points[i]));
+            if (closed) builder.Close();
+            return builder.Detach();
+        }
+    }
+
+    public static DrawingView Fit(Drawing drawing, double width, double height)
+    {
+        var paths = drawing.Entities.Where(drawing.Visible)
+            .Select(e => new DrawingPath("", e.Layer, Geo.Flatten(e.Curves(drawing)).Select(p => new DrawingPoint(p.X, p.Y)).ToArray(), false))
+            .Where(p => p.Points.Count > 0).ToList();
+        if (paths.Count > 0) return DrawingView.Fit(paths, width, height);
+        // An empty drawing opens on about 20 metres.
+        var scale = width > 0 ? width * drawing.MetresPerUnit / 20 : 1;
+        return new(scale, width * 0.1, height * 0.9);
+    }
+
+    public static byte[] Png(Drawing drawing, int width = 1600, int height = 1000, SKTypeface? font = null)
+    {
+        using var surface = SKSurface.Create(new SKImageInfo(width, height));
+        Draw(surface.Canvas, drawing, Fit(drawing, width, height), font, [], []);
+        using var image = surface.Snapshot();
+        using var data = image.Encode(SKEncodedImageFormat.Png, 90);
+        return data.ToArray();
+    }
+}

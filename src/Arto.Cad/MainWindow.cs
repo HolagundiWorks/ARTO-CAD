@@ -1,0 +1,498 @@
+using System.Globalization;
+using Microsoft.UI.Input;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using SkiaSharp;
+using Windows.Storage.Pickers;
+using Windows.System;
+
+namespace Arto.Cad;
+
+/// <summary>The whole app: a menu bar, model space, the command history, the command bar and one line of status. No tool bars.</summary>
+internal sealed partial class MainWindow : Window
+{
+    private readonly Session session = new(Drawing.New());
+    private readonly DrawingCanvas canvas;
+    private readonly Agent agent;
+    private readonly LayerPanel layerPanel;
+    private readonly Grid root = new();
+    private readonly TextBlock history = new() { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+    private readonly ScrollViewer historyScroll = new();
+    private readonly TextBlock prompt = new() { VerticalAlignment = VerticalAlignment.Center, MaxWidth = 560, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBox input = new() { IsSpellCheckEnabled = false };
+    private readonly TextBlock status = new() { TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly List<string> typed = [];
+    private int recall;
+    private bool asking, expanded, closing, dialog;
+    private string? path;
+    private string suggested = "Drawing";
+    private long savedVersion;
+    private int skipped;
+    private Pt at;
+    private string hint = "";
+    private readonly SKTypeface? plotFont;
+
+    public MainWindow(string? open)
+    {
+        var fontFile = Path.Combine(AppContext.BaseDirectory, "Assets", "NotoSans-Regular.ttf");
+        var font = File.Exists(fontFile) ? SKTypeface.FromFile(fontFile) : null;
+        canvas = new(session, font);
+        var mcp = new Mcp(() => session, font);
+        mcp.Started += () => canvas.Fit();
+        agent = new(mcp, DispatcherQueue);
+        plotFont = font;
+        layerPanel = new(session);
+        layerPanel.Closed += () => input.Focus(FocusState.Programmatic);
+        Build();
+        savedVersion = session.Drawing.Version;
+
+        session.Updated += Refresh;
+        session.HostRequested += Host;
+        canvas.CursorMoved += point => { at = point; Status(); };
+        canvas.Used += () => input.Focus(FocusState.Programmatic);
+        AppWindow.Closing += Closing;
+        Closed += (_, _) => agent.Stop();
+        AppWindow.Resize(new(1280, 800));
+
+        session.Say("ARTO CAD. Type a command (HELP lists them) or a sentence for the AI. Tab asks the AI.");
+        if (!agent.Listen()) session.Say("Another ARTO CAD window holds the agent connection.");
+        if (open is not null && File.Exists(open)) Load(open);
+        Refresh();
+        root.Loaded += (_, _) => { canvas.Fit(); input.Focus(FocusState.Programmatic); };
+    }
+
+    private void Build()
+    {
+        var resources = Microsoft.UI.Xaml.Application.Current.Resources;
+        var font = (FontFamily)resources["EstiFont"];
+        var body = (double)resources["EstiBodySize"];
+        var caption = (double)resources["EstiLabelSize"];
+        foreach (var block in new[] { history, prompt, status })
+        {
+            block.FontFamily = font;
+            block.FontSize = body;
+        }
+        status.FontSize = caption;
+        input.FontFamily = font;
+        AutomationProperties.SetName(input, "Command");
+        AutomationProperties.SetName(history, "Command history");
+        AutomationProperties.SetLiveSetting(prompt, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+
+        // The light Carbon surfaces come from the shared theme.
+        var bar = (Border)Microsoft.UI.Xaml.Markup.XamlReader.Load("""
+            <Border xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    Background="{ThemeResource EstiBackground}" BorderBrush="{ThemeResource EstiBorder}"
+                    BorderThickness="0,1,0,0" Padding="12,4,12,4" />
+            """);
+        var line = new Grid { ColumnSpacing = 8 };
+        line.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        line.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
+        line.Children.Add(prompt);
+        Grid.SetColumn(input, 1);
+        line.Children.Add(input);
+        historyScroll.Content = history;
+        var stack = new StackPanel { Spacing = 4 };
+        stack.Children.Add(historyScroll);
+        stack.Children.Add(line);
+        stack.Children.Add(status);
+        bar.Child = stack;
+
+        root.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star) });
+        root.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        root.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
+        root.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        var menu = Menu();
+        Grid.SetColumnSpan(menu, 2);
+        root.Children.Add(menu);
+        Grid.SetRow(canvas, 1);
+        root.Children.Add(canvas);
+        Grid.SetRow(layerPanel, 1);
+        Grid.SetColumn(layerPanel, 1);
+        root.Children.Add(layerPanel);
+        Grid.SetRow(bar, 2);
+        Grid.SetColumnSpan(bar, 2);
+        root.Children.Add(bar);
+        root.RequestedTheme = ElementTheme.Light;
+        Content = root;
+
+        input.TextChanged += (_, _) => Typed();
+        root.PreviewKeyDown += Key;
+    }
+
+    // The command bar.
+
+    private static string FirstWord(string text) => text.Split(' ', 2)[0];
+
+    /// <summary>Space is Enter, as in AutoCAD, except while writing text or a sentence.</summary>
+    private void Typed()
+    {
+        var text = input.Text;
+        hint = !session.Busy && !asking && text.Length > 0 && !text.Contains(' ')
+            ? string.Join("   ", Commands.Matching(text).Take(6).Select(c => c.Aliases.Length > 0 ? $"{c.Name} ({c.Aliases[0]})" : c.Name))
+            : "";
+        Status();
+        // A sentence that starts with ? keeps its spaces.
+        if (asking || text.StartsWith('?') || !text.EndsWith(' ') || session.Current?.Kind == Ask.Text) return;
+        var word = text[..^1];
+        if (session.Busy ? !word.Contains(' ') : word.Length == 0 || !word.Contains(' ') && Session.IsCommand(word)) Enter();
+    }
+
+    private void Enter()
+    {
+        var text = input.Text.Trim();
+        input.Text = "";
+        if (text.Length > 0 && (typed.Count == 0 || typed[^1] != text)) typed.Add(text);
+        recall = typed.Count;
+        canvas.CancelWindow();
+        if (session.Current?.Kind == Ask.Text) session.Submit(text);
+        else if (text.StartsWith('?') && text.Length > 1) AskAgent(text[1..].Trim());
+        else if (asking && text.Length > 0) AskAgent(text);
+        else if (!text.Contains(' ')) session.Submit(text);
+        // Several words that do not begin with a command are a request to the AI.
+        else if (!session.Busy && !Session.IsCommand(FirstWord(text))) AskAgent(text);
+        else
+            foreach (var token in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                if (!session.Submit(token)) break;
+    }
+
+    private async void AskAgent(string sentence)
+    {
+        var settings = AgentSettings.Load();
+        session.Say($"You: {sentence}");
+        if (!settings.Enabled) session.Say("The AI agent is off. Type AGENT to set it up.");
+        else if (agent.Busy) session.Say("The agent is still working. Esc stops it.");
+        else if (session.Busy) session.Say("Finish or cancel the command first.");
+        else
+        {
+            session.Say("AI working… (Esc stops it)");
+            Refresh();
+            try { session.Say($"AI: {await agent.Ask(settings, sentence)}"); }
+            catch (Exception exception) when (exception is InvalidOperationException or IOException
+                or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
+            {
+                session.Say(exception.Message);
+            }
+        }
+        Refresh();
+    }
+
+    private static bool Down(VirtualKey key) =>
+        InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+
+    private void Key(object sender, KeyRoutedEventArgs args)
+    {
+        if (dialog) return;
+        var control = Down(VirtualKey.Control);
+        // In the menu or the layer panel, keys do what they do there; only Esc and shortcuts reach the drawing.
+        if (!ReferenceEquals(FocusManager.GetFocusedElement(root.XamlRoot), input) && !control
+            && args.Key is not (VirtualKey.Escape or VirtualKey.F2 or VirtualKey.F3 or VirtualKey.F8)) return;
+        var handled = true;
+        switch (args.Key)
+        {
+            case VirtualKey.Enter: Enter(); break;
+            case VirtualKey.Escape:
+                input.Text = "";
+                asking = false;
+                canvas.CancelWindow();
+                if (agent.Busy) { agent.Stop(); session.Say("AI stopped."); }
+                session.Cancel();
+                break;
+            case VirtualKey.Tab when !control && !Down(VirtualKey.Shift):
+                if (input.Text.Length == 0) asking = !asking;
+                else if (Commands.Matching(input.Text).FirstOrDefault() is { } match)
+                {
+                    input.Text = match.Name;
+                    input.SelectionStart = input.Text.Length;
+                }
+                Refresh();
+                break;
+            case VirtualKey.F2: expanded = !expanded; Refresh(); break;
+            case VirtualKey.F3: session.OSnap = !session.OSnap; Refresh(); break;
+            case VirtualKey.F8: session.Ortho = !session.Ortho; Refresh(); break;
+            case VirtualKey.Up or VirtualKey.Down when typed.Count > 0:
+                recall = Math.Clamp(recall + (args.Key == VirtualKey.Up ? -1 : 1), 0, typed.Count);
+                input.Text = recall < typed.Count ? typed[recall] : "";
+                input.SelectionStart = input.Text.Length;
+                break;
+            case VirtualKey.Delete when input.Text.Length == 0 && !session.Busy && session.Selection.Count > 0:
+                session.Submit("ERASE");
+                break;
+            case VirtualKey.Z when control: session.Cancel(); session.Undo(); break;
+            case VirtualKey.Y when control: session.Cancel(); session.Redo(); break;
+            case VirtualKey.S when control: _ = Save(Down(VirtualKey.Shift)); break;
+            case VirtualKey.O when control: _ = Open(); break;
+            case VirtualKey.N when control: _ = NewDrawing(); break;
+            case VirtualKey.P when control: session.Cancel(); session.Submit("PLOT"); break;
+            default: handled = false; break;
+        }
+        args.Handled = handled;
+    }
+
+    private void Refresh()
+    {
+        var lines = expanded ? session.Log.TakeLast(200) : session.Log.TakeLast(3);
+        history.Text = string.Join('\n', lines);
+        historyScroll.MaxHeight = expanded ? 320 : 56;
+        historyScroll.UpdateLayout();
+        historyScroll.ChangeView(null, historyScroll.ScrollableHeight, null, true);
+        prompt.Text = asking ? "Ask AI:" : session.PromptText;
+        input.PlaceholderText = asking ? "Say what to draw or change" : "Command, or a sentence for the AI";
+        layerPanel.Refresh();
+        Title = $"{(session.Drawing.Version != savedVersion ? "• " : "")}{(path is null ? "Untitled" : Path.GetFileName(path))} - ARTO CAD";
+        Status();
+        canvas.Invalidate();
+    }
+
+    private void Status()
+    {
+        if (hint.Length > 0) { status.Text = hint; return; }
+        var drawing = session.Drawing;
+        status.Text = string.Create(CultureInfo.InvariantCulture,
+            $"{drawing.Format(at.X)}, {drawing.Format(at.Y)}    {drawing.CurrentLayer}    {drawing.Units}    ") +
+            $"ORTHO {(session.Ortho ? "on" : "off")} (F8)    OSNAP {(session.OSnap ? "on" : "off")} (F3)    " +
+            $"{(session.Selection.Count > 0 ? $"{session.Selection.Count} selected    " : "")}{(agent.Busy ? "AI working" : "")}";
+    }
+
+    // Files and the other commands the window carries out.
+
+    private void Host(string command, string argument)
+    {
+        if (command == "HISTORY") { expanded = argument == "show" || !expanded; return; }
+        if (command == "ZOOM") { canvas.Zoom(argument); return; }
+        if (command == "LAYERS") { layerPanel.Toggle(); return; }
+        // After the command has ended, so that a dialog or picker does not open inside it.
+        DispatcherQueue.TryEnqueue(async () =>
+        {
+            switch (command)
+            {
+                case "NEW": await NewDrawing(); break;
+                case "OPEN": await Open(); break;
+                case "SAVE": await Save(false); break;
+                case "SAVEAS": await Save(true); break;
+                case "EXPORT": await Export(); break;
+                case "IMPORT": await Import(); break;
+                case "PLOT": await PlotSheet(argument); break;
+                case "AGENT": await SetUpAgent(); break;
+            }
+        });
+    }
+
+    private async Task<ContentDialogResult> Show(string title, string text, string primary, string? secondary = null)
+    {
+        if (dialog) return ContentDialogResult.None;
+        dialog = true;
+        try
+        {
+            var box = new ContentDialog
+            {
+                Title = title, PrimaryButtonText = primary, SecondaryButtonText = secondary ?? "", CloseButtonText = "Cancel",
+                DefaultButton = ContentDialogButton.Close, XamlRoot = root.XamlRoot, RequestedTheme = ElementTheme.Light,
+                Content = new ScrollViewer
+                {
+                    Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true }
+                }
+            };
+            return await box.ShowAsync();
+        }
+        finally
+        {
+            dialog = false;
+            input.Focus(FocusState.Programmatic);
+        }
+    }
+
+    private async Task<bool> Discard()
+    {
+        if (session.Drawing.Version == savedVersion) return true;
+        var answer = await Show("Unsaved drawing", $"Save the changes to {(path is null ? "this drawing" : Path.GetFileName(path))}? " +
+            "Changes that are not saved are lost.", "Save", "Don't save");
+        return answer == ContentDialogResult.Secondary || answer == ContentDialogResult.Primary && await Save(false);
+    }
+
+    private async void Closing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (closing || session.Drawing.Version == savedVersion) return;
+        args.Cancel = true;
+        if (!await Discard()) return;
+        closing = true;
+        Close();
+    }
+
+    private async Task NewDrawing()
+    {
+        if (!await Discard()) return;
+        session.Load(Drawing.New());
+        (path, skipped, savedVersion) = (null, 0, session.Drawing.Version);
+        suggested = "Drawing";
+        canvas.Fit();
+        Refresh();
+    }
+
+    private T Owned<T>(T picker)
+    {
+        WinRT.Interop.InitializeWithWindow.Initialize(picker!, WinRT.Interop.WindowNative.GetWindowHandle(this));
+        return picker;
+    }
+
+    private async Task Open()
+    {
+        if (!await Discard()) return;
+        var picker = Owned(new FileOpenPicker());
+        picker.FileTypeFilter.Add(".dxf");
+        picker.FileTypeFilter.Add(".dwg");
+        if (await picker.PickSingleFileAsync() is { } file) Load(file.Path);
+    }
+
+    private static bool IsDwg(string file) => Path.GetExtension(file).Equals(".dwg", StringComparison.OrdinalIgnoreCase);
+    private static DxfLoad Read(string file) => IsDwg(file) ? DwgImport.Read(file) : Dxf.Read(File.ReadAllBytes(file));
+    private static bool Unreadable(Exception exception) =>
+        exception is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException;
+
+    private void Load(string file)
+    {
+        try
+        {
+            var loaded = Read(file);
+            session.Load(loaded.Drawing);
+            // A DWG is only read: the drawing has no file until it is saved as DXF.
+            (path, skipped, savedVersion) = (IsDwg(file) ? null : Path.GetFullPath(file), loaded.Skipped, session.Drawing.Version);
+            suggested = Path.GetFileNameWithoutExtension(file);
+            session.Say($"Opened {Path.GetFileName(file)}: {loaded.Drawing.Entities.Count} objects.");
+            if (IsDwg(file)) session.Say("Saving writes a DXF; the DWG is not changed.");
+            if (skipped > 0) session.Say($"{skipped} objects of kinds ARTO CAD does not read are left out. " +
+                "Saving asks for a new name, so the original keeps them.");
+            canvas.Fit();
+        }
+        catch (Exception exception) when (Unreadable(exception))
+        {
+            session.Say($"Could not open {Path.GetFileName(file)}. {exception.Message}");
+        }
+        Refresh();
+    }
+
+    private async Task Import()
+    {
+        var picker = Owned(new FileOpenPicker());
+        picker.FileTypeFilter.Add(".dwg");
+        picker.FileTypeFilter.Add(".dxf");
+        if (await picker.PickSingleFileAsync() is not { } file) return;
+        try
+        {
+            var loaded = Read(file.Path);
+            var count = 0;
+            session.Change(drawing => count = drawing.Import(loaded.Drawing));
+            session.Say($"Imported {count} objects from {file.Name}." +
+                (loaded.Skipped > 0 ? $" {loaded.Skipped} of kinds ARTO CAD does not read are left out." : ""));
+            canvas.Fit();
+        }
+        catch (Exception exception) when (Unreadable(exception))
+        {
+            session.Say($"Could not import {file.Name}. {exception.Message}");
+        }
+        Refresh();
+    }
+
+    /// <summary>"A3 100 Mono", with the two corners of a window after it.</summary>
+    private async Task PlotSheet(string argument)
+    {
+        var words = argument.Split(' ');
+        double Number(int i) => double.Parse(words[i], CultureInfo.InvariantCulture);
+        var settings = new PlotSettings(words[0], Number(1), words[2] == "Mono",
+            words.Length == 7 ? new Pt(Number(3), Number(4)) : null, words.Length == 7 ? new Pt(Number(5), Number(6)) : null);
+        var name = path is null ? suggested : Path.GetFileNameWithoutExtension(path);
+        if (await Target("PDF sheet", ".pdf", name) is not { } target) return;
+        try
+        {
+            string note;
+            using (var sheet = new MemoryStream())
+            {
+                note = Cad.Plot.Pdf(session.Drawing, sheet, settings, plotFont, name);
+                await File.WriteAllBytesAsync(target, sheet.ToArray());
+            }
+            session.Say($"Plotted {Path.GetFileName(target)}: {note}");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+        {
+            session.Say($"Could not plot. {exception.Message}");
+        }
+        Refresh();
+    }
+
+    private async Task<string?> Target(string type, string extension, string name)
+    {
+        var picker = Owned(new FileSavePicker { SuggestedFileName = name });
+        picker.FileTypeChoices.Add(type, [extension]);
+        return (await picker.PickSaveFileAsync())?.Path;
+    }
+
+    private async Task<bool> Save(bool under)
+    {
+        var target = under || skipped > 0 ? null : path;
+        target ??= await Target("DXF drawing", ".dxf", (path is null ? suggested : Path.GetFileNameWithoutExtension(path)) + (skipped > 0 ? "-arto" : ""));
+        if (target is null) return false;
+        if (skipped > 0 && target.Equals(path, StringComparison.OrdinalIgnoreCase))
+        {
+            session.Say("Choose a new name; the original holds objects that would be lost.");
+            Refresh();
+            return false;
+        }
+        try
+        {
+            Dxf.Save(session.Drawing, target);
+            (path, skipped, savedVersion) = (target, 0, session.Drawing.Version);
+            session.Say($"Saved {Path.GetFileName(target)}");
+            Refresh();
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            session.Say($"Could not save. {exception.Message}");
+            Refresh();
+            return false;
+        }
+    }
+
+    private async Task Export()
+    {
+        var name = path is null ? "Untitled.dxf" : Path.GetFileName(path);
+        var (csv, rows, left) = Takeoff.Csv(session.Drawing, name);
+        if (rows == 0) session.Say("No takeoff to export.");
+        else if (await Target("Takeoff CSV", ".csv", Path.GetFileNameWithoutExtension(name) + "-takeoff") is { } target)
+        {
+            try
+            {
+                await File.WriteAllTextAsync(target, csv, new System.Text.UTF8Encoding(false));
+                session.Say($"{rows} items exported to {Path.GetFileName(target)}. Import it in ARTO as a CAD takeoff.");
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { session.Say($"Could not export. {exception.Message}"); }
+        }
+        if (left.Count > 0) session.Say($"Left out, not above zero or mixed units: {string.Join(", ", left)}");
+        Refresh();
+    }
+
+    private async Task SetUpAgent()
+    {
+        var settings = AgentSettings.Load();
+        var found = settings.Resolve();
+        var text = $"The command bar AI is {(settings.Enabled ? "on" : "off")}.\n\n" +
+            $"When it is on, a sentence you type is given to \"{settings.Command}\" " +
+            $"({found ?? "not found on this PC"}). The sentence, and what the agent reads from the drawing, go to that " +
+            "agent's online service. Commands and drawing work without it.\n\n" +
+            $"To use another program, edit {AgentSettings.File}.\n\n" +
+            "To connect another MCP agent to the open drawing, add this to its MCP settings:\n\n" + Agent.ClientConfig;
+        var answer = await Show("AI agent", text, settings.Enabled ? "Turn off" : "Turn on");
+        if (answer != ContentDialogResult.Primary) return;
+        try
+        {
+            (settings with { Enabled = !settings.Enabled }).Save();
+            session.Say($"AI {(settings.Enabled ? "off" : "on")}.");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { session.Say(exception.Message); }
+        Refresh();
+    }
+}

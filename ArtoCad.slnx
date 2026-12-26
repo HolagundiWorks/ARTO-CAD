@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Arto.Cad.Core/Arto.Cad.Core.csproj" />
+    <Project Path="src/Arto.Cad/Arto.Cad.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Arto.Cad.Tests/Arto.Cad.Tests.csproj" />
+  </Folder>
+</Solution>

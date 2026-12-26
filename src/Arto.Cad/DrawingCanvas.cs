@@ -1,0 +1,207 @@
+using System.Runtime.InteropServices.WindowsRuntime;
+using Microsoft.UI.Input;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+using SkiaSharp;
+
+namespace Arto.Cad;
+
+/// <summary>
+/// Model space: crosshair, snap marker, rubber band and selection window. The wheel zooms about the pointer, middle drag
+/// pans, a middle double click shows everything and a right click is Enter.
+/// </summary>
+internal sealed partial class DrawingCanvas : UserControl
+{
+    private const double Reach = 10;
+    private readonly Session session;
+    private readonly SKTypeface? font;
+    private readonly Image image = new() { Stretch = Stretch.Fill };
+    private readonly Grid root = new();
+    private WriteableBitmap? bitmap;
+    private DrawingView view = new(1, 0, 0);
+    private Windows.Foundation.Point pointer;
+    private Windows.Foundation.Point? panFrom;
+    private Pt? window;
+    private Pt cursor;
+    private string snap = "";
+    private bool queued, fitPending = true, inside;
+    private long middleAt;
+
+    public event Action<Pt>? CursorMoved;
+    public event Action? Used;
+
+    public DrawingCanvas(Session session, SKTypeface? font)
+    {
+        this.session = session;
+        this.font = font;
+        root.Children.Add(image);
+        root.Background = new SolidColorBrush(Microsoft.UI.Colors.Black);
+        Content = root;
+        AutomationProperties.SetName(this, "Drawing");
+        // The pointer is the crosshair drawn here.
+        ProtectedCursor = InputSystemCursor.Create(InputSystemCursorShape.Cross);
+        SizeChanged += (_, _) => { if (fitPending) Fit(); else Invalidate(); };
+        root.PointerWheelChanged += (_, args) =>
+        {
+            var at = args.GetCurrentPoint(root);
+            view = view.ZoomAt(new(at.Position.X, at.Position.Y), at.Properties.MouseWheelDelta > 0 ? 1.2 : 1 / 1.2);
+            args.Handled = true;
+            Track(at.Position);
+        };
+        root.PointerPressed += Press;
+        root.PointerMoved += (_, args) =>
+        {
+            var at = args.GetCurrentPoint(root).Position;
+            if (panFrom is { } from)
+            {
+                view = view.Pan(at.X - from.X, at.Y - from.Y);
+                panFrom = at;
+            }
+            inside = true;
+            Track(at);
+        };
+        root.PointerReleased += (_, _) => { root.ReleasePointerCaptures(); panFrom = null; };
+        root.PointerExited += (_, _) => { inside = false; Invalidate(); };
+    }
+
+    public void Fit()
+    {
+        fitPending = ActualWidth < 1;
+        if (fitPending) return;
+        view = Renderer.Fit(session.Drawing, ActualWidth, ActualHeight);
+        Invalidate();
+    }
+
+    public void Zoom(string how)
+    {
+        if (how == "Extents") Fit();
+        else if (how is "In" or "Out") view = view.ZoomAt(new(ActualWidth / 2, ActualHeight / 2), how == "In" ? 2 : 0.5);
+        else if (how.Split(' ').Select(v => double.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray() is [var x1, var y1, var x2, var y2]
+            && Math.Abs(x2 - x1) > 0 && Math.Abs(y2 - y1) > 0)
+        {
+            var path = new DrawingPath("", "", [new(x1, y1), new(x2, y2)], false);
+            view = DrawingView.Fit([path], ActualWidth, ActualHeight, 4);
+        }
+        Invalidate();
+    }
+
+    private void Track(Windows.Foundation.Point at)
+    {
+        pointer = at;
+        var raw = view.ToDrawing(new(at.X, at.Y));
+        (cursor, snap) = session.Resolve(new(raw.X, raw.Y), Reach / view.Scale);
+        session.Cursor = cursor;
+        CursorMoved?.Invoke(cursor);
+        Invalidate();
+    }
+
+    private void Press(object sender, PointerRoutedEventArgs args)
+    {
+        var at = args.GetCurrentPoint(root);
+        args.Handled = true;
+        Track(at.Position);
+        if (at.Properties.IsMiddleButtonPressed)
+        {
+            var now = Environment.TickCount64;
+            if (now - middleAt < 400) Fit();
+            middleAt = now;
+            panFrom = at.Position;
+            root.CapturePointer(args.Pointer);
+        }
+        else if (at.Properties.IsRightButtonPressed)
+        {
+            window = null;
+            session.Submit("");
+        }
+        else
+        {
+            var tolerance = Reach / view.Scale;
+            var selecting = session.Current is null or { Kind: Ask.Objects };
+            if (window is { } first)
+            {
+                session.PickBox(first, cursor);
+                window = null;
+            }
+            // A click on empty space starts a selection window; the next click closes it.
+            else if (selecting && session.HitTest(cursor, tolerance) is null) window = cursor;
+            else session.Pick(cursor, tolerance);
+        }
+        Invalidate();
+        Used?.Invoke();
+    }
+
+    public void CancelWindow()
+    {
+        window = null;
+        Invalidate();
+    }
+
+    public void Invalidate()
+    {
+        if (queued) return;
+        queued = DispatcherQueue.TryEnqueue(Render);
+    }
+
+    private void Render()
+    {
+        queued = false;
+        var scale = XamlRoot?.RasterizationScale ?? 1;
+        int width = (int)(ActualWidth * scale), height = (int)(ActualHeight * scale);
+        if (width < 1 || height < 1) return;
+        if (bitmap is null || bitmap.PixelWidth != width || bitmap.PixelHeight != height)
+            image.Source = bitmap = new WriteableBitmap(width, height);
+        using var surface = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul));
+        using (var canvas = new SKCanvas(surface))
+        {
+            canvas.Scale((float)scale);
+            var prompt = session.Current;
+            IReadOnlyList<Entity> preview = [];
+            try { if (inside && prompt?.Preview is { } show) preview = show(cursor).ToList(); }
+            // A preview of an impossible shape shows nothing.
+            catch (Exception exception) when (exception is InvalidOperationException or ArgumentException) { }
+            Renderer.Draw(canvas, session.Drawing, view, font, session.Selection, preview);
+
+            using var paint = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1, Color = Renderer.Color(7) };
+            SKPoint Screen(Pt p)
+            {
+                var s = view.ToScreen(new DrawingPoint(p.X, p.Y));
+                return new((float)s.X, (float)s.Y);
+            }
+            if (window is { } first)
+            {
+                var a = Screen(first);
+                var b = Screen(cursor);
+                var rect = SKRect.Create(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Abs(b.X - a.X), Math.Abs(b.Y - a.Y));
+                // Blue takes what is inside; green, drawn right to left, also what it crosses.
+                var color = Renderer.Color(cursor.X < first.X ? 3 : 5);
+                using var fill = new SKPaint { Color = color.WithAlpha(0x22) };
+                canvas.DrawRect(rect, fill);
+                paint.Color = color;
+                canvas.DrawRect(rect, paint);
+                paint.Color = Renderer.Color(7);
+            }
+            if (inside)
+            {
+                var mark = snap.Length > 0 ? Screen(cursor) : new SKPoint((float)pointer.X, (float)pointer.Y);
+                canvas.DrawLine(mark.X - 24, mark.Y, mark.X + 24, mark.Y, paint);
+                canvas.DrawLine(mark.X, mark.Y - 24, mark.X, mark.Y + 24, paint);
+                if (snap.Length > 0)
+                {
+                    paint.Color = Renderer.Color(2);
+                    paint.StrokeWidth = 2;
+                    if (snap == "center") canvas.DrawCircle(mark, 6, paint);
+                    else canvas.DrawRect(mark.X - 6, mark.Y - 6, 12, 12, paint);
+                    using var text = new SKFont(font ?? SKTypeface.Default, 11);
+                    using var fill = new SKPaint { Color = paint.Color, IsAntialias = true };
+                    canvas.DrawText(snap, mark.X + 10, mark.Y - 10, SKTextAlign.Left, text, fill);
+                }
+            }
+        }
+        var pixels = surface.Bytes;
+        pixels.CopyTo(0, bitmap.PixelBuffer, 0, pixels.Length);
+        bitmap.Invalidate();
+    }
+}

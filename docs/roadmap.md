@@ -1,0 +1,32 @@
+# Roadmap
+
+## Have now
+
+Draw and change commands, layers and layer panel, blocks, linear and aligned dimensions, hatching by pick or object, room
+tags, takeoff with CSV export, DXF read and write, DWG open and import, PDF plot, MCP server and command-line agent.
+
+## Not yet checked
+
+Typing and mouse drawing by a person, the file dialogs, drawings made in AutoCAD, an agent run with Claude Code,
+accessibility, display scaling.
+
+## From MynaCAD, in order
+
+The order is a proposal. MynaCAD's `docs/status.md` says what it had and how far each part was tested.
+
+1. **Do not lose work:** autosave, crash recovery, backups.
+2. **Drawing basics still missing:** line types, lineweights, MTEXT, leaders, ellipses and splines, radial and angular
+   dimensions, polar tracking, object snap settings.
+3. **Layer set and layer mapper** for drawings from others.
+4. **Architecture:** walls, doors and windows, rooms, column grid, stairs, levels.
+5. **Block libraries:** furniture, interior, electrical, plumbing and HVAC symbols. Check `ATTRIBUTION.md` for each asset.
+6. **Schedules** (door, window, room) and takeoff by phase.
+7. **Structural details:** RCC column, beam, footing and slab details with IS 456 checks. They need an engineer's review
+   before use.
+8. **Version history and revision register**, floor files (Xref).
+9. **Installer.**
+
+## Left out
+
+MynaHub and MynaOps links, `.osp` project files, the local language model, the Pomodoro timer, and the macOS, Linux and
+web builds. PDF underlay and import are left out because ARTO does not take quantities from PDF drawings.

@@ -1,0 +1,353 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace Arto.Cad;
+
+public sealed record DxfLoad(Drawing Drawing, int Skipped);
+
+/// <summary>
+/// ASCII DXF, ARTO CAD's only drawing file. It writes the R12 form, which other CAD programs read. Dimensions and
+/// hatches are written as blocks with extended data, so they show elsewhere and come back here as they were.
+/// </summary>
+public static class Dxf
+{
+    private const string App = "ARTOCAD";
+    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+
+    public static string Write(Drawing drawing)
+    {
+        var text = new StringBuilder();
+        void Pair(int code, object value) => text.Append(code).Append("\r\n").Append(value switch
+        {
+            double number => number.ToString("0.0#########", Invariant),
+            string s => Escape(s),
+            _ => Convert.ToString(value, Invariant)
+        }).Append("\r\n");
+        void Point(Pt p, int x = 10) { Pair(x, p.X); Pair(x + 10, p.Y); Pair(x + 20, 0.0); }
+        void Section(string name) { Pair(0, "SECTION"); Pair(2, name); }
+        void Table(string name, int count) { Pair(0, "TABLE"); Pair(2, name); Pair(70, count); }
+
+        // Blocks that stand for dimensions and hatches.
+        var made = new List<(string Name, Entity Source, List<Entity> Parts)>();
+        foreach (var entity in drawing.Entities.Where(e => e is DimEntity or HatchEntity))
+        {
+            var parts = entity is DimEntity dim ? dim.Parts(drawing).ToList()
+                : HatchParts((HatchEntity)entity);
+            made.Add(($"ARTO_{(entity is DimEntity ? "DIM" : "HATCH")}_{made.Count + 1}", entity, parts));
+        }
+        var layers = drawing.Layers.ToList();
+        foreach (var name in drawing.Entities.Select(e => e.Layer).Concat(drawing.Blocks.Values.SelectMany(b => b.Entities.Select(e => e.Layer))).Distinct())
+            if (!layers.Any(l => l.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) layers.Add(new(name, 7));
+
+        Section("HEADER");
+        Pair(9, "$ACADVER"); Pair(1, "AC1009");
+        Pair(9, "$INSUNITS"); Pair(70, drawing.Units switch { "in" => 1, "ft" => 2, "mm" => 4, "cm" => 5, "m" => 6, _ => 0 });
+        Pair(9, "$CLAYER"); Pair(8, drawing.CurrentLayer);
+        Pair(9, "$TEXTSIZE"); Pair(40, drawing.TextHeight);
+        Pair(0, "ENDSEC");
+        Section("TABLES");
+        Table("LTYPE", 1);
+        Pair(0, "LTYPE"); Pair(2, "CONTINUOUS"); Pair(70, 0); Pair(3, "Solid line"); Pair(72, 65); Pair(73, 0); Pair(40, 0.0);
+        Pair(0, "ENDTAB");
+        Table("LAYER", layers.Count);
+        foreach (var layer in layers)
+        {
+            Pair(0, "LAYER"); Pair(2, layer.Name); Pair(70, layer.Locked ? 4 : 0);
+            Pair(62, layer.Visible ? layer.Color : -layer.Color); Pair(6, "CONTINUOUS");
+        }
+        Pair(0, "ENDTAB");
+        Table("STYLE", 1);
+        Pair(0, "STYLE"); Pair(2, "STANDARD"); Pair(70, 0); Pair(40, 0.0); Pair(41, 1.0); Pair(50, 0.0); Pair(71, 0); Pair(42, drawing.TextHeight);
+        Pair(3, "txt"); Pair(4, "");
+        Pair(0, "ENDTAB");
+        Table("APPID", 1);
+        Pair(0, "APPID"); Pair(2, App); Pair(70, 0);
+        Pair(0, "ENDTAB");
+        Pair(0, "ENDSEC");
+
+        Section("BLOCKS");
+        foreach (var (name, block) in drawing.Blocks.Select(b => (b.Key, b.Value)).Concat(made.Select(m => (m.Name, new Block(default, m.Parts)))))
+        {
+            Pair(0, "BLOCK"); Pair(8, "0"); Pair(2, name); Pair(70, name.StartsWith('*') ? 1 : 0); Point(block.Base); Pair(3, name);
+            foreach (var entity in block.Entities) Write(entity);
+            Pair(0, "ENDBLK"); Pair(8, "0");
+        }
+        Pair(0, "ENDSEC");
+        Section("ENTITIES");
+        var next = 0;
+        foreach (var entity in drawing.Entities)
+        {
+            if (entity is DimEntity or HatchEntity)
+            {
+                var (name, source, _) = made[next++];
+                Pair(0, "INSERT"); Pair(8, entity.Layer); Pair(2, name); Point(default);
+                Data(source);
+            }
+            else Write(entity);
+        }
+        Pair(0, "ENDSEC");
+        Pair(0, "EOF");
+        return text.ToString();
+
+        void Write(Entity entity)
+        {
+            switch (entity)
+            {
+                case LineEntity line:
+                    Pair(0, "LINE"); Pair(8, line.Layer); Point(line.A); Point(line.B, 11);
+                    break;
+                case CircleEntity circle:
+                    Pair(0, "CIRCLE"); Pair(8, circle.Layer); Point(circle.Center); Pair(40, circle.Radius);
+                    break;
+                case ArcEntity arc:
+                    Pair(0, "ARC"); Pair(8, arc.Layer); Point(arc.Center); Pair(40, arc.Radius);
+                    Pair(50, Degrees(arc.From)); Pair(51, Degrees(arc.From + arc.Sweep));
+                    break;
+                case PolyEntity poly:
+                    Pair(0, "POLYLINE"); Pair(8, poly.Layer); Pair(66, 1); Point(default); Pair(70, poly.Closed ? 1 : 0);
+                    Data(poly);
+                    foreach (var vertex in poly.Vertices)
+                    {
+                        Pair(0, "VERTEX"); Pair(8, poly.Layer); Point(vertex.P);
+                        if (vertex.Bulge != 0) Pair(42, vertex.Bulge);
+                    }
+                    Pair(0, "SEQEND"); Pair(8, poly.Layer);
+                    return;
+                case TextEntity t:
+                    Pair(0, "TEXT"); Pair(8, t.Layer); Point(t.At); Pair(40, t.Height); Pair(1, t.Text);
+                    if (t.Rotation != 0) Pair(50, Degrees(t.Rotation));
+                    if (t.Align == 1) { Pair(72, 1); Point(t.At, 11); }
+                    break;
+                case InsertEntity insert:
+                    Pair(0, "INSERT"); Pair(8, insert.Layer); Pair(2, insert.Block); Point(insert.At);
+                    Pair(41, insert.ScaleX); Pair(42, insert.ScaleY); Pair(50, Degrees(insert.Rotation));
+                    break;
+                case DimEntity dim:
+                    foreach (var part in dim.Parts(drawing)) Write(part);
+                    return;
+                case HatchEntity hatch:
+                    foreach (var part in HatchParts(hatch)) Write(part);
+                    return;
+            }
+            Data(entity);
+        }
+
+        void Data(Entity entity)
+        {
+            var lines = new List<string>();
+            if (entity is DimEntity d)
+                lines.Add(string.Create(Invariant, $"DIM|{d.Mode}|{d.Height:R}|{d.A.X:R}|{d.A.Y:R}|{d.B.X:R}|{d.B.Y:R}|{d.Line.X:R}|{d.Line.Y:R}"));
+            if (entity is HatchEntity h)
+            {
+                lines.Add(string.Create(Invariant, $"HATCH|{h.Pattern}|{h.Spacing:R}|{h.Angle:R}"));
+                lines.AddRange(h.Outline.Select(p => string.Create(Invariant, $"P|{p.X:R}|{p.Y:R}")));
+            }
+            lines.AddRange(entity.Tags.Select(t => string.Join('|', "TAKEOFF", t.Item, t.Mode,
+                string.Join(' ', t.Factors.Select(f => f.ToString("R", Invariant))), t.Deduct ? "1" : "0")));
+            if (lines.Count == 0) return;
+            Pair(1001, App);
+            foreach (var line in lines) Pair(1000, line);
+        }
+    }
+
+    private static List<Entity> HatchParts(HatchEntity hatch) => hatch
+        .Lines(hatch.Pattern == "SOLID" ? hatch.Spacing / 8 : hatch.Spacing)
+        .Select(l => (Entity)new LineEntity(l.A, l.B) { Layer = hatch.Layer }).ToList();
+
+    private static double Degrees(double radians) => Geo.Positive(radians) * 180 / Math.PI;
+
+    private static string Escape(string value)
+    {
+        var text = new StringBuilder();
+        foreach (var c in value)
+            if (c is '\r' or '\n') text.Append(' ');
+            else if (c < 128) text.Append(c);
+            else text.Append(@"\U+").Append(((int)c).ToString("X4", Invariant));
+        return text.ToString();
+    }
+
+    private static string Unescape(string value) =>
+        Regex.Replace(value, @"\\U\+([0-9A-Fa-f]{4})", m => ((char)Convert.ToInt32(m.Groups[1].Value, 16)).ToString());
+
+    private sealed record Raw(string Kind, List<(int Code, string Value)> Values)
+    {
+        public List<Raw> Vertices { get; } = [];
+        public string Text(int code, string fallback = "") => Values.FirstOrDefault(v => v.Code == code).Value ?? fallback;
+        public double Number(int code, double fallback = 0) => Values.Any(v => v.Code == code) ? Parse(Text(code)) : fallback;
+        public Pt Point(int x = 10) => new(Number(x), Number(x + 10));
+    }
+
+    private static double Parse(string value) =>
+        double.TryParse(value, NumberStyles.Float, Invariant, out var number) && double.IsFinite(number) && Math.Abs(number) <= 1e12
+            ? number : throw new InvalidDataException("DXF contains an unsupported number.");
+
+    public static DxfLoad Read(byte[] bytes)
+    {
+        if (bytes.Length > 64 * 1024 * 1024) throw new InvalidDataException("The DXF is larger than 64 MiB.");
+        if (bytes.AsSpan().StartsWith("AutoCAD Binary DXF"u8)) throw new InvalidDataException("Save the drawing as ASCII DXF; binary DXF is not read.");
+        using var reader = new StreamReader(new MemoryStream(bytes, writable: false), Encoding.UTF8, true);
+        var records = new List<Raw>();
+        var headers = new Dictionary<string, string>(StringComparer.Ordinal);
+        string? header = null;
+        var eof = false;
+        while (reader.ReadLine() is { } line)
+        {
+            if (!int.TryParse(line.Trim(), NumberStyles.Integer, Invariant, out var code) || reader.ReadLine() is not { } value)
+                throw new InvalidDataException("DXF contains a malformed group.");
+            value = code is 1 or 2 or 3 or 8 or 1000 ? value : value.Trim();
+            if (code == 0)
+            {
+                header = null;
+                records.Add(new(value.Trim(), []));
+                if (value.Trim() == "EOF") { eof = true; break; }
+                if (records.Count > 400_000) throw new InvalidDataException("The DXF has too many objects.");
+            }
+            else if (code == 9) header = value.Trim();
+            else
+            {
+                if (header is not null) headers.TryAdd(header, value.Trim());
+                else if (records.Count > 0) records[^1].Values.Add((code, value));
+            }
+        }
+        if (!eof || !records.Any(r => r.Kind == "SECTION")) throw new InvalidDataException("This is not a complete DXF file.");
+
+        var drawing = new Drawing();
+        if (headers.TryGetValue("$INSUNITS", out var units))
+            drawing.Units = units switch { "1" => "in", "2" => "ft", "5" => "cm", "6" => "m", _ => "mm" };
+        if (headers.TryGetValue("$TEXTSIZE", out var size) && Parse(size) > 0) drawing.TextHeight = Parse(size);
+        var skipped = 0;
+        var section = "";
+        var blocks = new Dictionary<string, (Pt Base, List<Raw> Items)>(StringComparer.OrdinalIgnoreCase);
+        var entities = new List<Raw>();
+        List<Raw>? block = null;
+        Raw? polyline = null;
+        foreach (var record in records)
+        {
+            if (record.Kind == "SECTION") { section = record.Text(2).Trim(); continue; }
+            if (record.Kind == "ENDSEC") { section = ""; continue; }
+            if (section == "TABLES" && record.Kind == "LAYER")
+            {
+                var color = (int)record.Number(62, 7);
+                drawing.SetLayer(new(Unescape(record.Text(2)), Math.Clamp(Math.Abs(color), 1, 255), color >= 0, ((int)record.Number(70) & 4) != 0));
+                continue;
+            }
+            if (section is not ("BLOCKS" or "ENTITIES")) continue;
+            if (record.Kind == "BLOCK")
+            {
+                block = [];
+                blocks[Unescape(record.Text(2))] = (record.Point(), block);
+                continue;
+            }
+            if (record.Kind == "ENDBLK") { block = null; continue; }
+            if (record.Kind == "VERTEX") { polyline?.Vertices.Add(record); continue; }
+            if (record.Kind == "SEQEND") { polyline = null; continue; }
+            polyline = record.Kind == "POLYLINE" ? record : null;
+            (section == "BLOCKS" ? block : entities)?.Add(record);
+        }
+
+        foreach (var (name, content) in blocks)
+        {
+            if (name.StartsWith("ARTO_DIM_", StringComparison.OrdinalIgnoreCase) || name.StartsWith("ARTO_HATCH_", StringComparison.OrdinalIgnoreCase)
+                || name.StartsWith("*Model_Space", StringComparison.OrdinalIgnoreCase) || name.StartsWith("*Paper_Space", StringComparison.OrdinalIgnoreCase))
+                continue;
+            var list = new List<Entity>();
+            foreach (var record in content.Items)
+                if (Convert(record) is { } entity) list.Add(entity with { Id = -list.Count - 1 });
+            drawing.Blocks[name] = new(content.Base, list);
+        }
+        foreach (var record in entities)
+            if (Convert(record) is { } entity) drawing.Add(entity);
+        if (headers.TryGetValue("$CLAYER", out var current) && drawing.Layers.Any(l => l.Name == Unescape(current)))
+            drawing.CurrentLayer = Unescape(current);
+        if (drawing.Layers.Count == 0) drawing.SetLayer(new("0", 7));
+        foreach (var name in drawing.Entities.Select(e => e.Layer).Distinct().ToArray())
+            if (!drawing.Layers.Any(l => l.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) drawing.SetLayer(new(name, 7));
+        return new(drawing, skipped);
+
+        Entity? Convert(Raw record)
+        {
+            // Paper space is a sheet layout, which ARTO CAD does not have.
+            if (record.Text(67) == "1") { skipped++; return null; }
+            var layer = Unescape(record.Text(8, "0"));
+            var own = new List<string>();
+            var ours = false;
+            foreach (var (code, value) in record.Values)
+                if (code == 1001) ours = value == App;
+                else if (ours && code == 1000) own.Add(Unescape(value));
+            var tags = own.Select(l => l.Split('|')).Where(f => f is ["TAKEOFF", _, "Length" or "Area" or "Count", _, _])
+                .Select(f => new TakeTag(f[1], f[2], f[3].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Parse).ToArray(), f[4] == "1"))
+                .ToArray();
+            var dim = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["DIM", _, _, _, _, _, _, _, _]);
+            var hatch = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["HATCH", _, _, _]);
+            var flipped = record.Number(230, 1) < 0;
+            if (Math.Abs(record.Number(210)) > 1e-9 || Math.Abs(record.Number(220)) > 1e-9) { skipped++; return null; }
+            Entity? entity = null;
+            if (dim is not null)
+                entity = new DimEntity(new(Parse(dim[3]), Parse(dim[4])), new(Parse(dim[5]), Parse(dim[6])),
+                    new(Parse(dim[7]), Parse(dim[8])), dim[1], Parse(dim[2]));
+            else if (hatch is not null)
+            {
+                var outline = own.Select(l => l.Split('|')).Where(f => f is ["P", _, _]).Select(f => new Pt(Parse(f[1]), Parse(f[2]))).ToArray();
+                if (outline.Length >= 3 && Parse(hatch[2]) > 0)
+                    entity = new HatchEntity(outline, hatch[1], Parse(hatch[2]), Parse(hatch[3]));
+            }
+            else
+                switch (record.Kind)
+                {
+                    case "LINE": entity = new LineEntity(record.Point(), record.Point(11)); break;
+                    case "CIRCLE" when record.Number(40) > 0: entity = new CircleEntity(record.Point(), record.Number(40)); break;
+                    case "ARC" when record.Number(40) > 0:
+                        var from = record.Number(50) * Math.PI / 180;
+                        var sweep = Geo.Positive(record.Number(51) * Math.PI / 180 - from);
+                        entity = new ArcEntity(record.Point(), record.Number(40), from, sweep == 0 ? Math.Tau : sweep);
+                        break;
+                    case "LWPOLYLINE":
+                        var vertices = new List<Vertex>();
+                        foreach (var (code, value) in record.Values)
+                            if (code == 10) vertices.Add(new(new(Parse(value), 0)));
+                            else if (vertices.Count > 0 && code == 20) vertices[^1] = vertices[^1] with { P = vertices[^1].P with { Y = Parse(value) } };
+                            else if (vertices.Count > 0 && code == 42) vertices[^1] = vertices[^1] with { Bulge = Parse(value) };
+                        if (vertices.Count > 1) entity = new PolyEntity(vertices, ((int)record.Number(70) & 1) != 0);
+                        break;
+                    case "POLYLINE" when ((int)record.Number(70) & (8 | 16 | 64)) == 0 && record.Vertices.Count > 1:
+                        entity = new PolyEntity(record.Vertices.Select(v => new Vertex(v.Point(), v.Number(42))).ToArray(),
+                            ((int)record.Number(70) & 1) != 0);
+                        break;
+                    case "TEXT":
+                        var align = record.Number(72) is 1 or 4 ? 1 : 0;
+                        entity = new TextEntity(align == 1 ? record.Point(11) : record.Point(), Math.Max(record.Number(40), 1e-6),
+                            record.Number(50) * Math.PI / 180, Unescape(record.Text(1)), align);
+                        break;
+                    case "MTEXT":
+                        var raw = string.Concat(record.Values.Where(v => v.Code == 3).Select(v => v.Value)) + record.Text(1);
+                        var plain = Regex.Replace(Unescape(raw).Replace(@"\P", " "), @"\\[A-Za-z][^;\\{}]*;|[{}]", "");
+                        entity = new TextEntity(record.Point(), Math.Max(record.Number(40), 1e-6), record.Number(50) * Math.PI / 180, plain);
+                        break;
+                    case "INSERT" when blocks.ContainsKey(Unescape(record.Text(2))):
+                        entity = new InsertEntity(Unescape(record.Text(2)), record.Point(), record.Number(41, 1), record.Number(42, 1),
+                            record.Number(50) * Math.PI / 180);
+                        break;
+                    // Another program's dimension: its drawn form comes through as a block.
+                    case "DIMENSION" when blocks.ContainsKey(Unescape(record.Text(2))):
+                        entity = new InsertEntity(Unescape(record.Text(2)), blocks[Unescape(record.Text(2))].Base);
+                        break;
+                }
+            if (entity is null) { skipped++; return null; }
+            entity = entity with { Layer = layer, Tags = tags };
+            // A downward extrusion stores the object mirrored in X.
+            if (flipped && entity is CircleEntity or ArcEntity or PolyEntity or TextEntity or InsertEntity)
+                entity = entity.Apply(Xf.Mirror(default, new(0, 1)));
+            return entity;
+        }
+    }
+
+    /// <summary>Writes beside the target and then swaps, keeping the earlier file as .bak.</summary>
+    public static void Save(Drawing drawing, string path)
+    {
+        var temporary = path + ".tmp";
+        File.WriteAllText(temporary, Write(drawing), new UTF8Encoding(false));
+        if (File.Exists(path)) File.Replace(temporary, path, path + ".bak");
+        else File.Move(temporary, path);
+    }
+}

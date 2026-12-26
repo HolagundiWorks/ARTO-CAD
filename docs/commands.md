@@ -1,0 +1,54 @@
+# Using ARTO CAD
+
+ARTO CAD is a 2D drawing app for architects. You type commands as in AutoCAD.
+
+## Start
+
+From the source folder:
+
+```powershell
+dotnet build ArtoCad.slnx
+.\src\Arto.Cad\bin\Debug\net10.0-windows10.0.19041.0\win-x64\ArtoCad.exe
+```
+
+## Command line
+
+- Space or Enter runs a command and accepts a value. Enter on an empty line repeats the last command. Esc cancels.
+- Points are `x,y`, `@dx,dy` or `@length<angle`. You can also point with the mouse and type a distance.
+- F8 turns ortho on and off. F3 turns object snap on and off. The wheel zooms and the middle button pans.
+- `HELP` lists every command.
+
+| Work | Commands and short forms |
+| --- | --- |
+| Draw | LINE `L`, PLINE `PL`, RECTANG `REC`, CIRCLE `C`, ARC `A`, TEXT `T`, HATCH `H` |
+| Change | ERASE `E`, MOVE `M`, COPY `CO`, ROTATE `RO`, SCALE `SC`, MIRROR `MI`, OFFSET `O`, TRIM `TR`, EXTEND `EX`, FILLET `F`, CHAMFER `CHA`, STRETCH `S`, ARRAY `AR`, JOIN `J`, EXPLODE `X`, MATCHPROP `MA` |
+| Blocks | BLOCK `B`, INSERT `I` |
+| Measure | DIMLINEAR `DLI`, DIMALIGNED `DAL`, DIST `DI`, AREA `AA`, ROOMTAG `RT`, TAKEOFF `TO` |
+| Layers | LAYER `LA`, -LAYER, LAYISO, LAYUNISO, LAYOFF, LAYON, CHLAYER |
+| Other | UNITS `UN`, TEXTSIZE, U, REDO, ZOOM `Z`, PLOT, NEW, OPEN, SAVE, SAVEAS, IMPORT, AGENT `AI` |
+
+## Hatch
+
+Type `HATCH`, choose a pattern and spacing, then pick a point inside a region. Lines that only meet or cross are enough to
+make a region. Shapes standing inside it stay empty, so a pick between the two faces of a wall hatches the wall. Choose
+**Select** to hatch closed objects instead.
+
+## Takeoff
+
+Type `TAKEOFF`, choose Length, Area or Count, name the item and select the objects. `TAKEOFF Export` saves a CSV that ARTO
+reads.
+
+## Files and plotting
+
+- ARTO CAD saves DXF. The **File** menu also opens or imports a DWG. ARTO CAD does not write DWG, so a drawing opened from
+  DWG is saved as DXF. Line types such as dashed are not supported.
+- **Plot** makes a PDF at a chosen paper size and scale, in black or colour. Print the PDF to get paper.
+
+## AI
+
+Type a sentence in the command line and press Tab, or start it with `?`. This needs
+[Claude Code](https://claude.com/claude-code) installed and signed in. Turn the AI on once with `AGENT`. The agent's online
+service receives what it reads from your drawing. Undo with `U`.
+
+Another MCP client can work on the open drawing too. Point it at `ArtoCad.exe --mcp`; `AGENT` shows the settings to copy.
+The first ARTO CAD window you open is the one it works on.

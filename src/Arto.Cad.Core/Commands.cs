@@ -1,0 +1,142 @@
+namespace Arto.Cad;
+
+/// <param name="Host">The window carries it out, so a script cannot use it.</param>
+public sealed record Command(string Name, string[] Aliases, string Help, Func<Session, IEnumerable<Prompt>> Run, bool Host = false);
+
+/// <summary>The commands architects use for 2D drafting, under their AutoCAD names and aliases.</summary>
+public static partial class Commands
+{
+    public static Command? Find(string word) => All.FirstOrDefault(c => c.Name.Equals(word, StringComparison.OrdinalIgnoreCase)
+        || c.Aliases.Contains(word, StringComparer.OrdinalIgnoreCase));
+
+    public static IEnumerable<Command> Matching(string start) =>
+        All.Where(c => c.Name.StartsWith(start, StringComparison.OrdinalIgnoreCase) || c.Aliases.Contains(start, StringComparer.OrdinalIgnoreCase))
+            .OrderByDescending(c => c.Aliases.Contains(start, StringComparer.OrdinalIgnoreCase));
+
+    public static readonly IReadOnlyList<Command> All =
+    [
+        // Draw
+        new("LINE", ["L"], "point point… [Close/Undo]", Line),
+        new("PLINE", ["PL"], "point point… [Arc/Line/Close/Undo]", Polyline),
+        new("RECTANG", ["REC", "RECTANGLE"], "corner corner (@width,height)", Rectangle),
+        new("CIRCLE", ["C"], "centre radius [Diameter]", CircleCommand),
+        new("ARC", ["A"], "start point-on-arc end", Arc),
+        new("TEXT", ["T", "DT", "DTEXT", "MTEXT", "MT"], "point height angle text", Text),
+        // Modify
+        new("ERASE", ["E"], "objects ⏎", Erase),
+        new("MOVE", ["M"], "objects ⏎ base second", Move),
+        new("COPY", ["CO", "CP"], "objects ⏎ base second…", Copy),
+        new("ROTATE", ["RO"], "objects ⏎ base angle", Rotate),
+        new("SCALE", ["SC"], "objects ⏎ base factor", Scale),
+        new("MIRROR", ["MI"], "objects ⏎ point point [Yes/No erase source]", Mirror),
+        new("OFFSET", ["O"], "distance object side…", Offset),
+        new("TRIM", ["TR"], "pick the pieces to remove", Trim),
+        new("EXTEND", ["EX"], "pick near the ends to lengthen", Extend),
+        new("FILLET", ["F"], "[Radius] line line", Fillet),
+        new("CHAMFER", ["CHA"], "[Distance] line line", Chamfer),
+        new("STRETCH", ["S"], "corner corner base second", Stretch),
+        new("ARRAY", ["AR"], "objects ⏎ Rectangular|Polar …", Array),
+        new("JOIN", ["J"], "objects ⏎", Join),
+        new("EXPLODE", ["X"], "objects ⏎", Explode),
+        new("MATCHPROP", ["MA"], "source objects… (copies layer)", Match),
+        // Blocks and annotation
+        new("BLOCK", ["B"], "name base objects ⏎", MakeBlock),
+        new("INSERT", ["I"], "name point scale angle", Insert),
+        new("DIMLINEAR", ["DLI", "DIM"], "point point line-position", s => Dimension(s, false)),
+        new("DIMALIGNED", ["DAL"], "point point line-position", s => Dimension(s, true)),
+        new("HATCH", ["H"], "pattern spacing points-inside… or [Select] objects ⏎", Hatch),
+        new("DIST", ["DI"], "point point", Distance),
+        new("AREA", ["AA"], "points… ⏎ or [Object]", AreaCommand),
+        new("ROOMTAG", ["RT"], "closed-object name", RoomTag),
+        new("TAKEOFF", ["TO"], "[Length/Area/Count/List/Remove/Export]", TakeoffCommand),
+        // Layers and drawing setup
+        new("LAYER", ["LA"], "layer panel; in scripts [Set/New/ON/OFF/Color/LOck/Unlock/?]",
+            s => s.Scripting ? LayerCommand(s) : Do(() => s.Request("LAYERS", ""))),
+        new("-LAYER", ["-LA"], "[Set/New/ON/OFF/Color/LOck/Unlock/?]", LayerCommand),
+        new("LAYISO", [], "objects ⏎", IsolateLayers),
+        new("LAYUNISO", [], "", UnisolateLayers),
+        new("LAYOFF", [], "pick objects", LayerOff),
+        new("LAYON", [], "", LayerOn),
+        new("CHLAYER", [], "layer objects ⏎", ChangeLayer),
+        new("UNITS", ["UN"], "mm|cm|m|in|ft", Units),
+        new("TEXTSIZE", [], "height", TextSize),
+        // Session
+        new("UNDO", ["U"], "", s => Do(() => { if (!s.Undo()) s.Say("Nothing to undo."); })),
+        new("REDO", [], "", s => Do(() => { if (!s.Redo()) s.Say("Nothing to redo."); })),
+        new("ORTHO", [], "F8", s => Do(() => { s.Ortho = !s.Ortho; s.Say($"Ortho {(s.Ortho ? "on" : "off")}"); })),
+        new("OSNAP", ["OS"], "F3", s => Do(() => { s.OSnap = !s.OSnap; s.Say($"Object snap {(s.OSnap ? "on" : "off")}"); })),
+        new("HELP", ["?"], "", Help),
+        Window("NEW", [], "new drawing"),
+        Window("OPEN", [], "open a DXF"),
+        Window("SAVE", ["QSAVE"], "save DXF"),
+        Window("SAVEAS", [], "save DXF under a new name"),
+        Window("IMPORT", [], "bring a DWG or DXF into this drawing"),
+        new("PLOT", ["PRINT"], "paper scale [Window/Extents] [Mono/Color] to PDF", PlotCommand, true),
+        new("ZOOM", ["Z"], "Extents, Window, In, Out", Zoom, true),
+        Window("AGENT", ["AI"], "set up the AI agent"),
+        Window("HISTORY", [], "show or hide the command history (F2)")
+    ];
+
+    private static Command Window(string name, string[] aliases, string help) =>
+        new(name, aliases, help, s => Do(() => s.Request(name, "")), true);
+
+    private static IEnumerable<Prompt> Do(Action action)
+    {
+        action();
+        yield break;
+    }
+
+    private static IEnumerable<Prompt> Help(Session s) => Do(() =>
+    {
+        foreach (var command in All)
+            s.Say($"{command.Name}{(command.Aliases.Length > 0 ? $" ({string.Join(", ", command.Aliases)})" : "")}  {command.Help}");
+        s.Request("HISTORY", "show");
+    });
+
+    private static IEnumerable<Prompt> PlotCommand(Session s)
+    {
+        var paper = new Prompt(Ask.Word, "Paper <A3>", [.. Cad.Plot.Papers.Keys]);
+        yield return paper;
+        var scale = new Prompt(Ask.Distance, "Scale 1: <Fit>", "Fit");
+        yield return scale;
+        var denominator = scale.Entered || scale.Keyword == "Fit" ? 0 : scale.Value;
+        if (denominator < 0) throw new ArgumentException("Enter a scale such as 100 for 1:100.");
+        var area = new Prompt(Ask.Word, "Plot area <Extents>", "Extents", "Window");
+        yield return area;
+        var window = "";
+        if (area.Keyword == "Window")
+        {
+            var first = new Prompt(Ask.Point, "First corner");
+            yield return first;
+            var second = new Prompt(Ask.Point, "Opposite corner") { From = first.Point };
+            yield return second;
+            if (first.Entered || second.Entered) yield break;
+            window = FormattableString.Invariant($" {first.Point.X} {first.Point.Y} {second.Point.X} {second.Point.Y}");
+        }
+        var colour = new Prompt(Ask.Word, "Colour <Mono>", "Mono", "Color");
+        yield return colour;
+        s.Request("PLOT", FormattableString.Invariant($"{(paper.Entered ? "A3" : paper.Keyword)} {denominator} {(colour.Keyword == "Color" ? "Color" : "Mono")}") + window);
+    }
+
+    private static IEnumerable<Prompt> Zoom(Session s)
+    {
+        var p = new Prompt(Ask.Point, "Zoom window corner, or", "Extents", "Window", "In", "Out");
+        yield return p;
+        if (p.Entered || p.Keyword == "Extents") s.Request("ZOOM", "Extents");
+        else if (p.Keyword is "In" or "Out") s.Request("ZOOM", p.Keyword);
+        else
+        {
+            var first = p;
+            if (p.Keyword == "Window")
+            {
+                first = new Prompt(Ask.Point, "First corner");
+                yield return first;
+                if (first.Entered) yield break;
+            }
+            var second = new Prompt(Ask.Point, "Opposite corner") { From = first.Point };
+            yield return second;
+            if (!second.Entered)
+                s.Request("ZOOM", FormattableString.Invariant($"{first.Point.X} {first.Point.Y} {second.Point.X} {second.Point.Y}"));
+        }
+    }
+}

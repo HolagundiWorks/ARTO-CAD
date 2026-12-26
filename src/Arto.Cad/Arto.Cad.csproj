@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>ArtoCad</AssemblyName>
+    <RootNamespace>Arto.Cad</RootNamespace>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <!-- Program.cs is the entry point, so that the same program serves as the MCP bridge. -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <ApplicationIcon>../../assets/icon/arto.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <Page Include="../../assets/theme/Carbon.WinUI.xaml" Link="Carbon.WinUI.xaml" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <ProjectReference Include="../Arto.Cad.Core/Arto.Cad.Core.csproj" />
+    <Content Include="../../assets/fonts/NotoSans-*.ttf" Link="Assets/%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- Unpackaged Windows App SDK publish can omit the application's compiled XAML and PRI. -->
+  <Target Name="PublishCadXamlResources" BeforeTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <CadXamlResource Include="$(TargetDir)$(AssemblyName).pri;$(TargetDir)**/*.xbf" />
+      <ResolvedFileToPublish Include="@(CadXamlResource)" Condition="Exists('%(CadXamlResource.FullPath)')"
+                             RelativePath="%(CadXamlResource.RecursiveDir)%(CadXamlResource.Filename)%(CadXamlResource.Extension)"
+                             CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>
