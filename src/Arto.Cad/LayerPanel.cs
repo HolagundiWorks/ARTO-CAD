@@ -10,7 +10,7 @@ internal sealed partial class LayerPanel : UserControl
 {
     private const string Widths = "*,28,28,28,28";
     private static readonly (int Index, string Name)[] Colours =
-        [(7, "White"), (1, "Red"), (2, "Yellow"), (3, "Green"), (4, "Cyan"), (5, "Blue"), (6, "Magenta"), (8, "Grey"), (9, "Light grey"), (30, "Orange")];
+        [(7, "Black"), (1, "Red"), (2, "Yellow"), (3, "Green"), (4, "Cyan"), (5, "Blue"), (6, "Magenta"), (8, "Grey"), (9, "Light grey"), (30, "Orange")];
 
     private readonly Session session;
     private readonly StackPanel rows = new();

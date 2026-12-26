@@ -38,7 +38,7 @@ internal sealed partial class DrawingCanvas : UserControl
         this.session = session;
         this.font = font;
         root.Children.Add(image);
-        root.Background = new SolidColorBrush(Microsoft.UI.Colors.Black);
+        root.Background = new SolidColorBrush(Microsoft.UI.Colors.White);
         Content = root;
         AutomationProperties.SetName(this, "Drawing");
         // The pointer is the crosshair drawn here.

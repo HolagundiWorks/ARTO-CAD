@@ -67,6 +67,9 @@ internal sealed partial class MainWindow : Window
         // A window that closes normally has nothing to recover.
         Closed += (_, _) => { timer.Stop(); agent.Stop(); recovery.Clear(); recovery.Dispose(); };
         AppWindow.Resize(new(1280, 800));
+        // Light whatever the system theme is, with the ARTO icon on the title bar and the taskbar.
+        AppWindow.TitleBar.PreferredTheme = Microsoft.UI.Windowing.TitleBarTheme.Light;
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "arto.ico"));
 
         session.Say("ARTO CAD. Type a command (HELP lists them) or a sentence for the AI. Tab asks the AI.");
         if (!agent.Listen()) session.Say("Another ARTO CAD window holds the agent connection.");

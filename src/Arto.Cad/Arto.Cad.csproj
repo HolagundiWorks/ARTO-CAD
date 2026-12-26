@@ -20,6 +20,8 @@
     <ProjectReference Include="../Arto.Cad.Core/Arto.Cad.Core.csproj" />
     <Content Include="../../assets/fonts/NotoSans-*.ttf" Link="Assets/%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../assets/icon/arto.ico" Link="Assets/arto.ico"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- Unpackaged Windows App SDK publish can omit the application's compiled XAML and PRI. -->
   <Target Name="PublishCadXamlResources" BeforeTargets="ComputeResolvedFilesToPublishList">

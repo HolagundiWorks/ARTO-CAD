@@ -2,7 +2,7 @@ using SkiaSharp;
 
 namespace Arto.Cad;
 
-/// <summary>How the model is painted: on the dark screen, or on a sheet with real line widths.</summary>
+/// <summary>How the model is painted: on the screen, or on a sheet with real line widths.</summary>
 public sealed record RenderStyle(bool Paper, bool Monochrome, bool Weights = false)
 {
     public static readonly RenderStyle Screen = new(false, false);
@@ -10,7 +10,7 @@ public sealed record RenderStyle(bool Paper, bool Monochrome, bool Weights = fal
     public static readonly RenderStyle Colour = new(true, false);
 
     public SKColor Ink(Layer layer) => !Paper ? Renderer.Color(layer.Color)
-        // White on the screen is black on paper.
+        // Colour 7 and the lightest greys plot solid black.
         : Monochrome || layer.Color == 7 || layer.Color >= 254 ? SKColors.Black : Renderer.Color(layer.Color);
 
     /// <summary>
@@ -27,21 +27,45 @@ public sealed record RenderStyle(bool Paper, bool Monochrome, bool Weights = fal
 
 /// <summary>
 /// Draws the model, for the window and for the picture an agent asks for. The colours are CAD index colours and belong
-/// to the drawing, not to the app's theme.
+/// to the drawing, not to the app's theme. Each is shown in a shade that reads on the white canvas: at least
+/// <see cref="MinimumContrast"/>:1, the WCAG 2 AA level for text. The index kept in the file does not change.
 /// </summary>
 public static class Renderer
 {
-    private static readonly SKColor Background = new(0x16, 0x16, 0x16);
+    public static readonly SKColor Background = SKColors.White;
+    public const double MinimumContrast = 4.5;
+    public const byte LockedAlpha = 0xCC;
 
     public static SKColor Color(int index) => index switch
     {
-        1 => new(0xFF, 0x5A, 0x5A), 2 => new(0xF1, 0xC2, 0x1B), 3 => new(0x42, 0xBE, 0x65), 4 => new(0x33, 0xD6, 0xD6),
-        5 => new(0x78, 0xA9, 0xFF), 6 => new(0xD4, 0x8C, 0xFF), 7 => new(0xF4, 0xF4, 0xF4), 8 => new(0x8D, 0x8D, 0x8D),
-        9 => new(0xC6, 0xC6, 0xC6),
-        >= 250 => SKColor.FromHsv(0, 0, 30 + (index - 250) * 12),
+        // Red, yellow, green, cyan, blue, magenta, black, grey, light grey and orange.
+        1 => new(0xDA, 0x1E, 0x28), 2 => new(0x8E, 0x6A, 0x00), 3 => new(0x19, 0x80, 0x38), 4 => new(0x00, 0x7D, 0x79),
+        5 => new(0x0F, 0x62, 0xFE), 6 => new(0xA3, 0x17, 0x8F), 7 => new(0x16, 0x16, 0x16), 8 => new(0x52, 0x52, 0x52),
+        9 => new(0x6F, 0x6F, 0x6F), 30 => new(0xBA, 0x4E, 0x00),
+        >= 250 => Readable(SKColor.FromHsv(0, 0, 20 + (index - 250) * 5)),
         // The standard palette: 24 hues, five shades each, full and half saturation.
-        _ => SKColor.FromHsv((index / 10 - 1) * 15, index % 2 == 0 ? 100 : 50, ((index % 10) / 2) switch { 0 => 100, 1 => 80, 2 => 60, 3 => 50, _ => 30 })
+        _ => Readable(SKColor.FromHsv((index / 10 - 1) * 15, index % 2 == 0 ? 100 : 50, ((index % 10) / 2) switch { 0 => 100, 1 => 80, 2 => 60, 3 => 50, _ => 30 }))
     };
+
+    /// <summary>The WCAG contrast ratio of two opaque colours.</summary>
+    public static double Contrast(SKColor a, SKColor b)
+    {
+        static double Luminance(SKColor c)
+        {
+            static double Linear(byte v) => v <= 10 ? v / 255.0 / 12.92 : Math.Pow((v / 255.0 + 0.055) / 1.055, 2.4);
+            return 0.2126 * Linear(c.Red) + 0.7152 * Linear(c.Green) + 0.0722 * Linear(c.Blue);
+        }
+        var (x, y) = (Luminance(a), Luminance(b));
+        return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
+    }
+
+    // Darkens a colour, keeping its hue, until it reads on the canvas.
+    private static SKColor Readable(SKColor color)
+    {
+        while (Contrast(color, Background) < MinimumContrast)
+            color = new((byte)(color.Red * 0.95), (byte)(color.Green * 0.95), (byte)(color.Blue * 0.95));
+        return color;
+    }
 
     private static SKPoint Screen(DrawingView view, Pt p)
     {
@@ -53,7 +77,7 @@ public static class Renderer
         IReadOnlyCollection<int> selection, IEnumerable<Entity> preview, RenderStyle? style = null)
     {
         style ??= RenderStyle.Screen;
-        canvas.Clear(style.Paper ? SKColors.White : Background);
+        canvas.Clear(Background);
         using var line = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1 };
         using var fill = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Fill };
         using var dash = SKPathEffect.CreateDash([6, 4], 0);
@@ -76,7 +100,8 @@ public static class Renderer
         {
             var layer = drawing.LayerOf(entity.Layer == "" ? drawing.CurrentLayer : entity.Layer);
             var color = style.Ink(layer);
-            if (layer.Locked && !style.Paper) color = color.WithAlpha(0x77);
+            // Dimmed, and still above 3:1 on white.
+            if (layer.Locked && !style.Paper) color = color.WithAlpha(LockedAlpha);
             if (faded) color = color.WithAlpha(0x44);
             line.Color = ghost ? color.WithAlpha(0x99) : color;
             line.StrokeWidth = selected ? 2.5f : style.Width(entity, layer);

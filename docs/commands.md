@@ -90,6 +90,9 @@ reads.
   longer or shorter.
 - Give a layer a line weight with `-LAYER LWeight name 0.5`; without one, walls and columns plot heavy and the rest thin.
   `LWDISPLAY` shows weights on screen. The colour button in the layer panel also sets line type and weight.
+- The canvas is white. Every colour number is shown, and plotted in colour, in a shade with at least 4.5:1 contrast against
+  white (WCAG 2 AA), so yellow looks dark gold and colour 7 is black. The DXF keeps the number, so another program shows
+  its own shade. A locked layer is dimmed to no less than 3:1, and a traced level is deliberately faint.
 - **Plot** makes a PDF at a chosen paper size and scale, in black or colour. Print the PDF to get paper.
 
 ## AI
