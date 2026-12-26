@@ -50,9 +50,8 @@ public static partial class Commands
         var schedule = Schedules.Of(s.Drawing, which.Keyword);
         s.Say(schedule.Title);
         foreach (var row in schedule.Rows.Prepend(schedule.Columns)) s.Say("  " + string.Join("  |  ", row));
-        var next = new Prompt(Ask.Word, "Put it <nowhere>", "Place", "Export");
+        var next = new Prompt(Ask.Word, "Put it <nowhere>", "Place");
         yield return next;
-        if (next.Keyword == "Export") s.Request("SCHEDULE", which.Keyword);
         if (next.Keyword != "Place") yield break;
         var layer = EnsureLayer(s, "A-ANNO-SCHD", 7);
         var at = new Prompt(Ask.Point, "Specify the top left corner of the table")

@@ -53,12 +53,9 @@ internal sealed partial class MainWindow
             schedules.Items.Add(entry);
         }
         file.Items.Add(schedules);
-        Item(file, "Import ARTO project…", () => Command("IMPORTPROJECT"), icon: "upload");
-        Item(file, "Export ARTO project…", () => Command("EXPORTPROJECT"), icon: "download");
-        Item(file, "Sync with ARTO", () => Command("SYNC"), icon: "link");
+        Item(file, "Sync with ARTO (live)", () => Command("SYNC"), icon: "link");
         file.Items.Add(new MenuFlyoutSeparator());
         Item(file, "Plot to PDF…", () => Command("PLOT"), "Ctrl+P", icon: "document--pdf");
-        Item(file, "Export takeoff CSV…", () => Command("TAKEOFF", "Export"), icon: "download");
         file.Items.Add(new MenuFlyoutSeparator());
         Item(file, "Exit", Close, icon: "logout");
 

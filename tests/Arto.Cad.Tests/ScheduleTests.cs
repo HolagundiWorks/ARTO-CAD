@@ -40,6 +40,5 @@ public class ScheduleTests
         Assert.Equal("2", areas["Setback on the north m"]);
         s.Script(["SCHEDULE Openings Place 10000,10000"]);
         Assert.Contains(s.Drawing.Entities.OfType<TextEntity>(), t => t.Text == "Schedule of openings");
-        Assert.StartsWith("Code,Kind,", Schedules.Csv(openings));
     }
 }

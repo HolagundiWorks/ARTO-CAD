@@ -159,13 +159,7 @@ public class CadTests
         Assert.Equal(14m * 3m * 0.23m - 0.9m * 2.1m * 0.23m, brick.Quantity);
         Assert.Equal(12m, rows.Single(r => r.Item == "Flooring").Quantity);
 
-        var path = Path.GetTempFileName();
-        try
-        {
-            File.WriteAllText(path, Takeoff.Csv(s.Drawing, "plan.dxf").Csv, new UTF8Encoding(false));
-            Assert.Equal(2, File.ReadAllLines(path).Length - 1);
-        }
-        finally { File.Delete(path); }
+        Assert.Equal(2, Takeoff.Sheet(s.Drawing, "plan.dxf").Rows.Count);
 
         Ran(s, "SCALE ALL  0,0 2");
         Assert.Equal(48m, Takeoff.Rows(s.Drawing).Single(r => r.Item == "Flooring").Quantity);

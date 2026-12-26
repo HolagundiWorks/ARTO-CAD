@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 
 namespace Arto.Cad;
 
@@ -115,19 +114,6 @@ public static class Schedules
             }
         }
         return new("Area statement", ["Item", "Value"], rows);
-    }
-
-    public static string Csv(Schedule schedule)
-    {
-        static string Cell(string text)
-        {
-            // A spreadsheet would run a cell that starts as a formula.
-            if (text.Length > 0 && text[0] is '=' or '+' or '-' or '@') text = "'" + text;
-            return text.IndexOfAny([',', '"', '\n', '\r']) < 0 ? text : $"\"{text.Replace("\"", "\"\"")}\"";
-        }
-        var made = new StringBuilder();
-        foreach (var row in schedule.Rows.Prepend(schedule.Columns)) made.Append(string.Join(',', row.Select(Cell))).Append("\r\n");
-        return made.ToString();
     }
 
     /// <summary>The table as ruled writing with its top left corner at a point, in one group.</summary>

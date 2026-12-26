@@ -7,6 +7,9 @@ namespace Arto.Cad;
 /// <summary>One takeoff item worked from the objects marked with it, so it follows the drawing as it changes.</summary>
 public sealed record TakeoffRow(string Item, string Unit, decimal Quantity, int Objects, string Inputs, string Layers, string Geometry);
 
+/// <summary>One item of a drawing's quantities as it is shared.</summary>
+public sealed record SheetRow(string Mark, string Unit, decimal Quantity, string Source, string Geometry, string Inputs, string Basis);
+
 public static class Takeoff
 {
     public static IReadOnlyList<TakeoffRow> Rows(Drawing drawing) => drawing.Entities
@@ -97,31 +100,19 @@ public static class Takeoff
         return count;
     }
 
-    /// <summary>The CSV that ARTO reviews and imports, the same columns the ARTO CAD Kit writes.</summary>
-    public static (string Csv, int Rows, IReadOnlyList<string> Left) Csv(Drawing drawing, string drawingName)
+    /// <summary>The items as ARTO takes them into an estimate; those not above zero or in mixed units are left out.</summary>
+    public static (IReadOnlyList<SheetRow> Rows, IReadOnlyList<string> Left) Sheet(Drawing drawing, string drawingName)
     {
-        var id = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes("artocad:" + drawingName.ToUpperInvariant())).AsSpan(0, 16));
-        var csv = new StringBuilder("drawing_id,mark,floor,work,type,unit,quantity,source,geometry_sha256,parent,inputs,basis\r\n");
+        var rows = new List<SheetRow>();
         var left = new List<string>();
-        var written = 0;
         foreach (var row in Rows(drawing))
         {
             var quantity = Math.Round(row.Quantity, row.Unit == "nr" ? 0 : 4);
-            if (row.Unit == "mixed" || quantity <= 0) { left.Add(row.Item); continue; }
-            string[] fields = [id.ToString("D"), row.Item, "", row.Item, "ARTO CAD takeoff", row.Unit,
-                quantity.ToString(CultureInfo.InvariantCulture), $"{drawingName} · {row.Objects} objects on {row.Layers}",
-                row.Geometry, "", row.Inputs, $"Drawing units {drawing.Units}; net of deductions"];
-            csv.AppendJoin(',', fields.Select(Quote)).Append("\r\n");
-            written++;
+            if (row.Unit == "mixed" || quantity <= 0) left.Add(row.Item);
+            else rows.Add(new(row.Item, row.Unit, quantity, $"{drawingName} · {row.Objects} objects on {row.Layers}", row.Geometry,
+                row.Inputs, $"Drawing units {drawing.Units}; net of deductions"));
         }
-        return (csv.ToString(), written, left);
-    }
-
-    private static string Quote(string value)
-    {
-        // A leading = + - @ would run as a formula if the file were opened in a spreadsheet.
-        if (value.Length > 0 && value[0] is '=' or '+' or '-' or '@') value = "'" + value;
-        return value.IndexOfAny([',', '"', '\r', '\n']) < 0 ? value : $"\"{value.Replace("\"", "\"\"")}\"";
+        return (rows, left);
     }
 
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();
@@ -131,7 +122,7 @@ public static partial class Commands
 {
     private static IEnumerable<Prompt> TakeoffCommand(Session s)
     {
-        var option = new Prompt(Ask.Word, "Takeoff <List>", "Length", "Area", "Count", "List", "Remove", "Export");
+        var option = new Prompt(Ask.Word, "Takeoff <List>", "Length", "Area", "Count", "List", "Remove");
         yield return option;
         var choice = option.Entered ? "List" : option.Keyword;
         if (choice == "List")
@@ -142,7 +133,6 @@ public static partial class Commands
             s.Request("HISTORY", "show");
             yield break;
         }
-        if (choice == "Export") { s.Request("EXPORT", ""); yield break; }
         var name = new Prompt(Ask.Text, "Item name");
         yield return name;
         if (name.Entered) yield break;

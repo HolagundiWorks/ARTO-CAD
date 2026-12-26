@@ -86,6 +86,7 @@ internal sealed partial class MainWindow : Window
             session.Say($"Unsaved work from {File.GetLastWriteTime(left):dd MMM HH:mm} was found. Type RECOVER to open it.");
         Refresh();
         root.Loaded += (_, _) => { canvas.Fit(); input.Focus(FocusState.Programmatic); };
+        StartSync();
     }
 
     private void Build()
@@ -424,15 +425,11 @@ internal sealed partial class MainWindow : Window
                 case "OPEN": await Open(); break;
                 case "SAVE": await Save(false); break;
                 case "SAVEAS": await Save(true); break;
-                case "EXPORT": await Export(); break;
                 case "IMPORT": await Import(); break;
                 case "XREF": await Underlay(argument); break;
                 case "SPECS": await StandardsDialog.Specs(session, root.XamlRoot); Refresh(); break;
-                case "SCHEDULE": await ExportSchedule(argument); break;
                 case "STANDARDS": await StandardsDialog.Show(session, root.XamlRoot); Refresh(); break;
-                case "IMPORTPROJECT": await ImportProject(); break;
-                case "EXPORTPROJECT": await ExportProject(); break;
-                case "SYNC": await SyncProject(); break;
+                case "SYNC": SyncProject(); break;
                 case "OSNAP": await SnapDialog.Show(session, root.XamlRoot); Refresh(); break;
                 case "RECOVER": await Recover(); break;
                 case "PLOT": await PlotSheet(argument); break;
@@ -653,24 +650,6 @@ internal sealed partial class MainWindow : Window
             Refresh();
             return false;
         }
-    }
-
-    private async Task Export()
-    {
-        var name = path is null ? "Untitled.dxf" : Path.GetFileName(path);
-        var (csv, rows, left) = Takeoff.Csv(session.Drawing, name);
-        if (rows == 0) session.Say("No takeoff to export.");
-        else if (await Target("Takeoff CSV", ".csv", Path.GetFileNameWithoutExtension(name) + "-takeoff") is { } target)
-        {
-            try
-            {
-                await File.WriteAllTextAsync(target, csv, new System.Text.UTF8Encoding(false));
-                session.Say($"{rows} items exported to {Path.GetFileName(target)}. Import it in ARTO as a CAD takeoff.");
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { session.Say($"Could not export. {exception.Message}"); }
-        }
-        if (left.Count > 0) session.Say($"Left out, not above zero or mixed units: {string.Join(", ", left)}");
-        Refresh();
     }
 
     private async Task SetUpAgent()

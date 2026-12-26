@@ -1,52 +1,100 @@
+using Microsoft.UI.Xaml;
 using Windows.Storage.Pickers;
 
 namespace Arto.Cad;
 
 internal sealed partial class MainWindow
 {
-    // Where the drawing's ARTO project file is, and when it was last read.
-    private const string LinkKey = "arto.file", ReadKey = "arto.read";
+    // Where the drawing's shared database is.
+    private const string LinkKey = "arto.db";
 
-    private async Task ImportProject()
-    {
-        var picker = Owned(new FileOpenPicker());
-        picker.FileTypeFilter.Add(ProjectFile.Extension);
-        if (await picker.PickSingleFileAsync() is { } file) TakeProject(file.Path);
-    }
+    private SharedSync? shared;
+    private (string? Path, long Version, long Revision) inStep;
+    private DispatcherTimer? syncTimer;
 
-    private async Task SyncProject()
-    {
-        if (LinkedProject() is { } found) TakeProject(found);
-        else
-        {
-            session.Say("No ARTO project file beside this drawing. Choose one.");
-            await ImportProject();
-        }
-    }
+    private string? LinkedDatabase() =>
+        session.Drawing.Info.GetValueOrDefault(LinkKey, "") is { Length: > 0 } kept && ProjectFile.Beside(path, kept) is { } found ? found : null;
 
-    private string? LinkedProject() => ProjectFile.Beside(path, session.Drawing.Info.GetValueOrDefault(LinkKey, ""));
-
-    private void TakeProject(string from)
+    /// <summary>SYNC: connects the drawing to the database beside it, making one when there is none.</summary>
+    private void SyncProject()
     {
         try
         {
-            if (new FileInfo(from).Length > 2_000_000) throw new InvalidDataException("That file is too large to be a project file.");
-            var file = ProjectFile.Read(File.ReadAllText(from));
-            var said = "";
-            session.Change(drawing =>
+            if (path is null)
             {
-                said = ProjectFile.Apply(drawing, file);
-                drawing.Info[LinkKey] = ProjectFile.Remember(path, from);
-                drawing.Info[ReadKey] = File.GetLastWriteTimeUtc(from).Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                drawing.Changed();
-            });
-            session.Say($"Project read from {Path.GetFileName(from)}. {said}");
+                session.Say("Save the drawing first; its database is made beside it.");
+                return;
+            }
+            var file = ProjectFile.Beside(path, session.Drawing.Info.GetValueOrDefault(LinkKey, ""));
+            if (file is null)
+            {
+                var folder = System.IO.Path.GetDirectoryName(path)!;
+                file = System.IO.Path.Combine(folder, new DirectoryInfo(folder).Name is { Length: > 3 } name ? name + SharedDatabase.Extension : "Project" + SharedDatabase.Extension);
+                SharedDatabase.Create(file);
+                session.Say($"Made {System.IO.Path.GetFileName(file)}. Link it in ARTO under Files and backups.");
+            }
+            var link = ProjectFile.Remember(path, file);
+            if (session.Drawing.Info.GetValueOrDefault(LinkKey, "") != link)
+                session.Change(drawing =>
+                {
+                    drawing.Info[LinkKey] = link;
+                    drawing.Changed();
+                });
+            (shared, inStep) = (null, default);
+            KeepInStep(true);
+            session.Say($"Sharing with ARTO through {System.IO.Path.GetFileName(file)}. Changes now go both ways as you work.");
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException or ArgumentException)
+        catch (Exception exception) when (SyncFailure(exception))
         {
-            session.Say($"Could not read {Path.GetFileName(from)}. {exception.Message}");
+            session.Say($"Could not sync. {exception.Message}");
         }
-        Refresh();
+        finally { Refresh(); }
+    }
+
+    private static bool SyncFailure(Exception exception) => exception is IOException or UnauthorizedAccessException or InvalidDataException
+        or InvalidOperationException or ArgumentException or System.Data.Common.DbException or System.Text.Json.JsonException;
+
+    // Looked at once a second: cheap until the drawing or the database has changed.
+    private void StartSync()
+    {
+        syncTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        var said = "";
+        syncTimer.Tick += (_, _) =>
+        {
+            // A command under way keeps the drawing it started with.
+            if (session.Busy) return;
+            try
+            {
+                if (KeepInStep(false)) Refresh();
+                said = "";
+            }
+            catch (Exception exception) when (SyncFailure(exception))
+            {
+                // Said once, not every second.
+                if (said != exception.Message) { session.Say($"Could not sync. {exception.Message}"); Refresh(); }
+                said = exception.Message;
+            }
+        };
+        syncTimer.Start();
+        Closed += (_, _) => syncTimer.Stop();
+    }
+
+    private bool KeepInStep(bool always)
+    {
+        if (LinkedDatabase() is not { } file) return false;
+        if (shared?.File != file) (shared, inStep) = (new SharedSync(file), default);
+        if (!always && inStep == (path, session.Drawing.Version, SharedDatabase.Revision(file))) return false;
+        var took = shared.Sync(session.Drawing, path is null ? null : System.IO.Path.GetFileName(path), session.Change);
+        inStep = (path, session.Drawing.Version, SharedDatabase.Revision(file));
+        if (took) session.Say("Updated from ARTO.");
+        return took;
+    }
+
+    /// <summary>Said on opening or first saving a drawing that has a database beside it but is not yet connected.</summary>
+    private void NoticeProject()
+    {
+        if (LinkedDatabase() is null && ProjectFile.Beside(path, "") is { } found)
+            session.Say($"{System.IO.Path.GetFileName(found)} is beside this drawing. SYNC connects it to ARTO.");
     }
 
     private async Task Underlay(string action)
@@ -82,51 +130,4 @@ internal sealed partial class MainWindow
         Refresh();
     }
 
-    private async Task ExportSchedule(string name)
-    {
-        var drawingName = path is null ? suggested : Path.GetFileNameWithoutExtension(path);
-        if (await Target("Schedule CSV", ".csv", $"{drawingName}-{name.ToLowerInvariant()}") is { } target)
-        {
-            try
-            {
-                // With a byte order mark, so that a spreadsheet reads m² correctly.
-                File.WriteAllText(target, Schedules.Csv(Schedules.Of(session.Drawing, name)), new System.Text.UTF8Encoding(true));
-                session.Say($"Saved {Path.GetFileName(target)}");
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                session.Say($"Could not save. {exception.Message}");
-            }
-        }
-        Refresh();
-    }
-
-    private async Task ExportProject()
-    {
-        var picker = Owned(new FileSavePicker());
-        picker.FileTypeChoices.Add("ARTO project", [ProjectFile.Extension]);
-        var name = Project.Get(session.Drawing, "project.name");
-        picker.SuggestedFileName = name.Length > 0 ? string.Join('_', name.Split(Path.GetInvalidFileNameChars())) : "Project";
-        if (await picker.PickSaveFileAsync() is not { } file) return;
-        try
-        {
-            File.WriteAllText(file.Path, ProjectFile.Write(session.Drawing));
-            session.Say($"Project saved to {file.Name}.");
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            session.Say($"Could not save {file.Name}. {exception.Message}");
-        }
-        Refresh();
-    }
-
-    /// <summary>Said on opening or first saving a drawing whose project file is new to it or has been saved again.</summary>
-    private void NoticeProject()
-    {
-        if (LinkedProject() is not { } found) return;
-        var known = long.TryParse(session.Drawing.Info.GetValueOrDefault(ReadKey, ""), out var read);
-        if (!known) session.Say($"{Path.GetFileName(found)} is beside this drawing. SYNC takes in its project and standards.");
-        else if (File.GetLastWriteTimeUtc(found).Ticks > read)
-            session.Say("The ARTO project has changed since it was read. SYNC brings this drawing up to date.");
-    }
 }

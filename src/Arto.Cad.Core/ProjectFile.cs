@@ -3,15 +3,15 @@ using System.Text.Json;
 namespace Arto.Cad;
 
 /// <summary>
-/// The file in which ARTO applications hand a project to one another: its details, levels, standard sizes and
-/// specifications. Sizes are in millimetres and level elevations in metres.
+/// A project's details, levels, standard sizes and specifications apart from any drawing, as they are read from and
+/// put into one. Sizes are in millimetres and level elevations in metres.
 /// </summary>
 public sealed record ProjectFile(
     string Format, int Version, Dictionary<string, string> Project, List<Storey> Levels, Dictionary<string, double> Heights,
     List<WallType> Walls, Dictionary<string, List<ComponentType>> Types, List<Specification>? Specifications = null)
 {
     public const string Kind = "arto-project";
-    public const string Extension = ".artoproject";
+    public const string Extension = SharedDatabase.Extension;
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     /// <summary>

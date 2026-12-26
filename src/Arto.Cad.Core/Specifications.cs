@@ -3,6 +3,7 @@ namespace Arto.Cad;
 /// <summary>What a code stands for: a door, a tile, a paint, a fitting.</summary>
 public sealed record Specification(string Code, string Description, string Material = "", string Finish = "", string Make = "")
 {
+    [System.Text.Json.Serialization.JsonIgnore]
     public string Line => string.Join(", ", new[] { Description, Material, Finish, Make }.Where(t => t.Length > 0));
 }
 

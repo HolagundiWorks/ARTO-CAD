@@ -150,8 +150,8 @@ make a region. Shapes standing inside it stay empty, so a pick between the two f
 
 ## Takeoff
 
-Type `TAKEOFF`, choose Length, Area or Count, name the item and select the objects. `TAKEOFF Export` saves a CSV that ARTO
-reads.
+Type `TAKEOFF`, choose Length, Area or Count, name the item and select the objects. `SYNC` shares them with ARTO,
+which keeps them in an estimate.
 
 ## Files and plotting
 
@@ -236,17 +236,6 @@ with `BCLOSE` to change a block's own objects.
 - `ROOM` (`RM`): pick inside walls, or type `Outline` and pick the corners. It shows the name, number (GF-R01) and area.
   Finishes and ceiling height are in Properties.
 
-## Project standards and ARTO
-
-- `STANDARDS` (File > Project standards) holds the project's wall, door, window, column and beam types with their
-  specifications, and the lintel, sill, beam and slab heights. Each command lists the types: `DOOR D2`, `WINDOW W1`,
-  `COLUMN C2`, `BEAM B1`, `WALL Style WT3`. The side pane's **Project types** lists them too.
-- A drawn object can still be changed in Properties. Changing a type's size updates the walls, doors, windows and
-  columns drawn to it.
-- `IMPORTPROJECT` and `EXPORTPROJECT` read and write the `.artoproject` file that carries project details, levels and
-  standards between ARTO applications.
-- A project is one folder: its `.artoproject` file with the DXF drawings side by side. ARTO CAD finds that file by
-  itself, says when it is new or has changed, and `SYNC` takes it in. Copy or move the whole folder.
 
 ## Slabs, roofs, kitchens and site
 
@@ -260,7 +249,7 @@ slope), `RAILING`, `COUNTER`, `CABINET` (a run of base, wall or tall units by wi
   specification, or a room's finishes) and follow it; `?` means it has been erased.
 - `SPEC` sets one code's description; `SPECLIST` edits the whole list. The list travels in the project file.
 - `SCHEDULE` (File > Schedules): openings, finishes, furniture and fixtures, kitchen units, walls, specifications and
-  the area statement, listed, placed on the drawing or exported to CSV. The area statement gives carpet and built-up
+  the area statement, listed or placed on the drawing. The area statement gives carpet and built-up
   areas, coverage, FSI and setbacks from the `BUILTUP` and `PLOTLINE` outlines.
 
 ## Sections, elevations and references
@@ -270,3 +259,11 @@ slope), `RAILING`, `COUNTER`, `CABINET` (a run of base, wall or tall units by wi
   ordinary group of lines. Make them again after the plan changes. Stairs, roofs and furniture are not yet shown.
 - `XREF` (File > Attach drawing underneath) lays another DXF under this one, grey and locked, at its own coordinates.
   `XREF Reload` reads it again and `XREF Detach` removes it.
+
+## Live sync with ARTO
+
+`SYNC` (File > Sync with ARTO) makes a database (`.artodb`) beside the saved drawing and keeps it current as you work.
+In ARTO, link that file under Project details > Files and backups. Project details, levels, heights, wall and
+component types and specifications then go both ways, and the drawing's `TAKEOFF` items go into an estimate in ARTO.
+Both applications can be open at once. Keep the folder on a local disk: the database does not work reliably on a
+network share.

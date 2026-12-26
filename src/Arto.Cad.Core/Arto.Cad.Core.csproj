@@ -5,6 +5,7 @@
   <ItemGroup>
     <PackageReference Include="ACadSharp" />
     <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Library\*.dxf" LogicalName="library/%(Filename).dxf" />

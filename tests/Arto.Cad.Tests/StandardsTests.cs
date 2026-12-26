@@ -34,27 +34,27 @@ public class StandardsTests
     {
         var s = Run("STANDARDS Door D7 Sliding 1650 2250", "STANDARDS Height slab 175", "WALLTYPE W9 Stone 300 15 3200",
             "SPEC FL1 Vitrified tile of a long name, laid with a three millimetre joint");
-        s.Change(d => { d.Info["arto.file"] = "House.artoproject"; d.Changed(); });
+        s.Change(d => { d.Info["arto.file"] = "House.artodb"; d.Changed(); });
         var read = Dxf.Read(System.Text.Encoding.UTF8.GetBytes(Dxf.Write(s.Drawing))).Drawing;
         Assert.Equal(s.Drawing.Info.OrderBy(i => i.Key), read.Info.OrderBy(i => i.Key));
     }
 
     [Fact]
-    public void A_drawing_finds_the_project_file_of_its_folder()
+    public void A_drawing_finds_the_database_of_its_folder()
     {
         var folder = Directory.CreateTempSubdirectory("arto-cad-").FullName;
         try
         {
             var drawing = Path.Combine(folder, "Ground.dxf");
             Assert.Null(ProjectFile.Beside(drawing, ""));
-            var file = Path.Combine(folder, "House.artoproject");
+            var file = Path.Combine(folder, "House.artodb");
             File.WriteAllText(file, "{}");
             Assert.Equal(file, ProjectFile.Beside(drawing, ""));
-            Assert.Equal("House.artoproject", ProjectFile.Remember(drawing, file));
-            Assert.Null(ProjectFile.Beside(null, "House.artoproject"));
-            File.WriteAllText(Path.Combine(folder, "Other.artoproject"), "{}");
+            Assert.Equal("House.artodb", ProjectFile.Remember(drawing, file));
+            Assert.Null(ProjectFile.Beside(null, "House.artodb"));
+            File.WriteAllText(Path.Combine(folder, "Other.artodb"), "{}");
             Assert.Null(ProjectFile.Beside(drawing, ""));
-            Assert.Equal(file, ProjectFile.Beside(drawing, "House.artoproject"));
+            Assert.Equal(file, ProjectFile.Beside(drawing, "House.artodb"));
         }
         finally { Directory.Delete(folder, true); }
     }
