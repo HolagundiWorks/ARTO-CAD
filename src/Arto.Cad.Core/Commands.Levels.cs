@@ -30,8 +30,7 @@ public static partial class Commands
         if (action.Keyword == "New")
         {
             if (found is not null) throw new InvalidOperationException($"There is a level {found.Name} already.");
-            if (name.Text.Length > 24 || name.Text.Contains('|') || name.Text is "*" || Same(name.Text, "Off"))
-                throw new InvalidOperationException("A level name is one word of up to 24 characters.");
+            Levels.Check(name.Text);
         }
         else if (action.Keyword == "Trace" && Same(name.Text, "Off"))
         {
@@ -53,14 +52,11 @@ public static partial class Commands
                 if (action.Keyword == "Elevation") drawing.Levels[drawing.Levels.IndexOf(found!)] = found! with { Elevation = elevation };
                 else
                 {
-                    // The first level takes what is drawn so far; the grid belongs to every level.
-                    if (drawing.Levels.Count == 0)
-                        foreach (var entity in drawing.Entities.ToArray())
-                            drawing.Replace(entity with { Level = entity.Layer.Contains("GRID", StringComparison.OrdinalIgnoreCase) ? Drawing.EveryLevel : name.Text });
-                    drawing.Levels.Add(new(name.Text, elevation));
+                    Levels.Add(drawing, name.Text, elevation);
                     drawing.CurrentLevel = name.Text;
                     s.Selection.Clear();
                 }
+                Levels.Annotate(drawing);
                 break;
             case "Set":
                 drawing.CurrentLevel = found!.Name;
@@ -79,10 +75,11 @@ public static partial class Commands
                 break;
             case "Delete":
                 if (Same(found!.Name, drawing.CurrentLevel)) throw new InvalidOperationException("Set another level first.");
-                if (drawing.Entities.Any(e => Same(e.Level, found.Name)))
+                if (drawing.Entities.Any(e => Same(e.Level, found.Name) && !Same(e.Layer, Levels.Layer)))
                     throw new InvalidOperationException($"{found.Name} has objects on it. Erase them first.");
                 drawing.Levels.Remove(found);
                 if (Same(drawing.TraceLevel, found.Name)) drawing.TraceLevel = "";
+                Levels.Annotate(drawing);
                 break;
         }
         drawing.Changed();
@@ -91,7 +88,7 @@ public static partial class Commands
     }
 
     /// <summary>A level as written on a drawing: metres above the datum, with its sign.</summary>
-    private static string Elevation(Drawing drawing, double value) =>
+    internal static string Elevation(Drawing drawing, double value) =>
         (value * drawing.MetresPerUnit).ToString("+0.000;-0.000;±0.000", CultureInfo.InvariantCulture);
 
     private static IEnumerable<Prompt> LevelMark(Session s)

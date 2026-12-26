@@ -29,3 +29,4 @@
 - 134 CC0 doors, windows and bathroom fixtures from dxfBlocks, with Doors and Windows sections. The current layer is shown in bold blue instead of a radio button, and text follows the shared sizes.
 - DWG dynamic blocks keep their visibility states and flips, chosen in Properties or with BSTATE, and hidden states are no longer drawn over each other.
 - Block sections show pictures of the blocks, and Landscape gains 100 plant symbols drawn for ARTO CAD: trees, conifers and palms, shrubs and hedges, and groundcover.
+- Tabs show one discipline's layers, the bottom tabs switch floors, sections and elevations set in Project details, and sections and elevations carry the floor lines.

@@ -122,10 +122,17 @@ internal sealed partial class MainWindow : Window
         stack.Children.Add(line);
         status.VerticalAlignment = VerticalAlignment.Center;
         var foot = new Grid { ColumnSpacing = 12 };
+        foot.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         foot.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
         foot.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        foot.Children.Add(new ScrollViewer
+        {
+            Content = levelTabs, MaxWidth = 560, HorizontalScrollMode = ScrollMode.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollMode = ScrollMode.Disabled
+        });
+        Grid.SetColumn(status, 1);
         foot.Children.Add(status);
-        Grid.SetColumn(settingsBar, 1);
+        Grid.SetColumn(settingsBar, 2);
         foot.Children.Add(settingsBar);
         stack.Children.Add(foot);
         bar.Child = stack;
@@ -139,7 +146,17 @@ internal sealed partial class MainWindow : Window
         root.ColumnDefinitions.Add(new() { Width = new(AutoPane.Strip) });
         leftHost = new(leftPane, leftPane.Sections, true);
         rightHost = new(rightPane, rightPane.Sections, false);
-        var menu = Menu();
+        var menu = new Grid { ColumnSpacing = 12 };
+        menu.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        menu.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
+        menu.Children.Add(Menu());
+        var tabs = new ScrollViewer
+        {
+            Content = disciplineTabs, HorizontalScrollMode = ScrollMode.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollMode = ScrollMode.Disabled, VerticalAlignment = VerticalAlignment.Center
+        };
+        Grid.SetColumn(tabs, 1);
+        menu.Children.Add(tabs);
         Grid.SetColumnSpan(menu, 3);
         root.Children.Add(menu);
         Grid.SetRow(canvas, 1);
@@ -326,6 +343,7 @@ internal sealed partial class MainWindow : Window
         ShowProperties();
         settingsBar.Refresh();
         rightPane.Refresh();
+        RefreshViews();
         Title = $"{(session.Drawing.Version != savedVersion ? "• " : "")}{(path is null ? "Untitled" : Path.GetFileName(path))} - ARTO CAD";
         Status();
         canvas.Invalidate();
@@ -359,7 +377,7 @@ internal sealed partial class MainWindow : Window
         if (command == "HISTORY") { expanded = argument == "show" || !expanded; return; }
         if (command == "ZOOM") { canvas.Zoom(argument); return; }
         if (command == "LAYERS") { rightHost.Open(rightPane.Sections[0]); return; }
-        if (command == "PROJECT") { ProjectDetails(); return; }
+        if (command == "PROJECT") { ProjectDetails(""); return; }
         // After the command has ended, so that a dialog or picker does not open inside it.
         DispatcherQueue.TryEnqueue(async () =>
         {

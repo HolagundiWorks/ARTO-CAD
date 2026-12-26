@@ -122,11 +122,11 @@ internal sealed partial class LayerPanel : UserControl
     {
         var drawing = session.Drawing;
         // Rows are rebuilt only when the layers change, so that a control keeps the focus while it is used.
-        var state = drawing.CurrentLayer + string.Join('|', drawing.Layers);
+        var state = drawing.Tab + drawing.CurrentLayer + string.Join('|', drawing.Layers);
         if (state == shown) return;
         shown = state;
         rows.Children.Clear();
-        foreach (var layer in drawing.Layers)
+        foreach (var layer in drawing.Layers.Where(l => drawing.InTab(l.Name)))
         {
             var line = Line();
             // The current layer is the one in bold blue.

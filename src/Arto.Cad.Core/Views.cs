@@ -1,0 +1,149 @@
+namespace Arto.Cad;
+
+/// <summary>A tab over the drawing: which layers it shows, and the layer it draws on.</summary>
+public sealed record DisciplineTab(string Name, string Title, string Layer);
+
+/// <summary>The discipline tabs. A tab only hides layers from view and plot; the drawing keeps everything.</summary>
+public static class Disciplines
+{
+    public static readonly IReadOnlyList<DisciplineTab> Tabs =
+    [
+        new("All", "All layers", ""), new("Working", "Working drawing", "A-WALL"), new("Electrical", "Electrical", "E-LITE"),
+        new("Plumbing", "Plumbing", "P-PIPE"), new("Site", "Site plan", "L-SITE")
+    ];
+
+    // What a services drawing is read against.
+    private static readonly string[] Background =
+        ["0", "A-WALL", "A-DOOR", "A-GLAZ", "A-COLS", "S-COLS", "A-GRID", "A-GRID-IDEN", "A-ROOM", "A-STRS", "A-LIFT",
+            "A-ANNO-TEXT", "A-ANNO-TTLB", "A-LEVL"];
+    private static readonly string[] Site =
+        ["0", "A-WALL", "A-ROOF", "A-GRID", "A-GRID-IDEN", "A-ANNO-TEXT", "A-ANNO-DIMS", "A-ANNO-TTLB", "A-LEVL"];
+
+    public static bool Shows(string tab, string layer)
+    {
+        bool In(string[] names) => names.Contains(layer, StringComparer.OrdinalIgnoreCase);
+        bool Starts(string prefix) => layer.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+        return tab switch
+        {
+            // Layers from elsewhere that are not a services or site layer are part of the working drawing.
+            "Working" => !Starts("E-") && !Starts("P-") && !Starts("M-") && !Starts("L-") && !Starts("C-"),
+            "Electrical" => In(Background) || Starts("E-") || Starts("M-"),
+            "Plumbing" => In(Background) || Starts("P-"),
+            "Site" => In(Site) || Starts("L-") || Starts("C-"),
+            _ => true
+        };
+    }
+
+    public static void Open(Drawing drawing, DisciplineTab tab)
+    {
+        drawing.Tab = tab.Name;
+        if (tab.Layer.Length == 0) return;
+        var standard = LayerMap.Standard.First(l => l.Name == tab.Layer);
+        if (drawing.Layers.All(l => !l.Name.Equals(tab.Layer, StringComparison.OrdinalIgnoreCase))) drawing.SetLayer(standard);
+        drawing.CurrentLayer = tab.Layer;
+    }
+}
+
+/// <summary>A level as entered: its earlier name when it is being renamed, its name and its height.</summary>
+public sealed record LevelEntry(string? Was, string Name, double Elevation);
+
+/// <summary>
+/// The floors, sections and elevations of a project, each drawn in a space of its own. A name with Section or Elevation
+/// in it is a view; the others are floors, whose lines are drawn across every view.
+/// </summary>
+public static class Levels
+{
+    public const string Layer = "A-LEVL";
+
+    public static bool IsView(string name) =>
+        name.Contains("Section", StringComparison.OrdinalIgnoreCase) || name.Contains("Elevation", StringComparison.OrdinalIgnoreCase);
+
+    private static bool Same(string a, string b) => a.Equals(b, StringComparison.OrdinalIgnoreCase);
+
+    public static void Check(string name)
+    {
+        if (name.Length is 0 or > 24 || name.Any(c => char.IsWhiteSpace(c) || c == '|') || name == "*" || Same(name, "Off"))
+            throw new InvalidOperationException("A level name is one word of up to 24 characters.");
+    }
+
+    public static void Add(Drawing drawing, string name, double elevation)
+    {
+        Check(name);
+        if (drawing.Levels.Any(l => Same(l.Name, name))) throw new InvalidOperationException($"There is a level {name} already.");
+        // The first level takes what is drawn so far; the grid belongs to every floor.
+        if (drawing.Levels.Count == 0)
+            foreach (var entity in drawing.Entities.ToArray())
+                drawing.Replace(entity with { Level = entity.Layer.Contains("GRID", StringComparison.OrdinalIgnoreCase) ? Drawing.EveryLevel : name });
+        drawing.Levels.Add(new(name, elevation));
+        if (drawing.CurrentLevel.Length == 0) drawing.CurrentLevel = name;
+    }
+
+    /// <summary>Makes the levels those listed. A level with objects on it cannot be left out.</summary>
+    public static void Define(Drawing drawing, IReadOnlyList<LevelEntry> entries)
+    {
+        foreach (var entry in entries) Check(entry.Name);
+        if (entries.GroupBy(e => e.Name, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } twice)
+            throw new InvalidOperationException($"Two levels are named {twice.Key}.");
+        var kept = entries.Where(e => e.Was is not null).ToDictionary(e => e.Was!, e => e, StringComparer.OrdinalIgnoreCase);
+        foreach (var level in drawing.Levels.Where(l => !kept.ContainsKey(l.Name)))
+            if (drawing.Entities.Any(e => Same(e.Level, level.Name) && !Same(e.Layer, Layer)))
+                throw new InvalidOperationException($"{level.Name} has objects on it. Erase them first.");
+        drawing.Entities.RemoveAll(e => Same(e.Layer, Layer));
+
+        // All renames at once, so that two levels can exchange names.
+        string Renamed(string name) => kept.TryGetValue(name, out var to) ? to.Name : name;
+        foreach (var entity in drawing.Entities.Where(e => kept.ContainsKey(e.Level)).ToArray())
+            drawing.Replace(entity with { Level = Renamed(entity.Level) });
+        var current = Renamed(drawing.CurrentLevel);
+        var traced = Renamed(drawing.TraceLevel);
+        drawing.Levels.Clear();
+        drawing.CurrentLevel = "";
+        foreach (var entry in entries)
+            if (entry.Was is null) Add(drawing, entry.Name, entry.Elevation);
+            else drawing.Levels.Add(new(entry.Name, entry.Elevation));
+        drawing.CurrentLevel = drawing.Levels.FirstOrDefault(l => Same(l.Name, current))?.Name ?? drawing.Levels.FirstOrDefault()?.Name ?? "";
+        drawing.TraceLevel = drawing.Levels.Any(l => Same(l.Name, traced)) ? traced : "";
+        Annotate(drawing);
+    }
+
+    /// <summary>Draws the line of every floor, with its name and height, in each section and elevation.</summary>
+    public static void Annotate(Drawing drawing)
+    {
+        drawing.Entities.RemoveAll(e => Same(e.Layer, Layer));
+        var floors = drawing.Levels.Where(l => !IsView(l.Name)).ToList();
+        var views = drawing.Levels.Where(l => IsView(l.Name)).ToList();
+        if (floors.Count > 0 && views.Count > 0)
+        {
+            drawing.SetLayer(drawing.Layers.FirstOrDefault(l => Same(l.Name, Layer)) ?? LayerMap.Standard.First(l => l.Name == Layer));
+            var plan = drawing.Entities.Where(e => !IsView(e.Level)).SelectMany(e => e.Curves(drawing)).SelectMany(c => Geo.Flatten([c])).ToList();
+            var metre = 1 / drawing.MetresPerUnit;
+            var (left, right) = plan.Count > 0 ? (plan.Min(p => p.X), plan.Max(p => p.X)) : (0, 15 * metre);
+            var h = drawing.TextHeight;
+            (left, right) = (left - 4 * h, Math.Max(right, left + 10 * h) + 4 * h);
+            foreach (var view in views)
+                foreach (var floor in floors)
+                {
+                    var y = floor.Elevation;
+                    var mark = new Pt(right + h, y);
+                    drawing.Add(new LineEntity(new(left, y), new(right + h * 14, y)) { Layer = Layer, Level = view.Name });
+                    drawing.Add(new PolyEntity([new(mark), new(mark + new Pt(-h / 2, h * 0.75)), new(mark + new Pt(h / 2, h * 0.75))], true)
+                        { Layer = Layer, Level = view.Name });
+                    drawing.Add(new TextEntity(new(right + h * 2, y + h * 0.5), h, 0,
+                        $"{floor.Name} {Commands.Elevation(drawing, y)}") { Layer = Layer, Level = view.Name });
+                }
+        }
+        drawing.Changed();
+    }
+}
+
+public static partial class Commands
+{
+    private static IEnumerable<Prompt> Tab(Session s)
+    {
+        var which = new Prompt(Ask.Word, "Tab to show", [.. Disciplines.Tabs.Select(t => t.Name)]);
+        yield return which;
+        if (which.Entered) yield break;
+        Disciplines.Open(s.Drawing, Disciplines.Tabs.First(t => t.Name == which.Keyword));
+        s.Selection.Clear();
+    }
+}

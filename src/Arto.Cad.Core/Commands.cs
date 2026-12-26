@@ -23,6 +23,7 @@ public static partial class Commands
         new("COLUMN", ["COL"], "[Size/Grid] point…", Column),
         new("BEAM", ["BM"], "[Width] start end…", Beam),
         new("LEVEL", ["LVL"], "New/Set/Copy/Trace/Elevation/Delete/? name", Level),
+        new("TAB", [], "All/Working/Electrical/Plumbing/Site", Tab),
         new("LEVELMARK", ["LM"], "point [value]…", LevelMark),
         new("STAIR", ["ST"], "[Rise/Width/Straight/Dogleg] corner direction", Stairs),
         new("LIBRARY", ["LIB"], "name|? [Rotate] point…", LibraryBlock),

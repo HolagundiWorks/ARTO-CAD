@@ -193,6 +193,7 @@ public static partial class Commands
             s.Drawing.Blocks.TryAdd(name, block);
             var layer = EnsureLayer(s, standard, LayerMap.Standard.FirstOrDefault(l => l.Name == standard)?.Color ?? 7);
             s.Drawing.Add(Make(at.Point) with { Layer = layer });
+            if (!s.Drawing.InTab(layer)) s.Say($"Placed on {layer}, which the {s.Drawing.Tab} tab does not show.");
         }
     }
 }

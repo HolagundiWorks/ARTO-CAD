@@ -14,14 +14,15 @@ internal sealed partial class MainWindow
     /// The window for the details that go on the title plate, a step each for the project, the drawing and the firm.
     /// Details already entered open read only, with Edit to change them.
     /// </summary>
-    private async void ProjectDetails()
+    private async void ProjectDetails(string start)
     {
         if (dialog) return;
         dialog = true;
         try
         {
             // The firm's details fill in by themselves, so they alone do not make the window read only.
-            var editing = !Project.Fields.Any(f => f.Group != "Firm" && Project.Get(session.Drawing, f.Key).Length > 0);
+            var editing = session.Drawing.Levels.Count == 0
+                && !Project.Fields.Any(f => f.Group != "Firm" && Project.Get(session.Drawing, f.Key).Length > 0);
             var boxes = new List<(TextBox Box, ProjectField Field)>();
             var steps = new List<(string Title, StackPanel Page)>();
             foreach (var group in Project.Fields.GroupBy(f => f.Group))
@@ -94,6 +95,8 @@ internal sealed partial class MainWindow
             steps[^1].Page.Children.Add(Row("Logo", block));
             await Preview();
 
+            var levels = new LevelRows(session, editing);
+            steps.Add(("Levels", levels.Page));
             var heading = TextSizes.SectionText("");
             heading.VerticalAlignment = VerticalAlignment.Center;
             var previous = new Button { Content = "Previous" };
@@ -119,11 +122,13 @@ internal sealed partial class MainWindow
             }
             previous.Click += (_, _) => Show(step - 1);
             next.Click += (_, _) => Show(step + 1);
-            Show(0);
+            Show(Math.Max(0, steps.FindIndex(s => s.Title == start)));
 
             var content = new StackPanel { Spacing = 8, Width = 420 };
             content.Children.Add(bar);
             content.Children.Add(pages);
+            var wrong = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+            content.Children.Add(wrong);
             var window = new ContentDialog
             {
                 Title = TextSizes.TitleText("Project details"), PrimaryButtonText = editing ? "Save" : "Edit",
@@ -133,13 +138,24 @@ internal sealed partial class MainWindow
             };
             window.PrimaryButtonClick += (_, args) =>
             {
-                if (editing) return;
+                if (editing)
+                {
+                    // The window stays up while the levels cannot be taken as entered.
+                    if (levels.Problem() is { } message)
+                    {
+                        args.Cancel = true;
+                        wrong.Text = message;
+                        wrong.Visibility = Visibility.Visible;
+                    }
+                    return;
+                }
                 // Edit opens the boxes and leaves the window up.
                 args.Cancel = true;
                 editing = true;
                 foreach (var (box, _) in boxes) box.IsReadOnly = false;
                 choose.IsEnabled = true;
                 remove.IsEnabled = logo is not null;
+                levels.Edit();
                 window.PrimaryButtonText = "Save";
                 window.CloseButtonText = "Cancel";
             };
@@ -147,11 +163,14 @@ internal sealed partial class MainWindow
 
             var changed = boxes.Where(b => b.Box.Text.Trim() != Project.Get(session.Drawing, b.Field.Key)).ToList();
             // One step to undo.
-            if (changed.Count > 0)
+            var entries = levels.Changed();
+            if (changed.Count > 0 || entries is not null)
                 session.Change(drawing =>
                 {
                     foreach (var (box, field) in changed) Project.Set(drawing, field.Key, box.Text);
+                    if (entries is not null) Levels.Define(drawing, entries);
                 });
+            if (entries is not null) canvas.Fit();
             if (changed.Any(b => b.Field.Group == "Firm")) KeepFirm();
             if (!logoChanged) return;
             if (logo is null) File.Delete(LogoFile);

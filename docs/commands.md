@@ -22,7 +22,7 @@ dotnet build ArtoCad.slnx
 
 | Work | Commands and short forms |
 | --- | --- |
-| Building | WALL `WA`, DOOR `DR`, WINDOW `WIN`, GRID `GR`, COLUMN `COL`, BEAM `BM`, LEVEL `LVL`, LEVELMARK `LM`, STAIR `ST`, LIBRARY `LIB` |
+| Building | TAB, WALL `WA`, DOOR `DR`, WINDOW `WIN`, GRID `GR`, COLUMN `COL`, BEAM `BM`, LEVEL `LVL`, LEVELMARK `LM`, STAIR `ST`, LIBRARY `LIB` |
 | Draw | LINE `L`, PLINE `PL`, RECTANG `REC`, CIRCLE `C`, ARC `A`, ELLIPSE `EL`, TEXT `T`, MTEXT `MT`, HATCH `H` |
 | Change | ERASE `E`, MOVE `M`, COPY `CO`, ROTATE `RO`, SCALE `SC`, MIRROR `MI`, OFFSET `O`, TRIM `TR`, EXTEND `EX`, FILLET `F`, CHAMFER `CHA`, STRETCH `S`, ARRAY `AR`, JOIN `J`, EXPLODE `X`, MATCHPROP `MA` |
 | Blocks | BLOCK `B`, INSERT `I` |
@@ -47,6 +47,17 @@ dotnet build ArtoCad.slnx
 - Each pane has a strip with its sections' icons stacked on it. The sections work as tabs, one open at a time. The pane
   opens over the drawing while the pointer is on it, or from an icon at that section, and collapses by itself. `LAYER`
   opens the layers. Selecting an object opens its properties, which stay until the selection is cleared.
+
+## Discipline tabs and level tabs
+
+- The tabs beside the menu show one discipline: All layers, Working drawing, Electrical, Plumbing or Site plan. A tab hides
+  the other layers from view and from plots; the drawing keeps them. It also picks the layer to draw on. `TAB` does the same
+  from the command line.
+- The tabs at the bottom are the floors, then the sections and elevations. Each is a space of its own.
+- Define them on the Levels step of Project details (the Levels button by the tabs), or with `LEVEL New`. A name with
+  Section or Elevation in it is a view; any other is a floor.
+- Every section and elevation shows a line for each floor with its name and height, on layer A-LEVL. The lines are redrawn
+  when the levels change, so edits to them are not kept.
 
 ## Project details and title plate
 
