@@ -32,6 +32,7 @@ public static partial class Commands
         new("LIBRARY", ["LIB"], "name|? [Rotate] point…", LibraryBlock),
         // Draw
         new("LINE", ["L"], "point point… [Close/Undo]", Line),
+        new("XLINE", ["XL"], "[Hor/Ver/Ang] point through…", XLine),
         new("PLINE", ["PL"], "point point… [Arc/Line/Close/Undo]", Polyline),
         new("RECTANG", ["REC", "RECTANGLE"], "corner corner (@width,height)", Rectangle),
         new("CIRCLE", ["C"], "centre radius [Diameter]", CircleCommand),
@@ -83,6 +84,7 @@ public static partial class Commands
         new("LAYMAP", ["LAYTRANS"], "[Suggest/Auto/Map source standard] puts other layers on the standard set", LayerMapping),
         new("UNITS", ["UN"], "mm|cm|m|in|ft", Units),
         new("TEXTSIZE", [], "height", TextSize),
+        new("SIZING", ["SZ"], "end end Compact/Cozy/Regular", Sizing),
         new("LTSCALE", ["LTS"], "factor for dashes and gaps", LineTypeScale),
         // Session
         new("UNDO", ["U"], "", s => Do(() => { if (!s.Undo()) s.Say("Nothing to undo."); })),

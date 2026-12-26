@@ -24,7 +24,7 @@ public static class Plot
         if (!Papers.TryGetValue(settings.Paper, out var paper)) throw new ArgumentException("Choose A4, A3, A2, A1 or A0.");
         var points = settings.First is { } a && settings.Second is { } b
             ? [a, b]
-            : drawing.Entities.Where(drawing.Visible).SelectMany(e => Extent(drawing, e)).ToList();
+            : drawing.Entities.Where(e => drawing.Visible(e) && e is not XLineEntity).SelectMany(e => Extent(drawing, e)).ToList();
         if (points.Count == 0) throw new InvalidOperationException("There is nothing to plot.");
         double left = points.Min(p => p.X), right = points.Max(p => p.X), bottom = points.Min(p => p.Y), top = points.Max(p => p.Y);
         var (width, height) = (Math.Max(right - left, 1e-9), Math.Max(top - bottom, 1e-9));

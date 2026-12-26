@@ -143,7 +143,7 @@ public static class Levels
         if (floors.Count > 0 && views.Count > 0)
         {
             drawing.SetLayer(drawing.Layers.FirstOrDefault(l => Same(l.Name, Layer)) ?? LayerMap.Standard.First(l => l.Name == Layer));
-            var plan = drawing.Entities.Where(e => !IsView(e.Level)).SelectMany(e => e.Curves(drawing)).SelectMany(c => Geo.Flatten([c])).ToList();
+            var plan = drawing.Entities.Where(e => !IsView(e.Level) && e is not XLineEntity).SelectMany(e => e.Curves(drawing)).SelectMany(c => Geo.Flatten([c])).ToList();
             var metre = 1 / drawing.MetresPerUnit;
             var (left, right) = plan.Count > 0 ? (plan.Min(p => p.X), plan.Max(p => p.X)) : (0, 15 * metre);
             var h = drawing.TextHeight;

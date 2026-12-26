@@ -115,6 +115,11 @@ public static class Edit
     /// <summary>A copy at <paramref name="distance"/> on the side of <paramref name="side"/>.</summary>
     public static Entity Offset(Drawing drawing, Entity source, double distance, Pt side)
     {
+        if (source is XLineEntity guide)
+        {
+            var normal = Pt.Polar(guide.Angle, 1).Left;
+            return guide with { Id = 0, At = guide.At + normal * (Pt.Cross(Pt.Polar(guide.Angle, 1), side - guide.At) < 0 ? -distance : distance) };
+        }
         if (PathOf(source, drawing) is not var (curves, closed)) throw new InvalidOperationException("That object cannot be offset.");
         var near = curves.MinBy(c => c.DistanceTo(side))!;
         var onLeft = near is ArcCurve arc

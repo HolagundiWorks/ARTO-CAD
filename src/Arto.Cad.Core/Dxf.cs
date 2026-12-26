@@ -109,6 +109,10 @@ public static partial class Dxf
                 case LineEntity line:
                     Pair(0, "LINE"); Pair(8, line.Layer); Point(line.A); Point(line.B, 11);
                     break;
+                case XLineEntity guide:
+                    Pair(0, "LINE"); Pair(8, guide.Layer);
+                    Point(guide.At - Pt.Polar(guide.Angle, guide.Reach)); Point(guide.At + Pt.Polar(guide.Angle, guide.Reach), 11);
+                    break;
                 case CircleEntity circle:
                     Pair(0, "CIRCLE"); Pair(8, circle.Layer); Point(circle.Center); Pair(40, circle.Radius);
                     break;
@@ -149,6 +153,8 @@ public static partial class Dxf
             var lines = new List<string>();
             if (entity is DimEntity d)
                 lines.Add(string.Create(Invariant, $"DIM|{d.Mode}|{d.Height:R}|{d.A.X:R}|{d.A.Y:R}|{d.B.X:R}|{d.B.Y:R}|{d.Line.X:R}|{d.Line.Y:R}"));
+            if (entity is XLineEntity x)
+                lines.Add(string.Create(Invariant, $"XLINE|{x.At.X:R}|{x.At.Y:R}|{x.Angle:R}|{x.Reach:R}"));
             if (entity is HatchEntity h)
             {
                 lines.Add(string.Create(Invariant, $"HATCH|{h.Pattern}|{h.Spacing:R}|{h.Angle:R}"));
@@ -364,12 +370,15 @@ public static partial class Dxf
             var oval = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["ELLIPSE", _, _, _, _, _, _, _]);
             var radial = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["RADIAL", _, _, _, _, _, _, _]);
             var turned = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["ANGLE", _, _, _, _, _, _, _, _, _]);
+            var guide = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["XLINE", _, _, _, _]);
             var flipped = record.Number(230, 1) < 0;
             if (Math.Abs(record.Number(210)) > 1e-9 || Math.Abs(record.Number(220)) > 1e-9) { skipped++; return null; }
             Entity? entity = null;
             if (dim is not null)
                 entity = new DimEntity(new(Parse(dim[3]), Parse(dim[4])), new(Parse(dim[5]), Parse(dim[6])),
                     new(Parse(dim[7]), Parse(dim[8])), dim[1], Parse(dim[2]));
+            else if (guide is not null)
+                entity = new XLineEntity(new(Parse(guide[1]), Parse(guide[2])), Parse(guide[3]), Parse(guide[4]));
             else if (leader is not null)
             {
                 if (Points() is { Length: > 1 } path) entity = new LeaderEntity(path, Words(), Parse(leader[1]));

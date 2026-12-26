@@ -123,7 +123,7 @@ public static partial class Commands
             if (source.Entered) yield break;
             var side = new Prompt(Ask.Point, "Specify point on side to offset")
             {
-                Preview = p => Edit.PathOf(source.Object!, s.Drawing) is null ? [] : [Edit.Offset(s.Drawing, source.Object!, distance.Value, p)]
+                Preview = p => source.Object is not XLineEntity && Edit.PathOf(source.Object!, s.Drawing) is null ? [] : [Edit.Offset(s.Drawing, source.Object!, distance.Value, p)]
             };
             yield return side;
             if (side.Entered) yield break;

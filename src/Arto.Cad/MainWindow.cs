@@ -140,16 +140,17 @@ internal sealed partial class MainWindow : Window
         root.ColumnDefinitions.Add(new() { Width = new(AutoPane.Strip) });
         leftHost = new(leftPane, leftPane.Sections, true);
         rightHost = new(rightPane, rightPane.Sections, false);
-        var menu = new Grid { ColumnSpacing = 12 };
-        menu.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-        menu.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
+        // The menu bar, and under it the discipline tabs.
+        var menu = new Grid();
+        menu.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        menu.RowDefinitions.Add(new() { Height = GridLength.Auto });
         menu.Children.Add(Menu());
         var tabs = new ScrollViewer
         {
             Content = disciplineTabs, HorizontalScrollMode = ScrollMode.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            VerticalScrollMode = ScrollMode.Disabled, VerticalAlignment = VerticalAlignment.Bottom, Margin = new(0, 4, 0, 0)
+            VerticalScrollMode = ScrollMode.Disabled, VerticalAlignment = VerticalAlignment.Bottom, Margin = new(32, 4, 0, 0)
         };
-        Grid.SetColumn(tabs, 1);
+        Grid.SetRow(tabs, 1);
         menu.Children.Add(tabs);
         // The same quiet strip as under the drawing, with the tabs standing on the drawing's upper edge.
         var head = Shelf("0");

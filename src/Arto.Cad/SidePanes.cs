@@ -96,7 +96,7 @@ internal sealed partial class LeftPane : UserControl
         {
             ("wall", "Wall", "WALL"), ("door", "Door", "DOOR"), ("window", "Window", "WINDOW"), ("column", "Column", "COLUMN"),
             ("beam", "Beam", "BEAM"), ("lintel", "Lintel", "LINTEL"), ("grid", "Grid", "GRID"), ("stair", "Stair", "STAIR"), ("levels", "Levels", "LEVEL"),
-            ("levelmark", "Level mark", "LEVELMARK")
+            ("levelmark", "Level mark", "LEVELMARK"), ("cross", "X line", "XLINE")
         };
         var stack = new StackPanel { Spacing = 4, Padding = new(4) };
         Sections =
@@ -108,7 +108,8 @@ internal sealed partial class LeftPane : UserControl
                 Pane.Tools(elements.Select(e => (e.Icon, e.Text, (Action)(() => command([e.Command]))))), false)),
             new("annotation", "Annotation", Pane.Section("annotation", "Annotation",
                 Pane.Tools(Commands.Annotations.Select(k => ("annotation", Spaced().Replace(k, " "),
-                    (Action)(() => command(["ANNOTATE", k]))))), false))
+                    (Action)(() => command(["ANNOTATE", k]))))
+                    .Prepend(("weights", "Size text", () => command(["SIZING"])))), false))
         ];
         foreach (var section in Sections) stack.Children.Add(section.Body);
         Content = Pane.Edge(new ScrollViewer { Content = stack }, "0,0,1,0");

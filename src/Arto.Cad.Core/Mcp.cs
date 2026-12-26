@@ -129,7 +129,7 @@ public sealed class Mcp(Func<Session> session, SkiaSharp.SKTypeface? font = null
         switch (tool)
         {
             case "get_drawing":
-                var points = drawing.Entities.SelectMany(e => Geo.Flatten(e.Curves(drawing))).ToList();
+                var points = drawing.Entities.Where(e => e is not XLineEntity).SelectMany(e => Geo.Flatten(e.Curves(drawing))).ToList();
                 return Content(JsonSerializer.Serialize(new
                 {
                     units = drawing.Units, textHeight = drawing.TextHeight, currentLayer = drawing.CurrentLayer,

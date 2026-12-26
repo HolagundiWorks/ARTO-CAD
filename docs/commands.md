@@ -61,6 +61,10 @@ dotnet build ArtoCad.slnx
 - Under a discipline tab the right pane offers only that discipline's blocks and layers: Working drawing has doors,
   windows, furniture, interior, sanitary, people and elevation blocks; Electrical has electrical and air conditioning;
   Plumbing has plumbing; Site plan has landscape and vehicles; Structural has none, since the frame is drawn.
+- `XLINE` (`XL`) draws construction lines through a point, horizontal, vertical or at an angle. They can be snapped to
+  and offset, and do not count towards the drawing's extents.
+- **Size text** (`SIZING`, `SZ`) asks for the two ends of the drawing and Compact, Cozy or Regular, and resizes all
+  text, dimensions and symbols to read at 1.8, 2.5 or 3.5 mm when that area is printed on A3.
 - **Annotation** (left pane, or `ANNOTATE`, `AN`) places view and elevation marks, section callouts and section lines,
   level and spot marks, north points, room tags, drawing titles, slope, step and fall arrows, break lines, door and
   window tags, detail and enlargement marks, notes, access arrows and roof slopes. Each is one block, sized from the

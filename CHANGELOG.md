@@ -42,3 +42,4 @@
 - ANNOTATE places 22 kinds of drawing symbols, from view marks and north points to notes and roof slopes; the app icon is black on white.
 - An open side pane no longer covers the level tabs.
 - The app icon is the black mark alone, with no background.
+- XLINE draws construction lines, SIZING sizes text and dimensions for printing (Compact, Cozy, Regular), and the discipline tabs have a row under the menu.
