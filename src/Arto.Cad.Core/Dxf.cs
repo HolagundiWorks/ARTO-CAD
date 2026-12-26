@@ -153,6 +153,10 @@ public static partial class Dxf
             }
             if (entity is EllipseEntity e)
                 lines.Add(string.Create(Invariant, $"ELLIPSE|{e.Center.X:R}|{e.Center.Y:R}|{e.Major.X:R}|{e.Major.Y:R}|{e.Ratio:R}|{e.From:R}|{e.Sweep:R}"));
+            if (entity is RadialDimEntity r)
+                lines.Add(string.Create(Invariant, $"RADIAL|{r.Height:R}|{r.Center.X:R}|{r.Center.Y:R}|{r.Radius:R}|{r.Line.X:R}|{r.Line.Y:R}|{(r.Diameter ? 1 : 0)}"));
+            if (entity is AngleDimEntity g)
+                lines.Add(string.Create(Invariant, $"ANGLE|{g.Height:R}|{g.Center.X:R}|{g.Center.Y:R}|{g.A.X:R}|{g.A.Y:R}|{g.B.X:R}|{g.B.Y:R}|{g.Line.X:R}|{g.Line.Y:R}"));
             if (entity is LeaderEntity leader)
             {
                 lines.Add(string.Create(Invariant, $"LEADER|{leader.Height:R}"));
@@ -172,7 +176,7 @@ public static partial class Dxf
         }
     }
 
-    [GeneratedRegex(@"^ARTO_(DIMENSION|DIM|HATCH|MTEXT|LEADER|ELLIPSE)_\d+$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^ARTO_(DIMENSION|DIM|HATCH|MTEXT|LEADER|ELLIPSE|RADIAL|ANGLE)_\d+$", RegexOptions.IgnoreCase)]
     private static partial Regex Made();
 
     /// <summary>Another program's ellipse: its end angles are already the ellipse's own, counter-clockwise.</summary>
@@ -335,6 +339,8 @@ public static partial class Dxf
             Pt[] Points() => own.Select(l => l.Split('|')).Where(f => f is ["P", _, _]).Select(f => new Pt(Parse(f[1]), Parse(f[2]))).ToArray();
             var leader = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["LEADER", _]);
             var oval = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["ELLIPSE", _, _, _, _, _, _, _]);
+            var radial = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["RADIAL", _, _, _, _, _, _, _]);
+            var turned = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["ANGLE", _, _, _, _, _, _, _, _, _]);
             var flipped = record.Number(230, 1) < 0;
             if (Math.Abs(record.Number(210)) > 1e-9 || Math.Abs(record.Number(220)) > 1e-9) { skipped++; return null; }
             Entity? entity = null;
@@ -348,6 +354,12 @@ public static partial class Dxf
             else if (oval is not null)
                 entity = new EllipseEntity(new(Parse(oval[1]), Parse(oval[2])), new(Parse(oval[3]), Parse(oval[4])), Parse(oval[5]),
                     Parse(oval[6]), Parse(oval[7]));
+            else if (radial is not null)
+                entity = new RadialDimEntity(new(Parse(radial[2]), Parse(radial[3])), Parse(radial[4]), new(Parse(radial[5]), Parse(radial[6])),
+                    radial[7] == "1", Parse(radial[1]));
+            else if (turned is not null)
+                entity = new AngleDimEntity(new(Parse(turned[2]), Parse(turned[3])), new(Parse(turned[4]), Parse(turned[5])),
+                    new(Parse(turned[6]), Parse(turned[7])), new(Parse(turned[8]), Parse(turned[9])), Parse(turned[1]));
             else if (mtext is not null)
                 entity = new MTextEntity(new(Parse(mtext[4]), Parse(mtext[5])), Parse(mtext[1]), Parse(mtext[2]), Parse(mtext[3]), Words());
             else if (hatch is not null)

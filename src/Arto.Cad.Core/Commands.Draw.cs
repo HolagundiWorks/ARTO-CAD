@@ -249,6 +249,63 @@ public static partial class Commands
         }
     }
 
+    private static IEnumerable<Prompt> RadialDimension(Session s, bool diameter)
+    {
+        var pick = new Prompt(Ask.Object, "Select a circle or arc");
+        yield return pick;
+        if (pick.Entered) yield break;
+        var (centre, radius) = pick.Object switch
+        {
+            CircleEntity c => (c.Center, c.Radius),
+            ArcEntity a => (a.Center, a.Radius),
+            _ => throw new ArgumentException("Select a circle or arc.")
+        };
+        RadialDimEntity Make(Pt line) => new(centre, radius, line, diameter, s.Drawing.TextHeight) { Layer = LayerFor(s, "A-ANNO-DIMS") };
+        var at = new Prompt(Ask.Point, "Specify where to write the value") { Preview = p => [Make(p)] };
+        yield return at;
+        if (at.Entered) yield break;
+        var made = (RadialDimEntity)s.Drawing.Add(Make(at.Point));
+        s.Say($"Dimension text = {s.Drawing.Format(made.Value)}");
+    }
+
+    private static IEnumerable<Prompt> AngleDimension(Session s)
+    {
+        var first = new Prompt(Ask.Object, "Select first line", "Vertex");
+        yield return first;
+        if (first.Entered) yield break;
+        Pt centre, a, b;
+        if (first.Keyword == "Vertex")
+        {
+            var vertex = new Prompt(Ask.Point, "Specify angle vertex");
+            yield return vertex;
+            if (vertex.Entered) yield break;
+            var one = new Prompt(Ask.Point, "Specify first angle end point") { From = vertex.Point, Preview = p => [new LineEntity(vertex.Point, p)] };
+            yield return one;
+            if (one.Entered) yield break;
+            var two = new Prompt(Ask.Point, "Specify second angle end point") { From = vertex.Point, Preview = p => [new LineEntity(vertex.Point, p)] };
+            yield return two;
+            if (two.Entered) yield break;
+            (centre, a, b) = (vertex.Point, one.Point, two.Point);
+        }
+        else
+        {
+            var second = new Prompt(Ask.Object, "Select second line");
+            yield return second;
+            if (second.Entered) yield break;
+            if (first.Object is not LineEntity one || second.Object is not LineEntity two || one.Id == two.Id)
+                throw new ArgumentException("Select two different lines.");
+            (centre, a, b) = Edit.Corner(one, first.Point, two, second.Point);
+        }
+        if (centre.DistanceTo(a) <= Geo.Eps || centre.DistanceTo(b) <= Geo.Eps) throw new ArgumentException("The angle needs two directions.");
+        AngleDimEntity Make(Pt line) => new(centre, a, b, line, s.Drawing.TextHeight) { Layer = LayerFor(s, "A-ANNO-DIMS") };
+        var at = new Prompt(Ask.Point, "Specify dimension arc location") { Preview = p => centre.DistanceTo(p) > Geo.Eps ? [Make(p)] : [] };
+        yield return at;
+        if (at.Entered) yield break;
+        if (centre.DistanceTo(at.Point) <= Geo.Eps) throw new ArgumentException("Place the arc away from the vertex.");
+        var made = (AngleDimEntity)s.Drawing.Add(Make(at.Point));
+        s.Say(FormattableString.Invariant($"Dimension text = {made.Degrees:0.##}°"));
+    }
+
     private static IEnumerable<Prompt> Leader(Session s)
     {
         var tip = new Prompt(Ask.Point, "Specify arrow point");

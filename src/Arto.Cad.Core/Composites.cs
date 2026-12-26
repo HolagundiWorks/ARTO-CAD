@@ -64,6 +64,91 @@ public sealed record EllipseEntity(Pt Center, Pt Major, double Ratio, double Fro
     public override string Kind => "ELLIPSE";
 }
 
+/// <summary>A radius or diameter dimension of a circle or arc; <see cref="Line"/> is where its value is written.</summary>
+public sealed record RadialDimEntity(Pt Center, double Radius, Pt Line, bool Diameter, double Height) : Entity, IAnnotation
+{
+    public double Value => Diameter ? Radius * 2 : Radius;
+
+    public IEnumerable<Entity> Parts(Drawing drawing)
+    {
+        var out_ = (Line - Center).Length > Geo.Eps ? (Line - Center).Unit : new Pt(1, 0);
+        var on = Center + out_ * Radius;
+        var start = Diameter ? Center - out_ * Radius : Center;
+        yield return new LineEntity(start, Center.DistanceTo(Line) > Radius ? Line : on) { Layer = Layer };
+        foreach (var line in Arrow.At(on, out_, Height)) yield return line with { Layer = Layer };
+        if (Diameter)
+            foreach (var line in Arrow.At(start, out_ * -1, Height)) yield return line with { Layer = Layer };
+        var angle = Written.Upright(out_.Angle);
+        yield return new TextEntity(Line + Pt.Polar(angle, 1).Left * (Height * 0.3), Height, angle,
+            (Diameter ? "Ø" : "R") + drawing.Format(Value), 1) { Layer = Layer };
+    }
+
+    public override IEnumerable<Curve> Curves(Drawing drawing) =>
+        Parts(drawing).Where(p => p is LineEntity).SelectMany(p => p.Curves(drawing));
+    public override Entity Apply(Xf xf) =>
+        this with { Center = xf.Apply(Center), Radius = Radius * xf.Factor, Line = xf.Apply(Line), Height = Height * xf.Factor };
+    public override Entity Stretch(Func<Pt, bool> inside, Pt by) =>
+        this with { Center = inside(Center) ? Center + by : Center, Line = inside(Line) ? Line + by : Line };
+    public override IEnumerable<(string Kind, Pt Point)> Snaps(Drawing drawing) => [("center", Center)];
+    public override string Kind => "RADIAL";
+}
+
+/// <summary>
+/// The angle at <see cref="Center"/> between the directions of <see cref="A"/> and <see cref="B"/>; <see cref="Line"/> is a
+/// point on the dimension arc and chooses which of the two angles is measured.
+/// </summary>
+public sealed record AngleDimEntity(Pt Center, Pt A, Pt B, Pt Line, double Height) : Entity, IAnnotation
+{
+    /// <summary>The dimension arc, counter-clockwise, in radians.</summary>
+    public (double From, double Sweep) Arc()
+    {
+        var (a, b) = ((A - Center).Angle, (B - Center).Angle);
+        var sweep = Geo.Positive(b - a);
+        return Geo.Positive((Line - Center).Angle - a) <= sweep ? (a, sweep) : (b, Math.Tau - sweep);
+    }
+
+    public double Degrees => Arc().Sweep * 180 / Math.PI;
+
+    public IEnumerable<Entity> Parts(Drawing drawing)
+    {
+        var (from, sweep) = Arc();
+        var radius = Center.DistanceTo(Line);
+        // Extension lines only where the arc stands beyond the object.
+        foreach (var point in new[] { A, B })
+            if (Center.DistanceTo(point) < radius)
+                yield return new LineEntity(point, Center + (point - Center).Unit * (radius + Height / 2)) { Layer = Layer };
+        yield return new ArcEntity(Center, radius, from, sweep) { Layer = Layer };
+        var (first, last) = (Center + Pt.Polar(from, radius), Center + Pt.Polar(from + sweep, radius));
+        foreach (var line in Arrow.At(first, Pt.Polar(from - Math.PI / 2, 1), Height)) yield return line with { Layer = Layer };
+        foreach (var line in Arrow.At(last, Pt.Polar(from + sweep + Math.PI / 2, 1), Height)) yield return line with { Layer = Layer };
+        var middle = from + sweep / 2;
+        var angle = Written.Upright(middle - Math.PI / 2);
+        // Above the arc as the words are read.
+        var outward = Pt.Dot(Pt.Polar(angle, 1).Left, Pt.Polar(middle, 1)) > 0;
+        yield return new TextEntity(Center + Pt.Polar(middle, radius + Height * (outward ? 0.3 : 1.3)), Height, angle,
+            FormattableString.Invariant($"{Degrees:0.##}°"), 1) { Layer = Layer };
+    }
+
+    public override IEnumerable<Curve> Curves(Drawing drawing) =>
+        Parts(drawing).Where(p => p is LineEntity or ArcEntity).SelectMany(p => p.Curves(drawing));
+    public override Entity Apply(Xf xf) =>
+        this with { Center = xf.Apply(Center), A = xf.Apply(A), B = xf.Apply(B), Line = xf.Apply(Line), Height = Height * xf.Factor };
+    public override Entity Stretch(Func<Pt, bool> inside, Pt by) => this with
+    {
+        Center = inside(Center) ? Center + by : Center, A = inside(A) ? A + by : A, B = inside(B) ? B + by : B,
+        Line = inside(Line) ? Line + by : Line
+    };
+    public override IEnumerable<(string Kind, Pt Point)> Snaps(Drawing drawing) => [("end", A), ("end", B)];
+    public override string Kind => "ANGLE";
+}
+
+internal static class Written
+{
+    /// <summary>The same direction, turned if need be so that writing along it reads from the bottom or the right.</summary>
+    public static double Upright(double angle) =>
+        Math.Cos(angle) < -1e-6 || Math.Abs(Math.Cos(angle)) <= 1e-6 && Math.Sin(angle) < 0 ? angle + Math.PI : angle;
+}
+
 /// <summary>A note with an arrow: <see cref="Points"/> run from the arrow's tip to where the note starts.</summary>
 public sealed record LeaderEntity(IReadOnlyList<Pt> Points, string Text, double Height) : Entity, IAnnotation
 {

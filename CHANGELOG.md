@@ -10,3 +10,4 @@
 - Multi-line text with `MTEXT`, wrapped to a width. Paragraphs from DXF and DWG keep their lines.
 - Leaders with `LEADER`: an arrow and a note of one or more lines.
 - Ellipses with `ELLIPSE`, kept as ellipses through DXF and DWG, with exact area in the takeoff.
+- Radius, diameter and angle dimensions: `DIMRADIUS`, `DIMDIAMETER`, `DIMANGULAR`.

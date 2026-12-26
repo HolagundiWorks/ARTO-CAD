@@ -30,6 +30,7 @@ public sealed class Mcp(Func<Session> session, SkiaSharp.SKTypeface? font = null
           BLOCK DOOR900 0,0 #21,#22     (name, base point, objects)
           INSERT DOOR900 2000,0 1 90
           DIMLINEAR 0,0 6000,0 3000,-600
+          DIMRADIUS #15 2000,2000   (also DIMDIAMETER; DIMANGULAR #16@500,0 #17@0,500 800,800 or DIMANGULAR V vertex point point arc-point)
           HATCH BRICK 75 3000,2000   (pattern, spacing, a point inside a closed region)
           HATCH CONCRETE 100 Select #12
           -LAYER is not needed in a script: LAYER Set, New, ON, OFF, Color, Ltype, LWeight, LOck, Unlock.
@@ -177,6 +178,8 @@ public sealed class Mcp(Func<Session> session, SkiaSharp.SKTypeface? font = null
                 LeaderEntity le => new { points = le.Points.Take(20).Select(P), text = le.Text },
                 InsertEntity i => new { block = i.Block, at = P(i.At), scale = i.ScaleX, rotationDeg = i.Rotation * 180 / Math.PI },
                 DimEntity d => new { from = P(d.A), to = P(d.B), value = drawing.Format(d.Value) },
+                RadialDimEntity rd => new { center = P(rd.Center), diameter = rd.Diameter, value = drawing.Format(rd.Value) },
+                AngleDimEntity ad => new { vertex = P(ad.Center), degrees = ad.Degrees },
                 HatchEntity h => new { pattern = h.Pattern, points = h.Outline.Take(20).Select(P) },
                 _ => new { }
             };
