@@ -26,6 +26,20 @@ public sealed class ViewTests
     }
 
     [Fact]
+    public void Each_tab_offers_its_own_blocks_and_lists_its_own_layers()
+    {
+        var drawing = Run("TAB Structural").Drawing;
+        Assert.Subset(drawing.Layers.Select(l => l.Name).ToHashSet(), new HashSet<string> { "S-COLS", "S-BEAM", "S-LINT" });
+        Assert.False(Disciplines.Offers("Structural", "FURN"));
+        Assert.True(Disciplines.Offers("Plumbing", "PLMB"));
+        Assert.False(Disciplines.Offers("Electrical", "DOOR"));
+        // Every group offered on a tab is placed on a layer that tab shows.
+        foreach (var tab in Disciplines.Tabs)
+            foreach (var (group, value) in Library.Groups)
+                if (Disciplines.Offers(tab.Name, group)) Assert.True(Disciplines.Shows(tab.Name, value.Layer), $"{tab.Name} {group}");
+    }
+
+    [Fact]
     public void Another_floor_and_another_discipline_show_underneath()
     {
         var session = Run("LINE 0,0 1000,0", "", "LEVEL New Ground 0", "LEVEL New First 3000", "TAB Plumbing", "LINE 0,0 0,500", "",

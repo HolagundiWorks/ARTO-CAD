@@ -46,6 +46,8 @@ internal sealed partial class AutoPane : UserControl
                 foreach (var other in sections)
                     if (other != section) other.Body.IsExpanded = false;
             });
+            // A section that is hidden has no tab.
+            section.Body.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => button.Visibility = section.Body.Visibility);
             strip.Children.Add(button);
         }
         var edge = (Border)Microsoft.UI.Xaml.Markup.XamlReader.Load($"""

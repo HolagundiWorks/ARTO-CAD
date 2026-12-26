@@ -202,12 +202,16 @@ internal sealed partial class RightPane : UserControl
 {
     private readonly LayerPanel layers;
     private readonly List<PaneSection> sections = [];
+    private readonly Session session;
+    private readonly List<Action> offer = [];
+    private string tab = "";
 
     public IReadOnlyList<PaneSection> Sections => sections;
 
     public RightPane(Session session, Action<string[]> command)
     {
         FontSize = TextSizes.Body;
+        this.session = session;
         layers = new(session, command);
         var stack = new StackPanel { Spacing = 4, Padding = new(4) };
         sections.Add(new("layers", "Layers", Pane.Section("layers", "Layers", layers, true)));
@@ -223,15 +227,25 @@ internal sealed partial class RightPane : UserControl
         {
             var list = new StackPanel();
             var section = Pane.Section(icon, title, list, false);
-            // The list is made when the section is first opened.
-            section.RegisterPropertyChangedCallback(Expander.IsExpandedProperty, (_, _) =>
+            // The list is made when the section is opened, with the groups the discipline tab offers.
+            void Fill()
             {
                 if (!section.IsExpanded || list.Children.Count > 0) return;
-                foreach (var group in groups)
+                foreach (var group in groups.Where(g => Disciplines.Offers(session.Drawing.Tab, g)))
                 {
                     if (groups.Length > 1) list.Children.Add(new TextBlock { Text = Library.Groups[group].Title, Margin = new(0, 4, 0, 4), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
                     list.Children.Add(Symbols(Library.Names.Where(n => Library.Group(n) == group), command));
                 }
+            }
+            section.RegisterPropertyChangedCallback(Expander.IsExpandedProperty, (_, _) => Fill());
+            offer.Add(() =>
+            {
+                var offered = groups.Any(g => Disciplines.Offers(session.Drawing.Tab, g));
+                // The layers take the place of an open section that goes.
+                if (!offered && section.IsExpanded) { section.IsExpanded = false; sections[0].Body.IsExpanded = true; }
+                section.Visibility = offered ? Visibility.Visible : Visibility.Collapsed;
+                list.Children.Clear();
+                Fill();
             });
             sections.Add(new(icon, title, section));
         }
@@ -239,7 +253,15 @@ internal sealed partial class RightPane : UserControl
         Content = Pane.Edge(new ScrollViewer { Content = stack }, "1,0,0,0");
     }
 
-    public void Refresh() => layers.Refresh();
+    public void Refresh()
+    {
+        if (tab != session.Drawing.Tab)
+        {
+            tab = session.Drawing.Tab;
+            foreach (var show in offer) show();
+        }
+        layers.Refresh();
+    }
 
     private static readonly Dictionary<string, byte[]> Previews = [];
 

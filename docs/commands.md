@@ -58,6 +58,9 @@ dotnet build ArtoCad.slnx
 - **Trace** turns on and off showing another floor, another discipline, or both, faded under what you are drawing. Choose
   which with a right-click on the drawing; the first time, the button takes the floor below. It can be snapped to but not
   changed. `LEVEL Trace` and `TRACE` do the same. While a command runs, a right-click is Enter.
+- Under a discipline tab the right pane offers only that discipline's blocks and layers: Working drawing has doors,
+  windows, furniture, interior, sanitary, people and elevation blocks; Electrical has electrical and air conditioning;
+  Plumbing has plumbing; Site plan has landscape and vehicles; Structural has none, since the frame is drawn.
 - The tabs along the bottom of the drawing are the floors, then the sections and elevations. Each is a space of its own.
 - A new drawing offers Ground, Section-A and North-Elevation; choosing a section or elevation defines all three.
 - Name, add and remove them on the Levels step of Project details (the Edit levels button by the tabs), or with `LEVEL New`. A name with

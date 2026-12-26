@@ -30,7 +30,8 @@ public static class Disciplines
         return tab switch
         {
             // Layers from elsewhere that are not a services or site layer are part of the working drawing.
-            "Working" => !Starts("E-") && !Starts("P-") && !Starts("M-") && !Starts("L-") && !Starts("C-"),
+            // With the sanitary fittings, which a working drawing is read with.
+            "Working" => In(["P-FIXT"]) || !Starts("E-") && !Starts("P-") && !Starts("M-") && !Starts("L-") && !Starts("C-"),
             "Electrical" => In(Background) || Starts("E-") || Starts("M-"),
             "Plumbing" => In(Background) || Starts("P-"),
             "Structural" => In(Frame) || Starts("S-"),
@@ -39,13 +40,34 @@ public static class Disciplines
         };
     }
 
+    /// <summary>Whether a tab offers the blocks of a library group, such as PLMB.</summary>
+    public static bool Offers(string tab, string group) => tab switch
+    {
+        "Working" => group is "DOOR" or "WIND" or "FURN" or "INTR" or "PLMB" or "PEOP" or "ELVN",
+        "Electrical" => group is "ELEC" or "HVAC",
+        "Plumbing" => group is "PLMB",
+        // The frame is drawn, not placed.
+        "Structural" => false,
+        "Site" => group is "TREE" or "PALM" or "SHRB" or "PERN" or "LAND" or "VEHC",
+        _ => true
+    };
+
+    // The layers a discipline draws on, listed when its tab is opened.
+    private static readonly Dictionary<string, string[]> Own = new()
+    {
+        ["Working"] = ["A-WALL", "A-DOOR", "A-GLAZ", "A-FURN", "A-ANNO-TEXT", "A-ANNO-DIMS"],
+        ["Electrical"] = ["E-LITE", "E-POWR"], ["Plumbing"] = ["P-FIXT", "P-PIPE"],
+        ["Structural"] = ["S-COLS", "S-BEAM", "S-FOOT", "S-LINT"], ["Site"] = ["L-SITE", "C-PROP"]
+    };
+
     public static void Open(Drawing drawing, DisciplineTab tab)
     {
         drawing.Tab = tab.Name;
         if (tab.Layer.Length == 0) return;
-        var standard = LayerMap.Standard.First(l => l.Name == tab.Layer);
         // Looking at a tab is not a change to be saved.
-        if (drawing.Layers.All(l => !l.Name.Equals(tab.Layer, StringComparison.OrdinalIgnoreCase))) drawing.Layers.Add(standard);
+        foreach (var name in Own[tab.Name])
+            if (drawing.Layers.All(l => !l.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                drawing.Layers.Add(LayerMap.Standard.First(l => l.Name == name));
         drawing.CurrentLayer = tab.Layer;
     }
 }
