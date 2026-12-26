@@ -14,6 +14,29 @@ public sealed record ProjectFile(
     public const string Extension = ".artoproject";
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
+    /// <summary>
+    /// A project is a folder: its project file and its drawings side by side. The project file of a drawing is the one
+    /// it last read, or else the only one beside it, or the one of the drawing's own name. Null when there is none to take.
+    /// </summary>
+    public static string? Beside(string? drawingPath, string remembered)
+    {
+        var folder = drawingPath is null ? null : Path.GetDirectoryName(Path.GetFullPath(drawingPath));
+        if (remembered.Length > 0)
+        {
+            var kept = Path.IsPathRooted(remembered) ? remembered : folder is null ? null : Path.Combine(folder, remembered);
+            if (File.Exists(kept)) return kept;
+        }
+        if (folder is null || !Directory.Exists(folder)) return null;
+        var found = Directory.GetFiles(folder, "*" + Extension);
+        return found.Length == 1 ? found[0]
+            : found.FirstOrDefault(f => Path.GetFileNameWithoutExtension(f).Equals(Path.GetFileNameWithoutExtension(drawingPath), StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>What a drawing keeps to find the file again: its name alone when it is beside, so that the folder can be moved.</summary>
+    public static string Remember(string? drawingPath, string file) =>
+        drawingPath is not null && Path.GetDirectoryName(Path.GetFullPath(drawingPath))!.Equals(Path.GetDirectoryName(Path.GetFullPath(file)), StringComparison.OrdinalIgnoreCase)
+            ? Path.GetFileName(file) : Path.GetFullPath(file);
+
     public static string Write(Drawing drawing)
     {
         var mm = drawing.MetresPerUnit;

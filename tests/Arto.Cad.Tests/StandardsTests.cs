@@ -30,6 +30,26 @@ public class StandardsTests
     }
 
     [Fact]
+    public void A_drawing_finds_the_project_file_of_its_folder()
+    {
+        var folder = Directory.CreateTempSubdirectory("arto-cad-").FullName;
+        try
+        {
+            var drawing = Path.Combine(folder, "Ground.dxf");
+            Assert.Null(ProjectFile.Beside(drawing, ""));
+            var file = Path.Combine(folder, "House.artoproject");
+            File.WriteAllText(file, "{}");
+            Assert.Equal(file, ProjectFile.Beside(drawing, ""));
+            Assert.Equal("House.artoproject", ProjectFile.Remember(drawing, file));
+            Assert.Null(ProjectFile.Beside(null, "House.artoproject"));
+            File.WriteAllText(Path.Combine(folder, "Other.artoproject"), "{}");
+            Assert.Null(ProjectFile.Beside(drawing, ""));
+            Assert.Equal(file, ProjectFile.Beside(drawing, "House.artoproject"));
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Fact]
     public void A_project_file_carries_the_standards_to_another_drawing()
     {
         var source = Run("STANDARDS Window W5 Casement 1500 1350 750", "STANDARDS Height lintel 2250", "PROJECT project.name Lake House");

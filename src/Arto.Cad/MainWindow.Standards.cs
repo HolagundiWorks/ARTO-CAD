@@ -16,34 +16,35 @@ internal sealed partial class MainWindow
 
     private async Task SyncProject()
     {
-        var path = session.Drawing.Info.GetValueOrDefault(LinkKey, "");
-        if (File.Exists(path)) TakeProject(path);
+        if (LinkedProject() is { } found) TakeProject(found);
         else
         {
-            session.Say(path.Length == 0 ? "Choose the project file saved by ARTO." : $"{path} is not there. Choose the file again.");
+            session.Say("No ARTO project file beside this drawing. Choose one.");
             await ImportProject();
         }
     }
 
-    private void TakeProject(string path)
+    private string? LinkedProject() => ProjectFile.Beside(path, session.Drawing.Info.GetValueOrDefault(LinkKey, ""));
+
+    private void TakeProject(string from)
     {
         try
         {
-            if (new FileInfo(path).Length > 2_000_000) throw new InvalidDataException("That file is too large to be a project file.");
-            var file = ProjectFile.Read(File.ReadAllText(path));
+            if (new FileInfo(from).Length > 2_000_000) throw new InvalidDataException("That file is too large to be a project file.");
+            var file = ProjectFile.Read(File.ReadAllText(from));
             var said = "";
             session.Change(drawing =>
             {
                 said = ProjectFile.Apply(drawing, file);
-                drawing.Info[LinkKey] = path;
-                drawing.Info[ReadKey] = File.GetLastWriteTimeUtc(path).Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                drawing.Info[LinkKey] = ProjectFile.Remember(path, from);
+                drawing.Info[ReadKey] = File.GetLastWriteTimeUtc(from).Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 drawing.Changed();
             });
-            session.Say($"Project read from {Path.GetFileName(path)}. {said}");
+            session.Say($"Project read from {Path.GetFileName(from)}. {said}");
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException or ArgumentException)
         {
-            session.Say($"Could not read {Path.GetFileName(path)}. {exception.Message}");
+            session.Say($"Could not read {Path.GetFileName(from)}. {exception.Message}");
         }
         Refresh();
     }
@@ -67,12 +68,13 @@ internal sealed partial class MainWindow
         Refresh();
     }
 
-    /// <summary>Said on opening a drawing whose ARTO project has been saved again since it was read.</summary>
+    /// <summary>Said on opening or first saving a drawing whose project file is new to it or has been saved again.</summary>
     private void NoticeProject()
     {
-        var path = session.Drawing.Info.GetValueOrDefault(LinkKey, "");
-        if (path.Length > 0 && File.Exists(path) && long.TryParse(session.Drawing.Info.GetValueOrDefault(ReadKey, ""), out var read)
-            && File.GetLastWriteTimeUtc(path).Ticks > read)
+        if (LinkedProject() is not { } found) return;
+        var known = long.TryParse(session.Drawing.Info.GetValueOrDefault(ReadKey, ""), out var read);
+        if (!known) session.Say($"{Path.GetFileName(found)} is beside this drawing. SYNC takes in its project and standards.");
+        else if (File.GetLastWriteTimeUtc(found).Ticks > read)
             session.Say("The ARTO project has changed since it was read. SYNC brings this drawing up to date.");
     }
 }

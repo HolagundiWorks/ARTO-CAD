@@ -244,4 +244,6 @@ with `BCLOSE` to change a block's own objects.
 - A drawn object can still be changed in Properties. Changing a type's size updates the walls, doors, windows and
   columns drawn to it.
 - `IMPORTPROJECT` and `EXPORTPROJECT` read and write the `.artoproject` file that carries project details, levels and
-  standards between ARTO applications. `SYNC` reads the linked file again; ARTO CAD says on opening when it has changed.
+  standards between ARTO applications.
+- A project is one folder: its `.artoproject` file with the DXF drawings side by side. ARTO CAD finds that file by
+  itself, says when it is new or has changed, and `SYNC` takes it in. Copy or move the whole folder.

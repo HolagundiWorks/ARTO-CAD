@@ -636,8 +636,11 @@ internal sealed partial class MainWindow : Window
             // A save that cannot keep the earlier version does not replace it.
             Backup.Keep(target, DateTime.UtcNow);
             Dxf.Save(session.Drawing, target);
+            var moved = !target.Equals(path, StringComparison.OrdinalIgnoreCase);
             (path, skipped, savedVersion) = (target, 0, session.Drawing.Version);
             session.Say($"Saved {Path.GetFileName(target)}");
+            // A drawing that has just joined a project folder is told of the project file there.
+            if (moved) NoticeProject();
             Refresh();
             return true;
         }
