@@ -118,21 +118,20 @@ internal sealed partial class MainWindow : Window
         line.Children.Add(input);
         historyScroll.Content = history;
         var stack = new StackPanel { Spacing = 2 };
+        // The level tabs sit right under the drawing, above the command area.
+        stack.Children.Add(new ScrollViewer
+        {
+            Content = levelTabs, HorizontalScrollMode = ScrollMode.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollMode = ScrollMode.Disabled
+        });
         stack.Children.Add(historyScroll);
         stack.Children.Add(line);
         status.VerticalAlignment = VerticalAlignment.Center;
         var foot = new Grid { ColumnSpacing = 12 };
-        foot.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         foot.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
         foot.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-        foot.Children.Add(new ScrollViewer
-        {
-            Content = levelTabs, MaxWidth = 560, HorizontalScrollMode = ScrollMode.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            VerticalScrollMode = ScrollMode.Disabled
-        });
-        Grid.SetColumn(status, 1);
         foot.Children.Add(status);
-        Grid.SetColumn(settingsBar, 2);
+        Grid.SetColumn(settingsBar, 1);
         foot.Children.Add(settingsBar);
         stack.Children.Add(foot);
         bar.Child = stack;

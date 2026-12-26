@@ -34,3 +34,4 @@
 - A Structural tab, LINTEL over doors and windows, and a Trace button that shows another floor or discipline faded underneath.
 - Ultra-compact 24 px controls and 12 px text (docs/sizing.md). Ground, Section and Elevation tabs show from the start, and Edit levels opens ready for naming.
 - Choosing Section-A or North-Elevation on a new drawing keeps all three level tabs.
+- The level tabs sit directly under the drawing, above the command area.
