@@ -12,7 +12,7 @@ public static partial class Commands
         double? angle = first.Keyword switch { "Hor" => 0, "Ver" => Math.PI / 2, _ => null };
         if (first.Keyword == "Ang")
         {
-            var given = new Prompt(Ask.Distance, "Angle of the line in degrees <0>");
+            var given = new Prompt(Ask.Number, "Angle of the line in degrees <0>");
             yield return given;
             angle = given.Value * Math.PI / 180;
         }

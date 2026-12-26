@@ -138,7 +138,7 @@ public static partial class Commands
         new("LAYON", [], "", LayerOn),
         new("CHLAYER", [], "layer objects ⏎", ChangeLayer),
         new("LAYMAP", ["LAYTRANS"], "[Suggest/Auto/Map source standard] puts other layers on the standard set", LayerMapping),
-        new("UNITS", ["UN"], "mm|cm|m|in|ft", Units),
+        new("UNITS", ["UN"], "mm|cm|m, or in|ft: what a typed number means", Units),
         new("TEXTSIZE", [], "height", TextSize),
         new("SIZING", ["SZ"], "end end Compact/Cozy/Regular", Sizing),
         new("LTSCALE", ["LTS"], "factor for dashes and gaps", LineTypeScale),
@@ -202,7 +202,7 @@ public static partial class Commands
     {
         var paper = new Prompt(Ask.Word, "Paper <A3>", [.. Cad.Plot.Papers.Keys]);
         yield return paper;
-        var scale = new Prompt(Ask.Distance, "Scale 1: <Fit>", "Fit");
+        var scale = new Prompt(Ask.Number, "Scale 1: <Fit>", "Fit");
         yield return scale;
         var denominator = scale.Entered || scale.Keyword == "Fit" ? 0 : scale.Value;
         if (denominator < 0) throw new ArgumentException("Enter a scale such as 100 for 1:100.");

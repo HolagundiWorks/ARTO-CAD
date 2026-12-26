@@ -11,11 +11,16 @@ public static class Project
 {
     public const int MaxLength = 200;
 
+    /// <summary>Metric or imperial. Once chosen, or once anything is drawn, it does not change.</summary>
+    public const string System = "project.system";
+
+    public static bool SystemLocked(Drawing drawing) => Get(drawing, System).Length > 0 || drawing.Entities.Count > 0;
+
     public static readonly IReadOnlyList<ProjectField> Fields =
     [
         new("project.name", "Project", "Project name"), new("project.number", "Project", "Project no."),
         new("project.location", "Project", "Site location"), new("client.name", "Project", "Client name"),
-        new("client.address", "Project", "Client address"),
+        new("client.address", "Project", "Client address"), new(System, "Project", "Units (metric or imperial)"),
         new("sheet.title", "Drawing", "Drawing title"), new("sheet.number", "Drawing", "Drawing no."),
         new("sheet.revision", "Drawing", "Revision"), new("sheet.stage", "Drawing", "Stage"), new("sheet.date", "Drawing", "Date"),
         new("sheet.drawn", "Drawing", "Drawn by"), new("sheet.checked", "Drawing", "Checked by"),
@@ -34,6 +39,20 @@ public static class Project
     {
         var field = Field(key) ?? throw new InvalidOperationException($"There is no field {key}.");
         var clean = field.Key == North.Key ? North.Written(Clean(value)) : Clean(value);
+        if (field.Key == System)
+        {
+            clean = clean.ToLowerInvariant();
+            if (clean.Length == 0 || clean == Get(drawing, System)) return;
+            if (clean is not ("metric" or "imperial")) throw new InvalidOperationException("The units are metric or imperial.");
+            if (SystemLocked(drawing) && (clean == "imperial") != drawing.Imperial)
+                throw new InvalidOperationException($"This project is {(drawing.Imperial ? "imperial" : "metric")}; that is fixed once it is set or drawn.");
+            // An empty drawing starts in the system's own units, with text of a matching size.
+            if (drawing.Entities.Count == 0 && (clean == "imperial") != (drawing.Units is "in" or "ft"))
+            {
+                drawing.Units = clean == "imperial" ? "in" : "mm";
+                drawing.TextHeight = clean == "imperial" ? 8 : 200;
+            }
+        }
         if (clean == Get(drawing, field.Key)) return;
         if (clean.Length == 0) drawing.Info.Remove(field.Key);
         else drawing.Info[field.Key] = clean;

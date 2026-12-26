@@ -149,7 +149,7 @@ public static partial class Commands
             Prompt value;
             while (true)
             {
-                value = new Prompt(Ask.Distance, $"{size} in {s.Drawing.Units} (Enter to skip)", deduct ? [] : ["Deduct"]);
+                value = new Prompt(Ask.Distance, $"{size} in {s.Drawing.DraftUnit} (Enter to skip)", deduct ? [] : ["Deduct"]);
                 yield return value;
                 if (value.Keyword != "Deduct") break;
                 deduct = true;

@@ -8,6 +8,18 @@ public sealed record WallType(string Code, string Material, double Core, double 
 public static class WallTypes
 {
     private const string Key = "walltype.";
+    // Imperial walls are built to inch sizes: a 9" wall is 228.6, not 230.
+    private static readonly WallType[] ImperialUsual =
+    [
+        new("WT1", "Brick", 228.6, 0, 3048),
+        new("WT2", "Brick", 114.3, 0, 3048),
+        new("WT3", "Brick, plastered", 228.6, 12.7, 3048),
+        new("WT4", "RCC", 152.4, 0, 3048),
+        new("WT5", "Block", 203.2, 12.7, 3048),
+        new("PW", "Parapet", 114.3, 12.7, 1066.8),
+        new("CW", "Compound wall", 228.6, 12.7, 1828.8)
+    ];
+
     private static readonly WallType[] Usual =
     [
         new("WT1", "Brick", 230, 0, 3000),
@@ -21,7 +33,7 @@ public static class WallTypes
 
     public static IReadOnlyList<WallType> All(Drawing drawing)
     {
-        var types = Usual.ToDictionary(t => t.Code, StringComparer.OrdinalIgnoreCase);
+        var types = (drawing.Imperial ? ImperialUsual : Usual).ToDictionary(t => t.Code, StringComparer.OrdinalIgnoreCase);
         foreach (var (key, value) in drawing.Info)
             if (key.StartsWith(Key, StringComparison.Ordinal) && value.Split('|') is [var material, var core, var finish, var height, .. var spec])
                 types[key[Key.Length..]] = new(key[Key.Length..], material, Number(core), Number(finish), Number(height), spec.Length > 0 ? spec[0] : "");

@@ -267,3 +267,10 @@ In ARTO, link that file under Project details > Files and backups. Project detai
 component types and specifications then go both ways, and the drawing's `TAKEOFF` items go into an estimate in ARTO.
 Both applications can be open at once. Keep the folder on a local disk: the database does not work reliably on a
 network share.
+
+## Metric and imperial
+
+Choose once in Project details (or `PROJECT project.system imperial`); it is fixed after that, and once anything is
+drawn. Imperial projects use true inch sizes (a 9" wall, a 3'x7' door) and write sizes in feet and inches. The unit
+selector at the bottom (or `UNITS`) sets what a typed number means: with `ft` chosen, `2` is two feet. It never changes
+what is already drawn.

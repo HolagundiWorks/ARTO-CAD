@@ -25,12 +25,25 @@ internal sealed partial class MainWindow
             var editing = start == "Levels" || session.Drawing.Levels.Count == 0
                 && !Project.Fields.Any(f => f.Group != "Firm" && Project.Get(session.Drawing, f.Key).Length > 0);
             var boxes = new List<(TextBox Box, ProjectField Field)>();
+            // Metric or imperial is chosen once: after that, or once something is drawn, the switch is fixed.
+            var locked = Cad.Project.SystemLocked(session.Drawing);
+            var system = new ToggleSwitch
+            {
+                OffContent = "Metric", OnContent = "Imperial (feet and inches)", IsOn = session.Drawing.Imperial,
+                IsEnabled = editing && !locked, MinWidth = 0
+            };
+            AutomationProperties.SetName(system, "Imperial units");
             var steps = new List<(string Title, StackPanel Page)>();
             foreach (var group in Project.Fields.GroupBy(f => f.Group))
             {
                 var page = new StackPanel { Spacing = 4 };
                 foreach (var field in group)
                 {
+                    if (field.Key == Cad.Project.System)
+                    {
+                        page.Children.Add(Row("Units", system));
+                        continue;
+                    }
                     var box = new TextBox
                     {
                         Text = Project.Get(session.Drawing, field.Key), IsReadOnly = !editing,
@@ -154,6 +167,7 @@ internal sealed partial class MainWindow
                 args.Cancel = true;
                 editing = true;
                 foreach (var (box, _) in boxes) box.IsReadOnly = false;
+                system.IsEnabled = !locked;
                 choose.IsEnabled = true;
                 remove.IsEnabled = logo is not null;
                 levels.Edit();
@@ -165,9 +179,11 @@ internal sealed partial class MainWindow
             var changed = boxes.Where(b => b.Box.Text.Trim() != Project.Get(session.Drawing, b.Field.Key)).ToList();
             // One step to undo.
             var entries = levels.Changed();
-            if (changed.Count > 0 || entries is not null)
+            var chosenSystem = !locked && editing ? system.IsOn ? "imperial" : "metric" : null;
+            if (changed.Count > 0 || entries is not null || chosenSystem is not null)
                 session.Change(drawing =>
                 {
+                    if (chosenSystem is not null) Project.Set(drawing, Cad.Project.System, chosenSystem);
                     foreach (var (box, field) in changed) Project.Set(drawing, field.Key, box.Text);
                     if (entries is not null) Levels.Define(drawing, entries);
                 });

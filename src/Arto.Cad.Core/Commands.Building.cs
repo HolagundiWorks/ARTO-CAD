@@ -14,12 +14,12 @@ public static partial class Commands
         var material = new Prompt(Ask.Text, $"Material <{was.Material}>") { Rest = !s.Scripting };
         yield return material;
         var values = new[] { was.Core, was.Finish, was.Height };
-        var asked = new[] { "Core thickness in mm", "Finish on each face in mm", "Height in mm" };
+        var asked = new[] { "Core thickness", "Finish on each face", "Height" };
         for (var i = 0; i < values.Length; i++)
         {
-            var size = new Prompt(Ask.Distance, $"{asked[i]} <{values[i]:0}>");
+            var size = new Prompt(Ask.Distance, $"{asked[i]} <{Standards.Show(s.Drawing, values[i])}>");
             yield return size;
-            if (!size.Entered) values[i] = size.Value;
+            if (!size.Entered) values[i] = Millimetres(s, size.Value);
         }
         if (values[0] <= 0 || values[1] < 0) throw new ArgumentException("A wall needs a core, and a finish cannot be negative.");
         WallTypes.Set(s.Drawing, new(name, material.Entered ? was.Material : material.Text, values[0], values[1], values[2], was.Spec));
@@ -40,16 +40,16 @@ public static partial class Commands
         {
             foreach (var key in Standards.Groups)
                 s.Say($"{key}: " + string.Join(", ", Standards.All(s.Drawing, key).Select(t => $"{t.Code} {t.Width:0}x{t.Height:0} {t.Kind}".TrimEnd())));
-            s.Say(string.Join(", ", Standards.Levels.Select(l => $"{l.Key} {Standards.Height(s.Drawing, l.Key):0}")));
+            s.Say(string.Join(", ", Standards.Levels.Select(l => $"{l.Key} {Standards.Show(s.Drawing, Standards.Height(s.Drawing, l.Key))}")));
             yield break;
         }
         if (group.Keyword == "Height")
         {
             var which = new Prompt(Ask.Word, "Height", [.. Standards.Levels.Select(l => l.Key)]);
             yield return which;
-            var value = new Prompt(Ask.Distance, "Size in mm");
+            var value = new Prompt(Ask.Distance, "Size");
             yield return value;
-            if (!which.Entered && !value.Entered) Standards.SetHeight(s.Drawing, which.Keyword, value.Value);
+            if (!which.Entered && !value.Entered) Standards.SetHeight(s.Drawing, which.Keyword, Millimetres(s, value.Value));
             yield break;
         }
         var name = group.Keyword.ToLowerInvariant();
@@ -67,16 +67,19 @@ public static partial class Commands
             if (!pick.Entered) kind = pick.Keyword;
         }
         double[] sizes = [was?.Width ?? 0, was?.Height ?? 0, was?.Sill ?? (name == Standards.Window ? Standards.Height(s.Drawing, "sill") : 0)];
-        var asked = new[] { "Width in mm", name is Standards.Column or Standards.Beam ? "Depth in mm" : "Height in mm", "Sill height in mm" };
+        var asked = new[] { "Width", name is Standards.Column or Standards.Beam ? "Depth" : "Height", "Sill height" };
         for (var i = 0; i < (name == Standards.Window ? 3 : 2); i++)
         {
-            var size = new Prompt(Ask.Distance, $"{asked[i]} <{sizes[i]:0}>");
+            var size = new Prompt(Ask.Distance, $"{asked[i]} <{Standards.Show(s.Drawing, sizes[i])}>");
             yield return size;
-            if (!size.Entered) sizes[i] = size.Value;
+            if (!size.Entered) sizes[i] = Millimetres(s, size.Value);
         }
         Standards.Set(s.Drawing, name, new(id, kind, sizes[0], sizes[1], sizes[2], was?.Spec ?? ""));
         s.Say($"{id} saved. {Placing.Refresh(s.Drawing)} objects brought up to date.");
     }
+
+    // A length in drawing units as the standards hold it, to a tenth of a millimetre.
+    private static double Millimetres(Session s, double length) => Math.Round(length * s.Drawing.MetresPerUnit * 1000, 1);
 
     private static IEnumerable<Prompt> Room(Session s)
     {

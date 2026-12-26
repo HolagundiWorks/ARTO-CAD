@@ -87,7 +87,7 @@ internal sealed class LevelRows
         {
             var wanted = name();
             // A floor goes a usual storey above the highest one.
-            var floors = rows.Where(r => !Levels.IsView(r.Name.Text)).Select(r => session.ParseLength(r.Height.Text) ?? 0).ToList();
+            var floors = rows.Where(r => !Levels.IsView(r.Name.Text)).Select(r => Session.ParseNumber(r.Height.Text) ?? session.ParseLength(r.Height.Text) ?? 0).ToList();
             var height = floors.Count == 0 ? 0 : floors.Max() + 3 / session.Drawing.MetresPerUnit;
             AddRow(null, wanted, Levels.IsView(wanted) ? "" : height.ToString("0.###", CultureInfo.InvariantCulture));
         };

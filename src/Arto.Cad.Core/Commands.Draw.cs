@@ -194,7 +194,7 @@ public static partial class Commands
         var height = new Prompt(Ask.Distance, $"Specify height <{s.Drawing.Format(s.Drawing.TextHeight)}>") { From = at.Point };
         yield return height;
         if (!height.Entered && height.Value > 0) { s.Drawing.TextHeight = height.Value; }
-        var angle = new Prompt(Ask.Distance, "Specify rotation angle <0>");
+        var angle = new Prompt(Ask.Number, "Specify rotation angle <0>");
         yield return angle;
         var y = at.Point;
         while (true)

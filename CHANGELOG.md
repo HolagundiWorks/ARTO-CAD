@@ -67,3 +67,4 @@
 - TAG, SPEC, SPECLIST, SCHEDULE and area statement. Fixed: standards, wall types and the ARTO file link were lost on reopening a drawing.
 - SECTION, ELEVATION and XREF. TAG in a doorway or window gap now tags the opening.
 - SYNC keeps a .artodb beside the drawing in step with ARTO, both ways. It replaces the .artoproject file and CSV export.
+- Metric or imperial set with the project and then fixed; true inch standard sizes; the unit selector sets what a typed number means.

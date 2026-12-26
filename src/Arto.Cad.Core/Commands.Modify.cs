@@ -55,7 +55,7 @@ public static partial class Commands
         var about = new Prompt(Ask.Point, "Specify base point");
         yield return about;
         if (about.Entered) yield break;
-        Prompt Angle(params string[] keywords) => new(Ask.Distance, "Specify rotation angle (degrees)", keywords)
+        Prompt Angle(params string[] keywords) => new(Ask.Number, "Specify rotation angle (degrees)", keywords)
         {
             From = about.Point, Preview = p => chosen.Select(e => e.Apply(Xf.Rotate(about.Point, (p - about.Point).Angle)))
         };
@@ -84,7 +84,7 @@ public static partial class Commands
         var about = new Prompt(Ask.Point, "Specify base point");
         yield return about;
         if (about.Entered) yield break;
-        var factor = new Prompt(Ask.Distance, "Specify scale factor");
+        var factor = new Prompt(Ask.Number, "Specify scale factor");
         yield return factor;
         if (factor.Entered) yield break;
         if (factor.Value <= 0) throw new ArgumentException("The scale factor must be greater than zero.");
@@ -250,7 +250,8 @@ public static partial class Commands
             : ["Number of rows", "Number of columns", "Row spacing", "Column spacing"];
         foreach (var ask in asks)
         {
-            var number = new Prompt(Ask.Distance, ask);
+            // Counts and angles are plain numbers; spacings are lengths.
+            var number = new Prompt(ask.Contains("spacing", StringComparison.Ordinal) ? Ask.Distance : Ask.Number, ask);
             yield return number;
             if (number.Entered) yield break;
             numbers.Add(number.Value);
@@ -342,11 +343,11 @@ public static partial class Commands
         var at = new Prompt(Ask.Point, "Specify insertion point") { Preview = p => [new InsertEntity(block, p)] };
         yield return at;
         if (at.Entered) yield break;
-        var scale = new Prompt(Ask.Distance, "Scale <1>");
+        var scale = new Prompt(Ask.Number, "Scale <1>");
         yield return scale;
         var k = scale.Entered ? 1 : scale.Value;
         if (k == 0) throw new ArgumentException("Scale cannot be zero.");
-        var angle = new Prompt(Ask.Distance, "Rotation angle <0>");
+        var angle = new Prompt(Ask.Number, "Rotation angle <0>");
         yield return angle;
         Add(s, new InsertEntity(block, at.Point, k, Math.Abs(k), angle.Value * Math.PI / 180));
     }
@@ -401,14 +402,14 @@ public static partial class Commands
                     s.Drawing.SetLayer(existing with { LineType = LineTypes.Known(type.Keyword) });
                     break;
                 case "LWeight":
-                    var weight = new Prompt(Ask.Distance, "Line weight in mm", "Default");
+                    var weight = new Prompt(Ask.Number, "Line weight in mm", "Default");
                     yield return weight;
                     if (weight.Entered) break;
                     if (weight.Keyword != "Default" && weight.Value is < 0 or > 2.11) throw new ArgumentException("Use a line weight from 0 to 2.11 mm.");
                     s.Drawing.SetLayer(existing with { Weight = weight.Keyword == "Default" ? 0 : LineWeights.Known(weight.Value) });
                     break;
                 case "Color":
-                    var color = new Prompt(Ask.Distance, "Colour number (1-255)");
+                    var color = new Prompt(Ask.Number, "Colour number (1-255)");
                     yield return color;
                     if (color.Value is < 1 or > 255) throw new ArgumentException("Use a colour from 1 to 255.");
                     s.Drawing.SetLayer(existing with { Color = (int)color.Value });
@@ -509,17 +510,16 @@ public static partial class Commands
 
     private static IEnumerable<Prompt> Units(Session s)
     {
-        var units = new Prompt(Ask.Word, $"Drawing units <{s.Drawing.Units}>", Drawing.UnitNames);
+        var units = new Prompt(Ask.Word, $"Units for typed numbers <{s.Drawing.DraftUnit}>", s.Drawing.SystemUnits);
         yield return units;
         if (units.Entered) yield break;
-        s.Drawing.Units = units.Keyword;
-        s.Drawing.Changed();
-        s.Say($"Units are {units.Keyword}. Objects keep their numbers; SCALE them if needed.");
+        s.Drawing.SetDraftUnit(units.Keyword);
+        s.Say($"A typed number is now {units.Keyword}. What is drawn does not change.");
     }
 
     private static IEnumerable<Prompt> LineTypeScale(Session s)
     {
-        var scale = new Prompt(Ask.Distance, $"Line type scale <{s.Drawing.LineTypeScale.ToString(System.Globalization.CultureInfo.InvariantCulture)}>");
+        var scale = new Prompt(Ask.Number, $"Line type scale <{s.Drawing.LineTypeScale.ToString(System.Globalization.CultureInfo.InvariantCulture)}>");
         yield return scale;
         if (scale.Entered || scale.Value <= 0) yield break;
         s.Drawing.LineTypeScale = scale.Value;

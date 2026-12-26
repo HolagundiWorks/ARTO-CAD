@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Arto.Cad;
 
-public enum Ask { Point, Distance, Text, Objects, Object, Word }
+public enum Ask { Point, Distance, Text, Objects, Object, Word , Number }
 
 /// <summary>What the running command waits for, and what was answered.</summary>
 public sealed class Prompt(Ask kind, string message, params string[] keywords)
@@ -230,6 +230,10 @@ public sealed partial class Session
                 if (ParsePoint(typed, prompt.From) is not { } point) { Fail("Point: x,y or @dx,dy or @length<angle."); return; }
                 prompt.Point = point;
                 break;
+            case Ask.Number:
+                if (ParseNumber(text) is not { } number) { Fail("Enter a number."); return; }
+                prompt.Value = number;
+                break;
             case Ask.Distance:
                 if (ParseLength(text) is { } value) prompt.Value = value;
                 else if (ParsePoint(text, prompt.From) is { } second && prompt.From is { } origin)
@@ -411,16 +415,20 @@ public sealed partial class Session
     /// <summary>A number in drawing units. In inch and foot drawings, 10'6" and 6" are also read.</summary>
     public double? ParseLength(string text)
     {
-        if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var plain))
-            return double.IsFinite(plain) && Math.Abs(plain) <= 1e12 ? plain : null;
-        if (Drawing.Units is not ("in" or "ft")) return null;
+        if (ParseNumber(text) is { } plain) return plain * Drawing.Typed;
+        if (!Drawing.Imperial) return null;
         var match = Regex.Match(text, @"^(-)?(?:(\d+(?:\.\d+)?)')?-?(?:(\d+(?:\.\d+)?)"")?$");
         if (!match.Success || !match.Groups[2].Success && !match.Groups[3].Success) return null;
         var inches = (match.Groups[2].Success ? double.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture) * 12 : 0)
             + (match.Groups[3].Success ? double.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture) : 0);
         if (match.Groups[1].Success) inches = -inches;
-        return Drawing.Units == "ft" ? inches / 12 : inches;
+        return inches * 0.0254 / Drawing.MetresPerUnit;
     }
+
+    /// <summary>A plain number, such as a count or an angle.</summary>
+    public static double? ParseNumber(string text) =>
+        double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var plain) && double.IsFinite(plain) && Math.Abs(plain) <= 1e12
+            ? plain : null;
 
     /// <summary>x,y — @dx,dy — length&lt;angle — @length&lt;angle — or a length along the cursor's direction.</summary>
     public Pt? ParsePoint(string text, Pt? from)

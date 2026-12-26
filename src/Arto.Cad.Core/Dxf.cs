@@ -338,7 +338,7 @@ public static partial class Dxf
                 foreach (var info in record.Values.Where(v => v.Code == 1000).Select(v => Unescape(v.Value).Split('|', 3)).Where(f => f is ["INFO", _, _]))
                 {
                     var key = Project.Field(info[1])?.Key
-                        ?? (new[] { "std.", "walltype.", "spec.", "arto.", "xref." }.Any(p => info[1].StartsWith(p, StringComparison.Ordinal)) ? info[1] : null);
+                        ?? (new[] { "std.", "walltype.", "spec.", "arto.", "xref.", "draft." }.Any(p => info[1].StartsWith(p, StringComparison.Ordinal)) ? info[1] : null);
                     if (key is not null) drawing.Info[key] = drawing.Info.GetValueOrDefault(key, "") + info[2];
                 }
                 foreach (var level in extra.Where(f => f is ["LEVEL", _, _, _]))

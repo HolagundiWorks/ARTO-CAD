@@ -403,6 +403,24 @@ public sealed partial class Drawing
 
     public static readonly string[] UnitNames = ["mm", "cm", "m", "in", "ft"];
 
+    /// <summary>Feet and inches, or metric. Set with the project; a drawing not yet given one goes by its units.</summary>
+    public bool Imperial => Info.GetValueOrDefault(Project.System, "") is { Length: > 0 } chosen ? chosen == "imperial" : Units is "in" or "ft";
+    /// <summary>The units that typed numbers may be given in.</summary>
+    public string[] SystemUnits => Imperial ? ["in", "ft"] : ["mm", "cm", "m"];
+    /// <summary>What a typed number means. The drawing itself stays in <see cref="Units"/>.</summary>
+    public string DraftUnit => Info.GetValueOrDefault("draft.unit", "") is var unit && SystemUnits.Contains(unit) ? unit : Units;
+    /// <summary>Drawing units in one typed unit.</summary>
+    public double Typed => MetresOf(DraftUnit) / MetresPerUnit;
+    private static double MetresOf(string unit) => unit switch { "cm" => 0.01, "m" => 1, "in" => 0.0254, "ft" => 0.3048, _ => 0.001 };
+
+    public void SetDraftUnit(string unit)
+    {
+        if (!SystemUnits.Contains(unit))
+            throw new InvalidOperationException($"This is {(Imperial ? "an imperial" : "a metric")} project; its units are {string.Join(", ", SystemUnits)}.");
+        Info["draft.unit"] = unit;
+        Changed();
+    }
+
     /// <summary>A new drawing with the layers an architect starts from.</summary>
     public static Drawing New()
     {
@@ -414,7 +432,7 @@ public sealed partial class Drawing
         return drawing;
     }
 
-    public double MetresPerUnit => Units switch { "mm" => 0.001, "cm" => 0.01, "m" => 1, "in" => 0.0254, "ft" => 0.3048, _ => 0.001 };
+    public double MetresPerUnit => MetresOf(Units);
 
     public string Format(double value) => Units switch
     {
@@ -426,7 +444,7 @@ public sealed partial class Drawing
         _ => value.ToString("0.###", CultureInfo.InvariantCulture)
     };
 
-    private static string FeetInches(double inches)
+    internal static string FeetInches(double inches)
     {
         var eighths = (long)Math.Round(Math.Abs(inches) * 8);
         var feet = eighths / 96;

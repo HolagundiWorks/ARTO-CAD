@@ -51,6 +51,7 @@ internal sealed partial class Settings : UserControl
         var choose = new DropDownButton { Content = Icons.Get("settings"), Height = 24, MinWidth = 0, Padding = new(8, 0, 8, 0), Flyout = snaps };
         Named(choose, "Object snap points");
 
+        // What a typed number means; the choices are those of the project's system.
         var chosen = new MenuFlyout { Placement = FlyoutPlacementMode.Top };
         string[] words = ["Millimetres", "Centimetres", "Metres", "Inches", "Feet"];
         foreach (var (unit, word) in Drawing.UnitNames.Zip(words))
@@ -60,10 +61,9 @@ internal sealed partial class Settings : UserControl
             {
                 session.Change(drawing =>
                 {
-                    if (drawing.Units == unit) return;
-                    drawing.Units = unit;
-                    drawing.Changed();
-                    session.Say($"Units are {unit}. Objects keep their numbers; SCALE them if needed.");
+                    if (drawing.DraftUnit == unit) return;
+                    drawing.SetDraftUnit(unit);
+                    session.Say($"A typed number is now {unit}. What is drawn does not change.");
                 });
                 changed();
             };
@@ -85,10 +85,14 @@ internal sealed partial class Settings : UserControl
         snap.IsChecked = session.OSnap;
         weights.IsChecked = session.ShowWeights;
         foreach (var (item, mode) in points) item.IsChecked = session.Snaps.Contains(mode);
-        foreach (var (item, unit) in unitItems) item.IsChecked = session.Drawing.Units == unit;
-        if (units.Tag as string == session.Drawing.Units) return;
-        units.Tag = session.Drawing.Units;
-        units.Content = Icons.Label("ruler", session.Drawing.Units);
+        foreach (var (item, unit) in unitItems)
+        {
+            item.IsChecked = session.Drawing.DraftUnit == unit;
+            item.Visibility = session.Drawing.SystemUnits.Contains(unit) ? Visibility.Visible : Visibility.Collapsed;
+        }
+        if (units.Tag as string == session.Drawing.DraftUnit) return;
+        units.Tag = session.Drawing.DraftUnit;
+        units.Content = Icons.Label("ruler", session.Drawing.DraftUnit);
         Named(units, $"Drawing units: {session.Drawing.Units}");
     }
 

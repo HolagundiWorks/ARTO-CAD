@@ -4,7 +4,7 @@ public static partial class Commands
 {
     private static IEnumerable<Prompt> Polygon(Session s)
     {
-        var sides = new Prompt(Ask.Distance, "Number of sides <6>");
+        var sides = new Prompt(Ask.Number, "Number of sides <6>");
         yield return sides;
         var n = sides.Entered ? 6 : (int)sides.Value;
         if (n is < 3 or > 360) throw new ArgumentException("A polygon has from 3 to 360 sides.");
@@ -256,7 +256,7 @@ public static partial class Commands
         var pick = new Prompt(Ask.Object, "Select object to divide");
         yield return pick;
         if (pick.Entered || pick.Object is null) yield break;
-        var count = new Prompt(Ask.Distance, "Number of parts");
+        var count = new Prompt(Ask.Number, "Number of parts");
         yield return count;
         var n = (int)count.Value;
         if (count.Entered || n is < 2 or > 1000) throw new ArgumentException("Divide into 2 to 1000 parts.");

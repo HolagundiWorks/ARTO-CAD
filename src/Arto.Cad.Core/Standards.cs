@@ -43,7 +43,19 @@ public static class Standards
     }
 
     public static IReadOnlyList<ComponentType> All(Drawing drawing, string group) =>
-        Defined(drawing, group) is { Count: > 0 } own ? own : Usual[group];
+        Defined(drawing, group) is { Count: > 0 } own ? own : drawing.Imperial ? ImperialUsual[group] : Usual[group];
+
+    // True inch sizes, not the metric ones converted.
+    private static ComponentType Inches(string code, string kind, double width, double height, double sill = 0) =>
+        new(code, kind, width * 25.4, height * 25.4, sill * 25.4);
+
+    private static readonly Dictionary<string, ComponentType[]> ImperialUsual = new()
+    {
+        [Door] = [Inches("D1", "Swing", 36, 84), Inches("D2", "Swing", 30, 84), Inches("D3", "Double", 60, 84), Inches("D4", "Sliding", 72, 84)],
+        [Window] = [Inches("W1", "Sliding", 48, 48, 36), Inches("W2", "Casement", 36, 48, 36), Inches("V1", "Ventilator", 24, 18, 84)],
+        [Column] = [Inches("C1", "", 9, 9), Inches("C2", "", 9, 12), Inches("C3", "", 9, 18)],
+        [Beam] = [Inches("B1", "", 9, 18), Inches("B2", "", 9, 12)]
+    };
 
     public static ComponentType? Find(Drawing drawing, string group, string code) =>
         All(drawing, group).FirstOrDefault(t => t.Code.Equals(code, StringComparison.OrdinalIgnoreCase));
@@ -84,7 +96,27 @@ public static class Standards
 
     /// <summary>A height or depth in millimetres.</summary>
     public static double Height(Drawing drawing, string key) =>
-        drawing.Info.TryGetValue("std.height." + key, out var value) ? Number(value) : Levels.First(l => l.Key == key).Usual;
+        drawing.Info.TryGetValue("std.height." + key, out var value) ? Number(value)
+        : drawing.Imperial && ImperialHeights.TryGetValue(key, out var inches) ? inches * 25.4 : Levels.First(l => l.Key == key).Usual;
+
+    // Lintel at 7', sill at 3', an 18" beam and a 6" slab, in inches.
+    private static readonly Dictionary<string, double> ImperialHeights = new() { ["lintel"] = 84, ["sill"] = 36, ["beam"] = 18, ["slab"] = 6 };
+
+    /// <summary>A size held in millimetres, as the project writes it: millimetres, or feet and inches.</summary>
+    public static string Show(Drawing drawing, double millimetres) =>
+        drawing.Imperial ? Drawing.FeetInches(millimetres / 25.4) : millimetres.ToString("0.#", CultureInfo.InvariantCulture);
+
+    /// <summary>A size as written back: millimetres, or in an imperial project 9, 9", 3' or 3'6".</summary>
+    public static double? Read(Drawing drawing, string text)
+    {
+        text = text.Trim().Replace("-", "", StringComparison.Ordinal);
+        if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var plain))
+            return double.IsFinite(plain) && plain >= 0 ? drawing.Imperial ? plain * 25.4 : plain : null;
+        var match = System.Text.RegularExpressions.Regex.Match(text, @"^(?:(\d+(?:\.\d+)?)')?(?:(\d+(?:\.\d+)?)"")?$");
+        if (!drawing.Imperial || !match.Success || !match.Groups[1].Success && !match.Groups[2].Success) return null;
+        double Part(int i) => match.Groups[i].Success ? double.Parse(match.Groups[i].Value, CultureInfo.InvariantCulture) : 0;
+        return (Part(1) * 12 + Part(2)) * 25.4;
+    }
 
     public static void SetHeight(Drawing drawing, string key, double value)
     {

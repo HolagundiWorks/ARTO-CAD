@@ -37,7 +37,7 @@ public static partial class Commands
 {
     private static IEnumerable<Prompt> SetNorth(Session s)
     {
-        var angle = new Prompt(Ask.Distance, $"North angle in degrees clockwise from up <{North.Angle(s.Drawing):0.##}>", "Pick");
+        var angle = new Prompt(Ask.Number, $"North angle in degrees clockwise from up <{North.Angle(s.Drawing):0.##}>", "Pick");
         yield return angle;
         if (angle.Entered) yield break;
         var degrees = angle.Value;

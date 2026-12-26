@@ -5,6 +5,8 @@ namespace Arto.Cad;
 public static partial class Commands
 {
     private static double Mm(Session s, double millimetres) => millimetres * 0.001 / s.Drawing.MetresPerUnit;
+    // The usual size in the project's system: millimetres when metric, inches when imperial.
+    private static double Usually(Session s, double metric, double imperial) => Mm(s, s.Drawing.Imperial ? imperial * 25.4 : metric);
 
     private static ElementEntity Make(Session s, string element, IReadOnlyList<Pt> points, double size, string layer, int color, string lineType = LineTypes.Continuous) =>
         new(element, points, size, s.Drawing.TextHeight) { Layer = EnsureLayer(s, layer, color, lineType) };
@@ -77,14 +79,14 @@ public static partial class Commands
 
     private static IEnumerable<Prompt> Ramp(Session s)
     {
-        var rise = new Prompt(Ask.Distance, "Rise of the ramp <450>");
+        var rise = new Prompt(Ask.Distance, $"Rise of the ramp <{s.Drawing.Format(Usually(s, 450, 18))}>");
         yield return rise;
-        var height = rise.Entered ? Mm(s, 450) : rise.Value;
-        var fall = new Prompt(Ask.Distance, "Slope, one in <12>");
+        var height = rise.Entered ? Usually(s, 450, 18) : rise.Value;
+        var fall = new Prompt(Ask.Number, "Slope, one in <12>");
         yield return fall;
         var one = fall.Entered ? 12 : fall.Value;
         if (height <= 0 || one <= 0) throw new ArgumentException("A ramp needs a rise and a slope.");
-        var width = Mm(s, 1200);
+        var width = Usually(s, 1200, 48);
         var foot = new Prompt(Ask.Point, "Specify the middle of the foot of the ramp");
         yield return foot;
         if (foot.Entered) yield break;
@@ -118,14 +120,14 @@ public static partial class Commands
     {
         var points = new List<Pt>();
         foreach (var prompt in Path(s, points)) yield return prompt;
-        if (points.Count > 1) Add(s, Make(s, ElementEntity.Railing, points, Mm(s, 1000), "A-HRAL", 8));
+        if (points.Count > 1) Add(s, Make(s, ElementEntity.Railing, points, Usually(s, 1000, 36), "A-HRAL", 8));
     }
 
     private static IEnumerable<Prompt> Counter(Session s)
     {
-        var depth = new Prompt(Ask.Distance, "Counter depth <600>");
+        var depth = new Prompt(Ask.Distance, $"Counter depth <{s.Drawing.Format(Usually(s, 600, 24))}>");
         yield return depth;
-        var size = depth.Entered ? Mm(s, 600) : depth.Value;
+        var size = depth.Entered ? Usually(s, 600, 24) : depth.Value;
         if (size <= 0) throw new ArgumentException("A counter needs a depth.");
         s.Say("Pick along the wall with the room on your left.");
         var points = new List<Pt>();
@@ -133,7 +135,8 @@ public static partial class Commands
         if (points.Count > 1) Add(s, Make(s, ElementEntity.Counter, points, size, "A-CASE", 2));
     }
 
-    private static readonly (string Kind, string Letter, double Depth)[] CabinetKinds = [("Base", "BU", 600), ("Wall", "WU", 350), ("Tall", "TU", 600)];
+    private static readonly (string Kind, string Letter, double Depth, double Inches)[] CabinetKinds =
+        [("Base", "BU", 600, 24), ("Wall", "WU", 350, 12), ("Tall", "TU", 600, 24)];
 
     /// <summary>A run of kitchen units along a wall, one after another by their widths.</summary>
     private static IEnumerable<Prompt> Cabinets(Session s)
@@ -147,15 +150,17 @@ public static partial class Commands
         var along = new Prompt(Ask.Point, "Pick along the wall, with the room on your left") { From = start.Point };
         yield return along;
         if (along.Entered || along.Point.DistanceTo(start.Point) <= Geo.Eps) yield break;
-        var widths = new Prompt(Ask.Text, "Unit widths in mm, such as 600,600,450 or 3x600");
+        var widths = new Prompt(Ask.Text, $"Unit widths in {s.Drawing.DraftUnit}, such as {(s.Drawing.Imperial ? "24,24,18 or 3x24" : "600,600,450 or 3x600")}");
         yield return widths;
         if (widths.Entered) yield break;
-        var (u, depth) = ((along.Point - start.Point).Unit, Mm(s, unit.Depth));
+        var (u, depth) = ((along.Point - start.Point).Unit, Usually(s, unit.Depth, unit.Inches));
         var at = start.Point;
-        foreach (var width in Bays(widths.Text))
+        foreach (var width in Bays(s, widths.Text))
         {
-            var next = at + u * Mm(s, width);
-            var name = string.Create(CultureInfo.InvariantCulture, $"{unit.Letter} {width:0}");
+            var next = at + u * width;
+            // A unit is named by its width in millimetres, or in inches.
+            var named = width * s.Drawing.MetresPerUnit / (s.Drawing.Imperial ? 0.0254 : 0.001);
+            var name = string.Create(CultureInfo.InvariantCulture, $"{unit.Letter} {named:0.#}");
             Add(s, Make(s, ElementEntity.Cabinet, [at, next, next + u.Left * depth, at + u.Left * depth], depth, "A-CASE", 2) with { Note = name });
             at = next;
         }
@@ -163,11 +168,11 @@ public static partial class Commands
 
     private static IEnumerable<Prompt> ParkingBays(Session s)
     {
-        var count = new Prompt(Ask.Distance, "Number of bays <1>");
+        var count = new Prompt(Ask.Number, "Number of bays <1>");
         yield return count;
         var n = count.Entered ? 1 : (int)count.Value;
         if (n is < 1 or > 200) throw new ArgumentException("From 1 to 200 bays.");
-        var (width, length) = (Mm(s, 2500), Mm(s, 5000));
+        var (width, length) = (Usually(s, 2500, 102), Usually(s, 5000, 216));
         var corner = new Prompt(Ask.Point, "Specify the first corner of the row");
         yield return corner;
         if (corner.Entered) yield break;
@@ -206,7 +211,7 @@ public static partial class Commands
     /// <summary>A two-leaf gate standing in a wall.</summary>
     private static IEnumerable<Prompt> Gate(Session s)
     {
-        var width = Mm(s, 3000);
+        var width = Usually(s, 3000, 120);
         while (true)
         {
             var pick = new Prompt(Ask.Point, $"Pick the middle of the gate on a wall (width {s.Drawing.Format(width)})", "Width");

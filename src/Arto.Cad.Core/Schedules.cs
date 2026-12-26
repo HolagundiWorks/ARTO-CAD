@@ -24,6 +24,11 @@ public static class Schedules
         _ => throw new InvalidOperationException($"Schedules are {string.Join(", ", Names)}.")
     };
 
+    /// <summary>The width a door or window block was drawn to, from its name, written as the project writes sizes.</summary>
+    internal static string DrawnWidth(Drawing drawing, string block) =>
+        block.Split('_') is [_, var drawn, ..] && double.TryParse(drawn.Replace('P', '.'), CultureInfo.InvariantCulture, out var width)
+            ? Standards.Show(drawing, width * drawing.MetresPerUnit * 1000) : "";
+
     private static Schedule Openings(Drawing drawing)
     {
         var rows = drawing.Entities.OfType<InsertEntity>().Where(i => i.Code.Length > 0)
@@ -33,10 +38,10 @@ public static class Schedules
                 var window = first.Block.StartsWith("WINDOW", StringComparison.Ordinal);
                 var type = Standards.Find(drawing, window ? Standards.Window : Standards.Door, first.Code);
                 if (type is not null && !Placing.Fits(drawing, type, first)) type = null;
-                var width = type is not null ? Number(type.Width) : first.Block.Split('_') is [_, var w, ..] ? w.Replace('P', '.') : "";
+                var width = type is not null ? Standards.Show(drawing, type.Width) : DrawnWidth(drawing, first.Block);
                 var height = first.Height > 0 ? first.Height : type?.Height ?? Standards.Height(drawing, "lintel");
                 var sill = !window ? 0 : first.Sill > 0 ? first.Sill : type?.Sill ?? Standards.Height(drawing, "sill");
-                return (IReadOnlyList<string>)[first.Code, type?.Kind ?? "", width, Number(height), window ? Number(sill) : "",
+                return (IReadOnlyList<string>)[first.Code, type?.Kind ?? "", width, Standards.Show(drawing, height), window ? Standards.Show(drawing, sill) : "",
                     Number(group.Count()), string.Join(' ', group.Select(Arto.Cad.Openings.Number).Order()),
                     Specifications.Words(drawing, first.Code, type?.Spec ?? "")];
             }).ToList();

@@ -5,7 +5,7 @@ namespace Arto.Cad;
 public static partial class Commands
 {
     /// <summary>Bay widths as typed: "3000,4500" or "3x4000".</summary>
-    private static double[] Bays(string text)
+    private static double[] Bays(Session s, string text)
     {
         var bays = new List<double>();
         foreach (var part in text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -13,7 +13,7 @@ public static partial class Commands
             var pieces = part.Split(['x', 'X'], StringSplitOptions.TrimEntries);
             var count = 1;
             if (pieces.Length > 2 || pieces.Length == 2 && !int.TryParse(pieces[0], CultureInfo.InvariantCulture, out count)
-                || !double.TryParse(pieces[^1], CultureInfo.InvariantCulture, out var width) || width <= 0 || count < 1 || bays.Count + count > 100)
+                || s.ParseLength(pieces[^1]) is not { } width || width <= 0 || count < 1 || bays.Count + count > 100)
                 throw new InvalidOperationException("Give the bay widths as 3000,4500 or 3x4000.");
             bays.AddRange(Enumerable.Repeat(width, count));
         }
@@ -30,8 +30,8 @@ public static partial class Commands
         yield return across;
         var up = new Prompt(Ask.Text, "Bay widths along Y");
         yield return up;
-        var xs = Stations(at.Point.X, across.Entered ? [] : Bays(across.Text));
-        var ys = Stations(at.Point.Y, up.Entered ? [] : Bays(up.Text));
+        var xs = Stations(at.Point.X, across.Entered ? [] : Bays(s, across.Text));
+        var ys = Stations(at.Point.Y, up.Entered ? [] : Bays(s, up.Text));
         if (xs.Length < 2 && ys.Length < 2) yield break;
 
         var layer = EnsureLayer(s, "A-GRID", 8, "CENTER");
@@ -237,7 +237,7 @@ public static partial class Commands
             if (at.Entered) yield break;
             if (at.Keyword == "Rotate")
             {
-                var angle = new Prompt(Ask.Distance, "Specify rotation in degrees");
+                var angle = new Prompt(Ask.Number, "Specify rotation in degrees");
                 yield return angle;
                 if (!angle.Entered) rotation = angle.Value * Math.PI / 180;
                 continue;

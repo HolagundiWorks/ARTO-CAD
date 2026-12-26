@@ -29,7 +29,7 @@ public static partial class Commands
             if (other.Entered) yield break;
             if (other.Keyword == "Rotation")
             {
-                var angle = new Prompt(Ask.Distance, "Specify rotation angle (degrees)");
+                var angle = new Prompt(Ask.Number, "Specify rotation angle (degrees)");
                 yield return angle;
                 if (!angle.Entered) turn = angle.Value * Math.PI / 180;
                 continue;
@@ -47,7 +47,7 @@ public static partial class Commands
             }
             else if (other.Keyword == "Area")
             {
-                var area = new Prompt(Ask.Distance, "Enter area of the rectangle in drawing units");
+                var area = new Prompt(Ask.Number, "Enter area of the rectangle in drawing units");
                 yield return area;
                 if (area.Entered) yield break;
                 var side = new Prompt(Ask.Word, "Calculate from", "Length", "Width");

@@ -13,7 +13,7 @@ public sealed record TagEntity(string Target, IReadOnlyList<Pt> Points, double H
     public static string Describe(Drawing drawing, Entity entity)
     {
         static string Lines(params string[] rows) => string.Join('\n', rows.Where(r => r.Length > 0));
-        string Size(double millimetres) => millimetres.ToString("0", CultureInfo.InvariantCulture);
+        string Size(double millimetres) => Standards.Show(drawing, millimetres);
         switch (entity)
         {
             case InsertEntity insert when insert.Code.Length > 0:
@@ -23,7 +23,7 @@ public sealed record TagEntity(string Target, IReadOnlyList<Pt> Points, double H
                 if (type is not null && !Placing.Fits(drawing, type, insert)) type = null;
                 var height = insert.Height > 0 ? insert.Height : type?.Height ?? 0;
                 var width = type is not null ? Size(type.Width)
-                    : insert.Block.Split('_') is [_, var drawn, ..] ? drawn.Replace('P', '.') : "";
+                    : Schedules.DrawnWidth(drawing, insert.Block);
                 return Lines(Openings.Number(insert), $"{insert.Code}  {width}{(height > 0 ? " × " + Size(height) : "")}".Trim(),
                     Specifications.Words(drawing, insert.Code, type?.Spec ?? ""));
             }

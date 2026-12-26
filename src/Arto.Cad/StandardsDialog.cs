@@ -53,14 +53,15 @@ internal static class StandardsDialog
     public static async Task Show(Session session, XamlRoot root)
     {
         var drawing = session.Drawing;
-        static string Text(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
-        static double Number(string text, string what) => text.Length == 0 ? 0 : double.TryParse(text, CultureInfo.InvariantCulture, out var value)
-            ? value : throw new InvalidOperationException($"{what}: {text} is not a number.");
+        // Sizes are shown and read as the project writes them, and held in millimetres.
+        string Text(double value) => Standards.Show(drawing, value);
+        double Number(string text, string what) => text.Length == 0 ? 0 : Standards.Read(drawing, text)
+            ?? throw new InvalidOperationException($"{what}: {text} is not a size.");
 
         var heights = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
         var levels = Standards.Levels.Select(level =>
         {
-            var box = new TextBox { Header = level.Label + " (mm)", Text = Text(Standards.Height(drawing, level.Key)), Width = 130, IsSpellCheckEnabled = false };
+            var box = new TextBox { Header = level.Label, Text = Text(Standards.Height(drawing, level.Key)), Width = 130, IsSpellCheckEnabled = false };
             heights.Children.Add(box);
             return (level.Key, level.Label, Box: box);
         }).ToList();
@@ -89,7 +90,7 @@ internal static class StandardsDialog
         page.Children.Insert(0, problem);
         var window = new ContentDialog
         {
-            Title = "Project standards (sizes in mm)", Content = new ScrollViewer { Content = page, MaxHeight = 520, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto },
+            Title = drawing.Imperial ? "Project standards (feet and inches)" : "Project standards (sizes in mm)", Content = new ScrollViewer { Content = page, MaxHeight = 520, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto },
             PrimaryButtonText = "Save", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Primary,
             XamlRoot = root, RequestedTheme = ElementTheme.Light
         };
