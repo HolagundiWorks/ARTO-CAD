@@ -130,16 +130,12 @@ internal sealed partial class MainWindow : Window
         root.RowDefinitions.Add(new() { Height = GridLength.Auto });
         root.RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new() { Height = GridLength.Auto });
-        // The outer columns hold a collapsed pane's strip, and widen to a whole pane when it is pinned.
-        var left = new ColumnDefinition { Width = new(AutoPane.Strip) };
-        var right = new ColumnDefinition { Width = new(AutoPane.Strip) };
-        root.ColumnDefinitions.Add(left);
+        // The outer columns hold the panes' strips.
+        root.ColumnDefinitions.Add(new() { Width = new(AutoPane.Strip) });
         root.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
-        root.ColumnDefinitions.Add(right);
-        leftHost = new(leftPane, "properties", "list", true);
-        rightHost = new(rightPane, "layers and blocks", "layers", false);
-        leftHost.Pinned += keep => left.Width = new(keep ? AutoPane.Strip + Pane.Width : AutoPane.Strip);
-        rightHost.Pinned += keep => right.Width = new(keep ? AutoPane.Strip + Pane.Width : AutoPane.Strip);
+        root.ColumnDefinitions.Add(new() { Width = new(AutoPane.Strip) });
+        leftHost = new(leftPane, leftPane.Sections, true);
+        rightHost = new(rightPane, rightPane.Sections, false);
         var menu = Menu();
         Grid.SetColumnSpan(menu, 3);
         root.Children.Add(menu);
@@ -328,7 +324,7 @@ internal sealed partial class MainWindow : Window
     {
         if (command == "HISTORY") { expanded = argument == "show" || !expanded; return; }
         if (command == "ZOOM") { canvas.Zoom(argument); return; }
-        if (command == "LAYERS") { rightHost.Visibility = Visibility.Visible; rightHost.Pin(true); rightPane.ShowLayers(); return; }
+        if (command == "LAYERS") { rightHost.Open(rightPane.Sections[0]); return; }
         // After the command has ended, so that a dialog or picker does not open inside it.
         DispatcherQueue.TryEnqueue(async () =>
         {

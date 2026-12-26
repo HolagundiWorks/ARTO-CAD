@@ -73,6 +73,8 @@ internal sealed partial class LeftPane : UserControl
     private readonly List<Action<Property>> update = [];
     private string shown = "";
 
+    public IReadOnlyList<PaneSection> Sections { get; }
+
     /// <param name="command">Starts a command from its words, as typed.</param>
     public LeftPane(Session session, Action<string[]> command)
     {
@@ -91,11 +93,15 @@ internal sealed partial class LeftPane : UserControl
             ("levelmark", "Level mark", "LEVELMARK")
         };
         var stack = new StackPanel { Spacing = 4, Padding = new(4) };
-        stack.Children.Add(Pane.Section("list", "Properties", properties, true));
-        stack.Children.Add(Pane.Section("hatch", "Hatch", Pane.Tools(HatchEntity.Patterns.Zip(hatches)
-            .Select(h => (h.Second.Icon, h.Second.Text, (Action)(() => command(["HATCH", h.First]))))), false));
-        stack.Children.Add(Pane.Section("building", "Building",
-            Pane.Tools(elements.Select(e => (e.Icon, e.Text, (Action)(() => command([e.Command]))))), true));
+        Sections =
+        [
+            new("list", "Properties", Pane.Section("list", "Properties", properties, true)),
+            new("hatch", "Hatch", Pane.Section("hatch", "Hatch", Pane.Tools(HatchEntity.Patterns.Zip(hatches)
+                .Select(h => (h.Second.Icon, h.Second.Text, (Action)(() => command(["HATCH", h.First]))))), false)),
+            new("building", "Building", Pane.Section("building", "Building",
+                Pane.Tools(elements.Select(e => (e.Icon, e.Text, (Action)(() => command([e.Command]))))), true))
+        ];
+        foreach (var section in Sections) stack.Children.Add(section.Body);
         Content = Pane.Edge(new ScrollViewer { Content = stack }, "0,0,1,0");
     }
 
@@ -185,20 +191,20 @@ internal sealed partial class LeftPane : UserControl
     });
 }
 
-/// <summary>The right pane: a tab for the layers and one for the blocks that come with ARTO CAD, by trade.</summary>
+/// <summary>The right pane: the layers, then the blocks that come with ARTO CAD by trade, each in its own section.</summary>
 internal sealed partial class RightPane : UserControl
 {
-    private readonly SelectorBar tabs = new();
-    private readonly SelectorBarItem layersTab = new() { Text = "Layers", Icon = Icons.Get("layers") };
-    private readonly SelectorBarItem blocksTab = new() { Text = "Blocks", Icon = Icons.Get("category") };
     private readonly LayerPanel layers;
+    private readonly List<PaneSection> sections = [];
+
+    public IReadOnlyList<PaneSection> Sections => sections;
 
     public RightPane(Session session, Action<string[]> command)
     {
         FontSize = 13;
         layers = new(session, command);
-        foreach (var tab in new[] { layersTab, blocksTab }) (tab.Height, tab.MinHeight, tab.Padding) = (28, 28, new(8, 0, 8, 0));
-        var blocks = new StackPanel { Spacing = 4, Padding = new(4) };
+        var stack = new StackPanel { Spacing = 4, Padding = new(4) };
+        sections.Add(new("layers", "Layers", Pane.Section("layers", "Layers", layers, true)));
         // Vehicles sit with the furniture.
         foreach (var (icon, title, groups) in new (string, string, string[])[]
         {
@@ -210,44 +216,19 @@ internal sealed partial class RightPane : UserControl
             var list = new StackPanel();
             var section = Pane.Section(icon, title, list, false);
             // The list is made when the section is first opened.
-            section.Expanding += (_, _) =>
+            section.RegisterPropertyChangedCallback(Expander.IsExpandedProperty, (_, _) =>
             {
-                if (list.Children.Count > 0) return;
+                if (!section.IsExpanded || list.Children.Count > 0) return;
                 foreach (var group in groups)
                 {
                     if (groups.Length > 1) list.Children.Add(new TextBlock { Text = Library.Groups[group].Title, Margin = new(0, 4, 0, 4) });
                     list.Children.Add(Symbols(Library.Names.Where(n => Library.Group(n) == group), command));
                 }
-            };
-            blocks.Children.Add(section);
+            });
+            sections.Add(new(icon, title, section));
         }
-        var scroll = new ScrollViewer { Content = blocks, Visibility = Visibility.Collapsed };
-
-        tabs.Items.Add(layersTab);
-        tabs.Items.Add(blocksTab);
-        tabs.SelectedItem = layersTab;
-        tabs.SelectionChanged += (_, _) =>
-        {
-            var showBlocks = tabs.SelectedItem == blocksTab;
-            scroll.Visibility = showBlocks ? Visibility.Visible : Visibility.Collapsed;
-            layers.Visibility = showBlocks ? Visibility.Collapsed : Visibility.Visible;
-        };
-
-        var page = new Grid();
-        page.RowDefinitions.Add(new() { Height = GridLength.Auto });
-        page.RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star) });
-        page.Children.Add(tabs);
-        Grid.SetRow(layers, 1);
-        page.Children.Add(layers);
-        Grid.SetRow(scroll, 1);
-        page.Children.Add(scroll);
-        Content = Pane.Edge(page, "1,0,0,0");
-    }
-
-    public void ShowLayers()
-    {
-        tabs.SelectedItem = layersTab;
-        layers.Refresh();
+        foreach (var section in sections) stack.Children.Add(section.Body);
+        Content = Pane.Edge(new ScrollViewer { Content = stack }, "1,0,0,0");
     }
 
     public void Refresh() => layers.Refresh();

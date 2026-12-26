@@ -1,39 +1,43 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 
 namespace Arto.Cad;
 
+/// <summary>A section of a side pane: an icon on the strip and a part of the pane that opens and closes.</summary>
+internal sealed record PaneSection(string Icon, string Title, Expander Body);
+
 /// <summary>
-/// A side pane that collapses by itself to a narrow strip. It opens over the drawing while the pointer is on it, so the
-/// drawing does not move, and the pin keeps it open beside the drawing.
+/// A side pane of the window: a strip with its sections' icons stacked on it, which is always there, and the sections,
+/// which open over the drawing while the pointer is on the pane and collapse by themselves, so the drawing does not move.
 /// </summary>
 internal sealed partial class AutoPane : UserControl
 {
     public const double Strip = 32;
     private readonly FrameworkElement body;
-    private readonly ToggleButton pin = new() { Width = 28, Height = 28, MinWidth = 0, Padding = new(0) };
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer timer;
     private bool inside;
 
-    /// <summary>Raised when the pin changes, for the window to make room or give it back.</summary>
-    public event Action<bool>? Pinned;
-
     /// <param name="left">On the left of the window, so the strip is the outer edge.</param>
-    public AutoPane(FrameworkElement pane, string name, string icon, bool left)
+    public AutoPane(FrameworkElement pane, IReadOnlyList<PaneSection> sections, bool left)
     {
         body = pane;
         body.Visibility = Visibility.Collapsed;
-        pin.Content = Icons.Get("pin");
-        AutomationProperties.SetName(pin, $"Keep {name} open");
-        ToolTipService.SetToolTip(pin, $"Keep {name} open");
-        pin.Click += (_, _) => Pin(pin.IsChecked == true);
 
-        var strip = new StackPanel { Spacing = 12, Padding = new(2, 4, 2, 4), Width = Strip };
-        strip.Children.Add(pin);
-        strip.Children.Add(Icons.Get(icon));
+        var strip = new StackPanel { Spacing = 4, Padding = new(2, 4, 2, 4), Width = Strip };
+        foreach (var section in sections)
+        {
+            var button = new Button
+            {
+                Content = Icons.Get(section.Icon), Width = 28, Height = 28, MinWidth = 0, Padding = new(0),
+                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new(0)
+            };
+            AutomationProperties.SetName(button, section.Title);
+            ToolTipService.SetToolTip(button, section.Title);
+            button.Click += (_, _) => Open(section);
+            strip.Children.Add(button);
+        }
         var edge = (Border)Microsoft.UI.Xaml.Markup.XamlReader.Load($"""
             <Border xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     Background="{"{ThemeResource EstiBackground}"}" BorderBrush="{"{ThemeResource EstiBorder}"}"
@@ -41,9 +45,7 @@ internal sealed partial class AutoPane : UserControl
             """);
         edge.Child = strip;
 
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
-        // A horizontal panel does not give its children the full height unless it has it itself.
-        row.VerticalAlignment = VerticalAlignment.Stretch;
+        var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Stretch };
         foreach (var part in left ? new[] { edge, body } : [body, edge]) row.Children.Add(part);
         Content = row;
         HorizontalAlignment = left ? HorizontalAlignment.Left : HorizontalAlignment.Right;
@@ -57,19 +59,22 @@ internal sealed partial class AutoPane : UserControl
         LostFocus += (_, _) => { if (!inside) timer.Start(); };
     }
 
-    public void Pin(bool keep)
+    /// <summary>Opens the pane at a section.</summary>
+    public void Open(PaneSection section)
     {
-        pin.IsChecked = keep;
         timer.Stop();
-        body.Visibility = keep || inside ? Visibility.Visible : Visibility.Collapsed;
-        Pinned?.Invoke(keep);
+        Visibility = Visibility.Visible;
+        body.Visibility = Visibility.Visible;
+        section.Body.IsExpanded = true;
+        // After the pane has been laid out, so that there is somewhere to scroll to.
+        DispatcherQueue.TryEnqueue(() => section.Body.StartBringIntoView());
     }
 
     private void Collapse()
     {
-        if (inside || pin.IsChecked == true || XamlRoot is null) return;
-        // It waits while a list it opened is up, or a size or name is being typed in it.
-        if (VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot).Count > 0 || Typing())
+        if (inside || XamlRoot is null) return;
+        // It waits while a list it opened is up, a size or name is being typed in it, or the keyboard is working in it.
+        if (VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot).Count > 0 || InUse())
         {
             timer.Start();
             return;
@@ -77,10 +82,11 @@ internal sealed partial class AutoPane : UserControl
         body.Visibility = Visibility.Collapsed;
     }
 
-    private bool Typing()
+    private bool InUse()
     {
-        if (Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) is not TextBox box) return false;
-        for (DependencyObject? at = box; at is not null; at = VisualTreeHelper.GetParent(at))
+        if (Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) is not Control focused
+            || focused is not TextBox && focused.FocusState != FocusState.Keyboard) return false;
+        for (DependencyObject? at = focused; at is not null; at = VisualTreeHelper.GetParent(at))
             if (ReferenceEquals(at, this)) return true;
         return false;
     }
