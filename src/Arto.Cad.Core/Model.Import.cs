@@ -41,6 +41,8 @@ public sealed partial class Drawing
     private IEnumerable<Entity> Incoming(Drawing other)
     {
         var scale = Xf.Scale(default, other.MetresPerUnit / MetresPerUnit);
+        // A block's own objects are converted, so a placed block only moves: its scale is as the file has it.
+        Entity Converted(Entity e) => e is InsertEntity insert ? insert with { At = scale.Apply(insert.At) } : e.Apply(scale);
         foreach (var layer in other.Layers)
             if (!Layers.Any(l => l.Name.Equals(layer.Name, StringComparison.OrdinalIgnoreCase))) SetLayer(layer);
         // A block whose name is taken keeps this drawing's definition under its own name; the incoming one is renamed.
@@ -53,7 +55,7 @@ public sealed partial class Drawing
         }
         Entity Renamed(Entity e) => e is InsertEntity insert && names.TryGetValue(insert.Block, out var to) ? insert with { Block = to } : e;
         foreach (var (name, block) in other.Blocks)
-            Blocks[names[name]] = new(scale.Apply(block.Base), block.Entities.Select(e => Renamed(e).Apply(scale)).ToArray());
-        return other.Entities.Select(e => Renamed(e).Apply(scale) with { Level = "" }).ToList();
+            Blocks[names[name]] = new(scale.Apply(block.Base), block.Entities.Select(e => Converted(Renamed(e))).ToArray());
+        return other.Entities.Select(e => Converted(Renamed(e)) with { Level = "" }).ToList();
     }
 }
