@@ -41,8 +41,9 @@ dotnet build ArtoCad.slnx
 - The right pane has **Layers**, with eye and padlock toggles, then the blocks in a section for each trade. Vehicles are
   with the furniture.
 - The bottom bar has Ortho, Snap and its points, line weights and the drawing units.
-- Each pane has a strip with its sections' icons stacked on it. The pane opens over the drawing while the pointer is on it,
-  or from an icon at that section, and collapses by itself. `LAYER` opens the layers.
+- Each pane has a strip with its sections' icons stacked on it. The sections work as tabs, one open at a time. The pane
+  opens over the drawing while the pointer is on it, or from an icon at that section, and collapses by itself. `LAYER`
+  opens the layers.
 
 ## Walls, doors and windows
 

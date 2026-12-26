@@ -99,7 +99,7 @@ internal sealed partial class LeftPane : UserControl
             new("hatch", "Hatch", Pane.Section("hatch", "Hatch", Pane.Tools(HatchEntity.Patterns.Zip(hatches)
                 .Select(h => (h.Second.Icon, h.Second.Text, (Action)(() => command(["HATCH", h.First]))))), false)),
             new("building", "Building", Pane.Section("building", "Building",
-                Pane.Tools(elements.Select(e => (e.Icon, e.Text, (Action)(() => command([e.Command]))))), true))
+                Pane.Tools(elements.Select(e => (e.Icon, e.Text, (Action)(() => command([e.Command]))))), false))
         ];
         foreach (var section in Sections) stack.Children.Add(section.Body);
         Content = Pane.Edge(new ScrollViewer { Content = stack }, "0,0,1,0");

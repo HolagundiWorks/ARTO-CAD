@@ -23,3 +23,4 @@
 - Side panes hold properties, hatch and building elements on the left and layers and blocks on the right. Walls, columns and beams can be resized, with a new BEAM command, vehicle and landscape symbols, icons, drafting and unit toggles in the bottom bar and tighter spacing.
 - The side panes collapse to a strip, open over the drawing on hover and can be pinned open.
 - Each side pane stacks its sections with their icons on a strip; blocks are sections under the layers, and the pins are gone.
+- The sections of a side pane work as tabs, one open at a time, with the open one marked on the strip.

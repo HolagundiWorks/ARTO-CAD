@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 
 namespace Arto.Cad;
@@ -11,6 +12,7 @@ internal sealed record PaneSection(string Icon, string Title, Expander Body);
 /// <summary>
 /// A side pane of the window: a strip with its sections' icons stacked on it, which is always there, and the sections,
 /// which open over the drawing while the pointer is on the pane and collapse by themselves, so the drawing does not move.
+/// The sections work as tabs: one is open at a time, and its icon is marked.
 /// </summary>
 internal sealed partial class AutoPane : UserControl
 {
@@ -28,14 +30,22 @@ internal sealed partial class AutoPane : UserControl
         var strip = new StackPanel { Spacing = 4, Padding = new(2, 4, 2, 4), Width = Strip };
         foreach (var section in sections)
         {
-            var button = new Button
+            var button = new ToggleButton
             {
                 Content = Icons.Get(section.Icon), Width = 28, Height = 28, MinWidth = 0, Padding = new(0),
-                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new(0)
+                IsChecked = section.Body.IsExpanded, BorderThickness = new(0)
             };
             AutomationProperties.SetName(button, section.Title);
             ToolTipService.SetToolTip(button, section.Title);
-            button.Click += (_, _) => Open(section);
+            // A press on the open tab leaves it open.
+            button.Click += (_, _) => { button.IsChecked = true; Open(section); };
+            section.Body.RegisterPropertyChangedCallback(Expander.IsExpandedProperty, (_, _) =>
+            {
+                button.IsChecked = section.Body.IsExpanded;
+                if (!section.Body.IsExpanded) return;
+                foreach (var other in sections)
+                    if (other != section) other.Body.IsExpanded = false;
+            });
             strip.Children.Add(button);
         }
         var edge = (Border)Microsoft.UI.Xaml.Markup.XamlReader.Load($"""
