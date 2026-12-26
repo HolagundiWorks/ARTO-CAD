@@ -86,13 +86,15 @@ public sealed record WallEntity(IReadOnlyList<Pt> Path, bool Closed, double Core
             var thick = core + 2 * finish;
             var block = opening.Block.Split('_') switch
             {
-                ["DOOR", _, _] => Walls.Door(drawing, width, thick),
-                ["WINDOW", _, _] => Walls.Window(drawing, width, thick),
+                ["DOOR", _, _, .. var rest] => Walls.Door(drawing, width, thick, rest.Length > 0 ? Title(rest[0]) : ""),
+                ["WINDOW", _, _, .. var rest] => Walls.Window(drawing, width, thick, rest.Length > 0 ? Title(rest[0]) : ""),
                 _ => opening.Block
             };
             drawing.Replace(opening with { Block = block });
         }
     }
+
+    private static string Title(string word) => word[..1] + word[1..].ToLowerInvariant();
 
     /// <summary>The face lines, joined to other walls; with <paramref name="cut"/> they stop at doors and windows.</summary>
     public IReadOnlyList<(Seg Line, bool Outer)> Faces(Drawing drawing, bool cut = true)

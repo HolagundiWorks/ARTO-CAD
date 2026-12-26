@@ -203,7 +203,9 @@ public static partial class Dxf
             lines.AddRange(entity.Tags.Select(t => string.Join('|', "TAKEOFF", t.Item, t.Mode,
                 string.Join(' ', t.Factors.Select(f => f.ToString("R", Invariant))), t.Deduct ? "1" : "0")));
             if (entity.Level.Length > 0) lines.Add("LEVEL|" + entity.Level);
-            if (entity is InsertEntity { Code.Length: > 0 } opening) lines.Add(string.Create(Invariant, $"MARK|{opening.Code}|{opening.Number}"));
+            if (entity is InsertEntity { Code.Length: > 0 } opening)
+                lines.Add(string.Create(Invariant, $"MARK|{opening.Code}|{opening.Number}|{opening.Height:R}|{opening.Sill:R}"));
+            if (entity.TypeCode.Length > 0) lines.Add("TYPE|" + entity.TypeCode);
             if (entity.Source.Length > 0)
                 foreach (var piece in entity.Source.Chunk(30)) lines.Add("SOURCE|" + new string(piece));
             if (lines.Count == 0) return;
@@ -488,8 +490,13 @@ public static partial class Dxf
                     Ends = own.Contains("DIMENDS|Arrow") ? "Arrow" : own.Contains("DIMENDS|Dot") ? "Dot" : "Tick"
                 };
             if (own.FirstOrDefault(l => l.StartsWith("GROUP|", StringComparison.Ordinal)) is { } grouped) entity = entity with { Group = grouped[6..] };
-            if (entity is InsertEntity placed && own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["MARK", _, _]) is { } mark)
-                entity = placed with { Code = mark[1], Number = (int)Parse(mark[2]) };
+            if (entity is InsertEntity placed && own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["MARK", _, _, ..]) is { } mark)
+                entity = placed with
+                {
+                    Code = mark[1], Number = (int)Parse(mark[2]),
+                    Height = mark.Length > 3 ? Parse(mark[3]) : 0, Sill = mark.Length > 4 ? Parse(mark[4]) : 0
+                };
+            if (own.FirstOrDefault(l => l.StartsWith("TYPE|", StringComparison.Ordinal)) is { } typed) entity = entity with { TypeCode = typed[5..] };
             // A downward extrusion stores the object mirrored in X.
             if (flipped && entity is CircleEntity or ArcEntity or PolyEntity or TextEntity or InsertEntity)
                 entity = entity.Apply(Xf.Mirror(default, new(0, 1)));

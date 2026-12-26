@@ -42,6 +42,11 @@ internal sealed partial class MainWindow
         Item(file, "Save as…", () => Command("SAVEAS"), "Ctrl+Shift+S", icon: "save");
         file.Items.Add(new MenuFlyoutSeparator());
         Item(file, "Project details…", () => Command("PROJECT"), "PJ", icon: "floorplan");
+        Item(file, "Project standards…", () => Command("STANDARDS"), "STD", icon: "list");
+        Item(file, "Import ARTO project…", () => Command("IMPORTPROJECT"), icon: "upload");
+        Item(file, "Export ARTO project…", () => Command("EXPORTPROJECT"), icon: "download");
+        Item(file, "Sync with ARTO", () => Command("SYNC"), icon: "link");
+        file.Items.Add(new MenuFlyoutSeparator());
         Item(file, "Plot to PDF…", () => Command("PLOT"), "Ctrl+P", icon: "document--pdf");
         Item(file, "Export takeoff CSV…", () => Command("TAKEOFF", "Export"), icon: "download");
         file.Items.Add(new MenuFlyoutSeparator());

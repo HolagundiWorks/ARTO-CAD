@@ -77,15 +77,21 @@ public static partial class Commands
         var mm = 0.001 / s.Drawing.MetresPerUnit;
         while (true)
         {
-            var (w, d) = s.ColumnSize is { X: > 0, Y: > 0 } kept ? (kept.X, kept.Y) : (230 * mm, 450 * mm);
-            var pick = new Prompt(Ask.Point, $"Specify column centre (size {s.Drawing.Format(w)} x {s.Drawing.Format(d)})", "Size", "Grid")
+            var type = Standards.Find(s.Drawing, Standards.Column, s.ColumnType);
+            var (w, d) = type is not null ? (type.Width * mm, type.Height * mm)
+                : s.ColumnSize is { X: > 0, Y: > 0 } kept ? (kept.X, kept.Y) : (230 * mm, 450 * mm);
+            var what = type is null ? "" : type.Code + ", ";
+            var pick = new Prompt(Ask.Point, $"Specify column centre ({what}size {s.Drawing.Format(w)} x {s.Drawing.Format(d)})",
+                [.. Standards.All(s.Drawing, Standards.Column).Select(t => t.Code), "Size", "Grid"])
             {
                 Preview = p => [Make(p)]
             };
             yield return pick;
             if (pick.Entered) yield break;
+            if (pick.Keyword is not ("" or "Size" or "Grid")) { s.ColumnType = pick.Keyword; continue; }
             if (pick.Keyword == "Size")
             {
+                s.ColumnType = "";
                 var width = new Prompt(Ask.Distance, "Specify width along X");
                 yield return width;
                 var depth = new Prompt(Ask.Distance, "Specify depth along Y");
@@ -94,15 +100,16 @@ public static partial class Commands
                 continue;
             }
             var layer = EnsureLayer(s, "A-COLS", 1);
+            var code = type is null ? "" : Placing.Use(s.Drawing, Standards.Column, type.Code).Code;
             if (pick.Keyword == "Grid")
             {
                 var points = Intersections(s.Drawing);
                 if (points.Count == 0) throw new InvalidOperationException("There is no grid: draw one with GRID, or pick the centres.");
-                foreach (var p in points) s.Drawing.Add(Make(p) with { Layer = layer });
+                foreach (var p in points) s.Drawing.Add(Make(p) with { Layer = layer, TypeCode = code });
                 s.Say($"{points.Count} columns placed.");
                 yield break;
             }
-            s.Drawing.Add(Make(pick.Point) with { Layer = layer });
+            s.Drawing.Add(Make(pick.Point) with { Layer = layer, TypeCode = code });
 
             PolyEntity Make(Pt c) => new(
                 [new(c + new Pt(-w / 2, -d / 2)), new(c + new Pt(w / 2, -d / 2)), new(c + new Pt(w / 2, d / 2)), new(c + new Pt(-w / 2, d / 2))], true);
@@ -115,12 +122,17 @@ public static partial class Commands
         var mm = 0.001 / s.Drawing.MetresPerUnit;
         while (true)
         {
-            var width = s.BeamWidth > 0 ? s.BeamWidth : 230 * mm;
-            var start = new Prompt(Ask.Point, $"Specify beam start (width {s.Drawing.Format(width)})", "Width");
+            var type = Standards.Find(s.Drawing, Standards.Beam, s.BeamType);
+            var width = type is not null ? type.Width * mm : s.BeamWidth > 0 ? s.BeamWidth : 230 * mm;
+            var what = type is null ? "" : $"{type.Code} depth {type.Height:0}, ";
+            var start = new Prompt(Ask.Point, $"Specify beam start ({what}width {s.Drawing.Format(width)})",
+                [.. Standards.All(s.Drawing, Standards.Beam).Select(t => t.Code), "Width"]);
             yield return start;
             if (start.Entered) yield break;
+            if (start.Keyword is not ("" or "Width")) { s.BeamType = start.Keyword; continue; }
             if (start.Keyword == "Width")
             {
+                s.BeamType = "";
                 var wanted = new Prompt(Ask.Distance, "Specify beam width");
                 yield return wanted;
                 if (!wanted.Entered && wanted.Value > 0) s.BeamWidth = wanted.Value;
@@ -130,7 +142,8 @@ public static partial class Commands
             yield return end;
             if (end.Entered) yield break;
             if (end.Point.DistanceTo(start.Point) <= Geo.Eps) throw new InvalidOperationException("A beam needs two different points.");
-            s.Drawing.Add(Make(end.Point) with { Layer = EnsureLayer(s, "S-BEAM", 30, "HIDDEN") });
+            var code = type is null ? "" : Placing.Use(s.Drawing, Standards.Beam, type.Code).Code;
+            s.Drawing.Add(Make(end.Point) with { Layer = EnsureLayer(s, "S-BEAM", 30, "HIDDEN"), TypeCode = code });
 
             PolyEntity Make(Pt to)
             {
@@ -171,7 +184,7 @@ public static partial class Commands
     {
         var pieces = opening.Block.Split('_');
         double Size(string text) => double.Parse(text.Replace('P', '.'), CultureInfo.InvariantCulture);
-        if (pieces is ["DOOR" or "WINDOW", var w, var t]) return (Size(w), Size(t));
+        if (pieces is ["DOOR" or "WINDOW", var w, var t, ..]) return (Size(w), Size(t));
         var x = drawing.Blocks[opening.Block].Entities.SelectMany(e => Geo.Flatten(e.Curves(drawing))).Select(p => p.X).ToList();
         return ((x.Max() - x.Min()) * Math.Abs(opening.ScaleX), usual);
     }

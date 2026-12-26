@@ -31,6 +31,53 @@ public static partial class Commands
             wall.Remake(s.Drawing, values[0] * mm, values[1] * mm, name);
     }
 
+    /// <summary>Typed form, for scripts: STANDARDS Door D3 Sliding 1800 2100 0, or STANDARDS Height lintel 2100.</summary>
+    private static IEnumerable<Prompt> StandardSizes(Session s)
+    {
+        var group = new Prompt(Ask.Word, "Which standard <list>", "Door", "Window", "Column", "Beam", "Height");
+        yield return group;
+        if (group.Entered)
+        {
+            foreach (var key in Standards.Groups)
+                s.Say($"{key}: " + string.Join(", ", Standards.All(s.Drawing, key).Select(t => $"{t.Code} {t.Width:0}x{t.Height:0} {t.Kind}".TrimEnd())));
+            s.Say(string.Join(", ", Standards.Levels.Select(l => $"{l.Key} {Standards.Height(s.Drawing, l.Key):0}")));
+            yield break;
+        }
+        if (group.Keyword == "Height")
+        {
+            var which = new Prompt(Ask.Word, "Height", [.. Standards.Levels.Select(l => l.Key)]);
+            yield return which;
+            var value = new Prompt(Ask.Distance, "Size in mm");
+            yield return value;
+            if (!which.Entered && !value.Entered) Standards.SetHeight(s.Drawing, which.Keyword, value.Value);
+            yield break;
+        }
+        var name = group.Keyword.ToLowerInvariant();
+        var code = new Prompt(Ask.Text, "Code, such as D1");
+        yield return code;
+        if (code.Entered) yield break;
+        var id = code.Text.Trim().ToUpperInvariant();
+        var was = Standards.Find(s.Drawing, name, id);
+        var kinds = name == Standards.Door ? Standards.DoorKinds : name == Standards.Window ? Standards.WindowKinds : [];
+        var kind = was?.Kind ?? (kinds.Length > 0 ? kinds[0] : "");
+        if (kinds.Length > 0)
+        {
+            var pick = new Prompt(Ask.Word, $"Kind <{kind}>", kinds);
+            yield return pick;
+            if (!pick.Entered) kind = pick.Keyword;
+        }
+        double[] sizes = [was?.Width ?? 0, was?.Height ?? 0, was?.Sill ?? (name == Standards.Window ? Standards.Height(s.Drawing, "sill") : 0)];
+        var asked = new[] { "Width in mm", name is Standards.Column or Standards.Beam ? "Depth in mm" : "Height in mm", "Sill height in mm" };
+        for (var i = 0; i < (name == Standards.Window ? 3 : 2); i++)
+        {
+            var size = new Prompt(Ask.Distance, $"{asked[i]} <{sizes[i]:0}>");
+            yield return size;
+            if (!size.Entered) sizes[i] = size.Value;
+        }
+        Standards.Set(s.Drawing, name, new(id, kind, sizes[0], sizes[1], sizes[2], was?.Spec ?? ""));
+        s.Say($"{id} saved. {Placing.Refresh(s.Drawing)} objects brought up to date.");
+    }
+
     private static IEnumerable<Prompt> Room(Session s)
     {
         while (true)
@@ -84,4 +131,9 @@ public sealed partial class Session
 {
     public string WallType { get; set; } = "WT1";
     public string RoomName { get; set; } = "ROOM";
+    /// <summary>The project types now being drawn; empty while a size is given by hand.</summary>
+    public string DoorType { get; set; } = "";
+    public string WindowType { get; set; } = "";
+    public string ColumnType { get; set; } = "";
+    public string BeamType { get; set; } = "";
 }

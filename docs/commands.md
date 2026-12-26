@@ -235,3 +235,13 @@ with `BCLOSE` to change a block's own objects.
 - Walls of two face lines, as imported plans have them, still work, and a wall drawn against them is drawn the same way.
 - `ROOM` (`RM`): pick inside walls, or type `Outline` and pick the corners. It shows the name, number (GF-R01) and area.
   Finishes and ceiling height are in Properties.
+
+## Project standards and ARTO
+
+- `STANDARDS` (File > Project standards) holds the project's wall, door, window, column and beam types with their
+  specifications, and the lintel, sill, beam and slab heights. Each command lists the types: `DOOR D2`, `WINDOW W1`,
+  `COLUMN C2`, `BEAM B1`, `WALL Style WT3`. The side pane's **Project types** lists them too.
+- A drawn object can still be changed in Properties. Changing a type's size updates the walls, doors, windows and
+  columns drawn to it.
+- `IMPORTPROJECT` and `EXPORTPROJECT` read and write the `.artoproject` file that carries project details, levels and
+  standards between ARTO applications. `SYNC` reads the linked file again; ARTO CAD says on opening when it has changed.

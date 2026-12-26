@@ -207,25 +207,45 @@ public static class Walls
         Geo.Inside(outline, p) && outline.Select((a, i) => new Seg(a, outline[(i + 1) % outline.Length])).All(e => e.DistanceTo(p) > 1e-6);
 
     /// <summary>The door block of a size: hinged at the left jamb of the far face, opening away from the wall.</summary>
-    public static string Door(Drawing drawing, double width, double thickness)
+    /// <param name="kind">Empty for a single swing leaf, or Double, Sliding or Folding.</param>
+    public static string Door(Drawing drawing, double width, double thickness, string kind = "")
     {
-        var name = $"DOOR_{Size(drawing, width)}_{Size(drawing, thickness)}";
-        var hinge = new Pt(-width / 2, thickness / 2);
-        drawing.Blocks.TryAdd(name, new(default,
-        [
-            new LineEntity(hinge, hinge + new Pt(0, width)) { Id = -1, Layer = "0" },
-            new ArcEntity(hinge, width, 0, Math.PI / 2) { Id = -2, Layer = "0" }
-        ]));
+        var name = $"DOOR_{Size(drawing, width)}_{Size(drawing, thickness)}{Suffix(kind)}";
+        var (hinge, face, t) = (new Pt(-width / 2, thickness / 2), thickness / 2, thickness);
+        var far = new Pt(width / 2, face);
+        Entity[] drawn = kind switch
+        {
+            "Double" =>
+            [
+                new LineEntity(hinge, hinge + new Pt(0, width / 2)), new ArcEntity(hinge, width / 2, 0, Math.PI / 2),
+                new LineEntity(far, far + new Pt(0, width / 2)), new ArcEntity(far, width / 2, Math.PI / 2, Math.PI / 2)
+            ],
+            "Sliding" =>
+            [
+                new LineEntity(new(-width / 2, t / 8), new(width / 20, t / 8)), new LineEntity(new(-width / 20, -t / 8), new(width / 2, -t / 8))
+            ],
+            "Folding" => Enumerable.Range(0, 4).Select(i => (Entity)new LineEntity(
+                new(-width / 2 + i * width / 4, face + (i % 2) * width / 5), new(-width / 2 + (i + 1) * width / 4, face + ((i + 1) % 2) * width / 5))).ToArray(),
+            _ => [new LineEntity(hinge, hinge + new Pt(0, width)), new ArcEntity(hinge, width, 0, Math.PI / 2)]
+        };
+        drawing.Blocks.TryAdd(name, new(default, drawn.Select((e, i) => e with { Id = -i - 1, Layer = "0" }).ToArray()));
         return name;
     }
 
+    private static string Suffix(string kind) => kind.Length > 0 ? "_" + kind.ToUpperInvariant() : "";
+
     /// <summary>The window block of a size: the sill lines on both faces and the glass between them.</summary>
-    public static string Window(Drawing drawing, double width, double thickness)
+    /// <param name="kind">Empty for a fixed window, or Sliding, Casement or Ventilator.</param>
+    public static string Window(Drawing drawing, double width, double thickness, string kind = "")
     {
-        var name = $"WINDOW_{Size(drawing, width)}_{Size(drawing, thickness)}";
-        double[] across = [-thickness / 2, -thickness / 12, thickness / 12, thickness / 2];
-        drawing.Blocks.TryAdd(name, new(default,
-            across.Select((y, i) => (Entity)new LineEntity(new(-width / 2, y), new(width / 2, y)) { Id = -i - 1, Layer = "0" }).ToArray()));
+        var name = $"WINDOW_{Size(drawing, width)}_{Size(drawing, thickness)}{Suffix(kind)}";
+        var (half, g) = (width / 2, thickness / 12);
+        List<(Pt A, Pt B)> lines = [(new(-half, -thickness / 2), new(half, -thickness / 2)), (new(-half, thickness / 2), new(half, thickness / 2))];
+        if (kind == "Sliding") lines.AddRange([(new(-half, g), new(width / 20, g)), (new(-width / 20, -g), new(half, -g))]);
+        else if (kind == "Ventilator") lines.AddRange([(new(-half, -g), new(half, g)), (new(-half, g), new(half, -g))]);
+        else lines.AddRange([(new(-half, -g), new(half, -g)), (new(-half, g), new(half, g))]);
+        if (kind == "Casement") lines.Add((new(0, -g), new(0, g)));
+        drawing.Blocks.TryAdd(name, new(default, lines.Select((l, i) => (Entity)new LineEntity(l.A, l.B) { Id = -i - 1, Layer = "0" }).ToArray()));
         return name;
     }
 

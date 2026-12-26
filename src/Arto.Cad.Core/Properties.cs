@@ -79,6 +79,19 @@ public static class Properties
                 var column = layer.Contains("COL", StringComparison.Ordinal);
                 var beam = layer.Contains("BEAM", StringComparison.Ordinal);
                 title = column ? "Column" : beam ? "Beam" : "Rectangle";
+                if (column || beam)
+                {
+                    var group = column ? Standards.Column : Standards.Beam;
+                    items.Add(new("Type", poly.TypeCode, editable ? (d, code) =>
+                    {
+                        var wanted = Placing.Use(d, group, code);
+                        var mm = 0.001 / d.MetresPerUnit;
+                        var now = Now<PolyEntity>(d);
+                        var (c, u, l, _) = Rectangle(now)!.Value;
+                        // A beam keeps its length; only its width follows the type.
+                        d.Replace(now with { TypeCode = wanted.Code, Vertices = Corners(c, u, column ? wanted.Width * mm : l, (column ? wanted.Height : wanted.Width) * mm) });
+                    } : null, [.. Standards.All(drawing, group).Select(t => t.Code)]));
+                }
                 Size(column ? "Width" : "Length", length, (d, v) =>
                 {
                     var (c, u, l, w) = Rectangle(Now<PolyEntity>(d))!.Value;
@@ -194,6 +207,22 @@ public static class Properties
                 {
                     items.Add(new("Code", insert.Code, editable ? (d, code) => Openings.Recode(d, insert.Id, code) : null));
                     items.Add(new("Number", Openings.Number(insert)));
+                    var group = insert.Block.StartsWith("DOOR", StringComparison.Ordinal) ? Standards.Door : Standards.Window;
+                    var parts = insert.Block.Split('_');
+                    if (parts is ["DOOR" or "WINDOW", _, var thick, ..] && double.TryParse(thick.Replace('P', '.'), CultureInfo.InvariantCulture, out var thickness))
+                    {
+                        var type = Standards.Find(drawing, group, insert.Code) is { } held && Placing.Fits(drawing, held, insert) ? held : null;
+                        items.Add(new("Type", type?.Code ?? "", editable ? (d, code) =>
+                        {
+                            var wanted = Placing.Use(d, group, code);
+                            d.Replace(Now<InsertEntity>(d) with { Block = Placing.Block(d, group, wanted, thickness), Code = wanted.Code });
+                        } : null, [.. Standards.All(drawing, group).Select(t => t.Code)]));
+                        void Own(string label, double own, double usual, Func<InsertEntity, double, InsertEntity> with) =>
+                            items.Add(new(label, Text(own > 0 ? own : usual), editable ? (d, v) => d.Replace(with(Now<InsertEntity>(d), Positive(v, label))) : null));
+                        Own("Height (mm)", insert.Height, type?.Height ?? Standards.Height(drawing, "lintel"), (i, v) => i with { Height = v });
+                        if (group == Standards.Window)
+                            Own("Sill (mm)", insert.Sill, type?.Sill ?? Standards.Height(drawing, "sill"), (i, v) => i with { Sill = v });
+                    }
                 }
                 // A door or window fits the cut in its wall, so its size is not changed here.
                 var opening = insert.Block.StartsWith("DOOR_", StringComparison.Ordinal) || insert.Block.StartsWith("WINDOW_", StringComparison.Ordinal);
@@ -366,8 +395,9 @@ public static class Properties
             foreach (var insert in openings)
             {
                 var parts = insert.Block.Split('_');
-                if (parts.Length != 3 || !double.TryParse(parts[1].Replace('P', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var width)) continue;
-                var block = parts[0] == "DOOR" ? Walls.Door(d, width, thickness) : parts[0] == "WINDOW" ? Walls.Window(d, width, thickness) : insert.Block;
+                if (parts.Length < 3 || !double.TryParse(parts[1].Replace('P', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var width)) continue;
+                var kind = parts.Length > 3 ? parts[3][..1] + parts[3][1..].ToLowerInvariant() : "";
+                var block = parts[0] == "DOOR" ? Walls.Door(d, width, thickness, kind) : parts[0] == "WINDOW" ? Walls.Window(d, width, thickness, kind) : insert.Block;
                 d.Replace(insert with { Block = block });
             }
         }

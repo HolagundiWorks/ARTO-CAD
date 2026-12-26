@@ -12,6 +12,7 @@ public static partial class Openings
     /// <summary>D for a door, W for a window, or null for any other block.</summary>
     public static string? Letter(string block) =>
         block.StartsWith("DOOR_", StringComparison.Ordinal) || block.StartsWith("DOOR-", StringComparison.Ordinal) ? "D"
+        : block.StartsWith("WINDOW_", StringComparison.Ordinal) && block.EndsWith("_VENTILATOR", StringComparison.Ordinal) ? "V"
         : block.StartsWith("WINDOW_", StringComparison.Ordinal) || block.StartsWith("WIND-", StringComparison.Ordinal) ? "W" : null;
 
     /// <summary>The floor's short name: GF, FF, SF, and so on.</summary>
@@ -38,7 +39,8 @@ public static partial class Openings
     private static string Design(InsertEntity insert)
     {
         var scale = string.Create(CultureInfo.InvariantCulture, $"{Math.Abs(insert.ScaleX):0.###}x{Math.Abs(insert.ScaleY):0.###}");
-        if (insert.Block.Split('_') is ["DOOR" or "WINDOW", var width, _] made) return $"{made[0]}|{width}|{scale}";
+        if (insert.Block.Split('_') is ["DOOR" or "WINDOW", var width, _, ..] made)
+            return $"{made[0]}|{width}|{(made.Length > 3 ? made[3] : "")}|{scale}";
         var variant = DynamicBlocks.Parse(insert.Block);
         return $"{variant?.Block ?? insert.Block}|{variant?.State}|{scale}";
     }
@@ -52,8 +54,16 @@ public static partial class Openings
         if (Letter(insert.Block) is not { } letter) return insert;
         var others = Others(drawing, insert, letter);
         var design = Design(insert);
-        var code = others.FirstOrDefault(o => Design(o) == design)?.Code
-            ?? (insert.Code.Length > 0 && others.All(o => o.Code != insert.Code) ? insert.Code : Free(others.Select(o => o.Code), letter));
+        // A code the project has defined goes with its size and kind, and with no other.
+        var group = insert.Block.StartsWith("DOOR", StringComparison.Ordinal) ? Standards.Door : Standards.Window;
+        var declared = Standards.Defined(drawing, group);
+        var own = declared.FirstOrDefault(t => t.Code == insert.Code && Placing.Fits(drawing, t, insert))
+            ?? (insert.Block.Split('_') is ["DOOR" or "WINDOW", _, _, ..] ? declared.FirstOrDefault(t => Placing.Fits(drawing, t, insert)) : null);
+        var kept = declared.Select(t => t.Code).ToHashSet();
+        var loose = others.Where(o => !kept.Contains(o.Code)).ToList();
+        var code = own?.Code ?? loose.FirstOrDefault(o => Design(o) == design)?.Code
+            ?? (insert.Code.Length > 0 && !kept.Contains(insert.Code) && others.All(o => o.Code != insert.Code) ? insert.Code
+                : Free(others.Select(o => o.Code).Concat(kept), letter));
         var floor = others.Where(o => Floor(o.Level) == Floor(insert.Level)).Select(o => o.Number).ToHashSet();
         var number = insert.Number > 0 && !floor.Contains(insert.Number) ? insert.Number : floor.DefaultIfEmpty(0).Max() + 1;
         return insert with { Code = code, Number = number };

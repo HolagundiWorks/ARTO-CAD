@@ -1,0 +1,84 @@
+using System.Text.Json;
+
+namespace Arto.Cad;
+
+/// <summary>
+/// The file in which ARTO applications hand a project to one another: its details, levels, standard sizes and
+/// specifications. Sizes are in millimetres and level elevations in metres.
+/// </summary>
+public sealed record ProjectFile(
+    string Format, int Version, Dictionary<string, string> Project, List<Storey> Levels, Dictionary<string, double> Heights,
+    List<WallType> Walls, Dictionary<string, List<ComponentType>> Types)
+{
+    public const string Kind = "arto-project";
+    public const string Extension = ".artoproject";
+    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+    public static string Write(Drawing drawing)
+    {
+        var mm = drawing.MetresPerUnit;
+        return JsonSerializer.Serialize(new ProjectFile(Kind, 1,
+            Arto.Cad.Project.Fields.Where(f => Arto.Cad.Project.Get(drawing, f.Key).Length > 0 && !f.Key.StartsWith("sheet.", StringComparison.Ordinal))
+                .ToDictionary(f => f.Key, f => Arto.Cad.Project.Get(drawing, f.Key)),
+            drawing.Levels.Select(l => l with { Elevation = Math.Round(l.Elevation * mm, 4) }).ToList(),
+            Standards.Levels.ToDictionary(l => l.Key, l => Standards.Height(drawing, l.Key)),
+            [.. WallTypes.All(drawing)],
+            Standards.Groups.ToDictionary(g => g, g => Standards.All(drawing, g).ToList())), Options);
+    }
+
+    public static ProjectFile Read(string text)
+    {
+        ProjectFile? file;
+        try { file = JsonSerializer.Deserialize<ProjectFile>(text, Options); }
+        catch (JsonException) { file = null; }
+        if (file is not { Format: Kind }) throw new InvalidDataException("That is not an ARTO project file.");
+        if (file.Version > 1) throw new InvalidDataException("That project file was made by a newer version of ARTO.");
+        return file;
+    }
+
+    /// <summary>Takes the file's project into the drawing. What is drawn to a standard follows its new size.</summary>
+    public static string Apply(Drawing drawing, ProjectFile file)
+    {
+        // Everything is read before anything is changed, so that a bad file changes nothing.
+        var trial = drawing.Snapshot();
+        var said = Put(trial, file);
+        drawing.Restore(trial);
+        drawing.Changed();
+        return said;
+    }
+
+    private static string Put(Drawing drawing, ProjectFile file)
+    {
+        foreach (var (key, value) in file.Project ?? [])
+            if (Arto.Cad.Project.Field(key) is { } field) Arto.Cad.Project.Set(drawing, field.Key, value);
+        foreach (var level in file.Levels ?? [])
+        {
+            var elevation = level.Elevation / drawing.MetresPerUnit;
+            var at = drawing.Levels.FindIndex(l => l.Name.Equals(level.Name, StringComparison.OrdinalIgnoreCase));
+            if (at < 0) Arto.Cad.Levels.Add(drawing, level.Name, elevation);
+            else drawing.Levels[at] = drawing.Levels[at] with { Elevation = elevation };
+        }
+        foreach (var (key, value) in file.Heights ?? [])
+            if (Standards.Levels.Any(l => l.Key == key)) Standards.SetHeight(drawing, key, value);
+        var mm = 0.001 / drawing.MetresPerUnit;
+        foreach (var type in file.Walls ?? [])
+        {
+            if (!(type.Core > 0 && type.Finish >= 0) || type.Code.Length is 0 or > 8) throw new InvalidDataException($"Wall type {type.Code} has no size.");
+            WallTypes.Set(drawing, type);
+        }
+        foreach (var (group, types) in file.Types ?? [])
+            if (Standards.Groups.Contains(group) && types.Count > 0)
+                Standards.Define(drawing, group, types.Select(t => t with { Kind = t.Kind ?? "", Spec = t.Spec ?? "" }).ToList());
+
+        var changed = 0;
+        foreach (var wall in drawing.Entities.OfType<WallEntity>().ToArray())
+            if (WallTypes.All(drawing).FirstOrDefault(t => t.Code.Equals(wall.Type, StringComparison.OrdinalIgnoreCase)) is { } type
+                && (Math.Abs(wall.Core - type.Core * mm) > 1e-9 || Math.Abs(wall.Finish - type.Finish * mm) > 1e-9))
+            {
+                wall.Remake(drawing, type.Core * mm, type.Finish * mm, type.Code);
+                changed++;
+            }
+        changed += Placing.Refresh(drawing);
+        return $"{WallTypes.All(drawing).Count} wall types, {Standards.Groups.Sum(g => Standards.All(drawing, g).Count)} component types; {changed} objects brought up to date.";
+    }
+}

@@ -18,6 +18,11 @@ public static partial class Commands
         // Architecture
         new("WALL", ["WA"], "[Thickness/Centre/Left/Right] point point… [Close/Undo]", Wall),
         new("WALLTYPE", ["WT"], "code material core finish height", WallStyle),
+        new("STANDARDS", ["STD"], "project sizes; in scripts Door|Window|Column|Beam|Height …",
+            s => s.Scripting ? StandardSizes(s) : Do(() => s.Request("STANDARDS", ""))),
+        new("IMPORTPROJECT", ["IMPP"], "take in a project file from ARTO", s => Do(() => s.Request("IMPORTPROJECT", ""))),
+        new("EXPORTPROJECT", ["EXPP"], "save the project for ARTO", s => Do(() => s.Request("EXPORTPROJECT", ""))),
+        new("SYNC", [], "read the linked ARTO project file again", s => Do(() => s.Request("SYNC", ""))),
         new("ROOM", ["RM"], "point-inside|Outline name…", Room),
         new("DOOR", ["DR"], "[Width] middle-on-wall swing-side…", Door),
         new("WINDOW", ["WIN"], "[Width] middle-on-wall…", WindowOpening),

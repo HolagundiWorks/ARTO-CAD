@@ -133,14 +133,37 @@ internal sealed partial class LeftPane : UserControl
                 .Select(h => (h.Second.Icon, h.Second.Text, (Action)(() => command(["HATCH", h.First]))))), false)),
             new("building", "Building", Pane.Section("building", "Building",
                 Pane.Tools(elements.Select(e => (e.Icon, e.Text, (Action)(() => command([e.Command]))))), false)),
-            new("annotation", "Annotation", Pane.Section("annotation", "Annotation", Symbols(command), false))
+            new("annotation", "Annotation", Pane.Section("annotation", "Annotation", Symbols(command), false)),
+            new("types", "Project types", Pane.Section("list", "Project types", types, false))
         ];
+        this.command = command;
         foreach (var section in Sections) stack.Children.Add(section.Body);
         Content = Pane.Edge(new ScrollViewer { Content = stack });
     }
 
+    private readonly Action<string[]> command;
+    private readonly StackPanel types = new() { Spacing = 4 };
+    private string listed = "";
+
+    // The sizes the project is built to; choosing one starts drawing it.
+    private void ListTypes()
+    {
+        var drawing = session.Drawing;
+        var rows = WallTypes.All(drawing).Select(t => (Icon: "wall", Text: $"{t.Code}  {t.Material} {t.Core + 2 * t.Finish:0}", Words: new[] { "WALL", "Style", t.Code }))
+            .Concat(Standards.Groups.SelectMany(group => Standards.All(drawing, group).Select(t =>
+                (Icon: group, Text: $"{t.Code}  {t.Width:0} × {t.Height:0} {t.Kind}".TrimEnd(), Words: new[] { group.ToUpperInvariant(), t.Code }))))
+            .ToList();
+        var now = string.Join('|', rows.Select(r => r.Text));
+        if (now == listed) return;
+        listed = now;
+        types.Children.Clear();
+        types.Children.Add(Pane.Tool("list", "Edit standards…", () => command(["STANDARDS"])));
+        foreach (var (icon, text, words) in rows) types.Children.Add(Pane.Tool(icon, text, () => command(words)));
+    }
+
     public void Refresh()
     {
+        ListTypes();
         var (title, items) = Properties.Of(session.Drawing, session.Selection);
         // Controls are kept while the same things are selected, so that the one in use keeps the focus.
         var state = $"{title}|{string.Join(',', session.Selection)}|" +

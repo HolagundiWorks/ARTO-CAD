@@ -52,6 +52,8 @@ public abstract record Entity
     public string Source { get; init; } = "";
     /// <summary>Objects with the same group name are picked together; empty for none.</summary>
     public string Group { get; init; } = "";
+    /// <summary>The project type a column or beam was drawn to, such as C1; empty for none.</summary>
+    public string TypeCode { get; init; } = "";
     public abstract IEnumerable<Curve> Curves(Drawing drawing);
     public abstract Entity Apply(Xf xf);
     /// <summary>Points moved by a stretch that takes in <paramref name="inside"/>.</summary>
@@ -156,6 +158,9 @@ public sealed record InsertEntity(string Block, Pt At, double ScaleX = 1, double
     public string Code { get; init; } = "";
     /// <summary>Which door or window of its floor this is.</summary>
     public int Number { get; init; }
+    /// <summary>The opening's own height and sill in millimetres, where it differs from its type; zero follows the type.</summary>
+    public double Height { get; init; }
+    public double Sill { get; init; }
     public Pt Map(Pt local, Pt basePoint)
     {
         var p = new Pt((local.X - basePoint.X) * ScaleX, (local.Y - basePoint.Y) * ScaleY);

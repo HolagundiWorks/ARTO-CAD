@@ -426,6 +426,10 @@ internal sealed partial class MainWindow : Window
                 case "SAVEAS": await Save(true); break;
                 case "EXPORT": await Export(); break;
                 case "IMPORT": await Import(); break;
+                case "STANDARDS": await StandardsDialog.Show(session, root.XamlRoot); Refresh(); break;
+                case "IMPORTPROJECT": await ImportProject(); break;
+                case "EXPORTPROJECT": await ExportProject(); break;
+                case "SYNC": await SyncProject(); break;
                 case "OSNAP": await SnapDialog.Show(session, root.XamlRoot); Refresh(); break;
                 case "RECOVER": await Recover(); break;
                 case "PLOT": await PlotSheet(argument); break;
@@ -562,6 +566,7 @@ internal sealed partial class MainWindow : Window
             (path, skipped, savedVersion) = (IsDwg(file) ? null : Path.GetFullPath(file), loaded.Skipped, session.Drawing.Version);
             suggested = Path.GetFileNameWithoutExtension(file);
             session.Say($"Opened {Path.GetFileName(file)}: {loaded.Drawing.Entities.Count} objects.");
+            NoticeProject();
             if (IsDwg(file)) session.Say("Saving writes a DXF; the DWG is not changed.");
             SuggestLayerMap();
             if (skipped > 0) session.Say($"{skipped} objects of kinds ARTO CAD does not read are left out. " +

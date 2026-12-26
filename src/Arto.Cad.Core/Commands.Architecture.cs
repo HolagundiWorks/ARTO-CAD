@@ -119,16 +119,29 @@ public static partial class Commands
         var word = door ? "door" : "window";
         while (true)
         {
-            var width = (door ? s.DoorWidth : s.WindowWidth) is var kept and > 0 ? kept : (door ? 900 : 1200) * mm;
-            var pick = new Prompt(Ask.Point, $"Pick the middle of the {word} on a wall (width {s.Drawing.Format(width)})", "Width")
+            var group = door ? Standards.Door : Standards.Window;
+            var type = Standards.Find(s.Drawing, group, door ? s.DoorType : s.WindowType);
+            var width = type is not null ? type.Width * mm
+                : (door ? s.DoorWidth : s.WindowWidth) is var kept and > 0 ? kept : (door ? 900 : 1200) * mm;
+            var what = type is null ? "" : $"{type.Code} {type.Kind}, ";
+            var pick = new Prompt(Ask.Point, $"Pick the middle of the {word} on a wall ({what}width {s.Drawing.Format(width)})",
+                [.. Standards.All(s.Drawing, group).Select(t => t.Code), "Width"])
             {
                 Preview = p => Walls.Find(s.Drawing, p) is { } at
                     ? [new LineEntity(at.Middle - at.Along * (width / 2), at.Middle + at.Along * (width / 2))] : []
             };
             yield return pick;
             if (pick.Entered) yield break;
+            if (pick.Keyword is not ("" or "Width"))
+            {
+                if (door) s.DoorType = pick.Keyword;
+                else s.WindowType = pick.Keyword;
+                continue;
+            }
             if (pick.Keyword == "Width")
             {
+                if (door) s.DoorType = "";
+                else s.WindowType = "";
                 var enter = new Prompt(Ask.Distance, $"Specify {word} width");
                 yield return enter;
                 if (!enter.Entered && enter.Value > 0)
@@ -163,8 +176,10 @@ public static partial class Commands
             }
             // A wall object opens itself where a door or window stands; plain face lines are cut.
             if (place.First is not WallEntity) Walls.Cut(s.Drawing, place, width);
-            var name = door ? Walls.Door(s.Drawing, width, place.Thickness) : Walls.Window(s.Drawing, width, place.Thickness);
-            var placed = (InsertEntity)s.Drawing.Add(new InsertEntity(name, place.Middle, scaleX, scaleY, place.Angle) { Layer = layer });
+            if (type is not null) Placing.Use(s.Drawing, group, type.Code);
+            var name = type is not null ? Placing.Block(s.Drawing, group, type, place.Thickness)
+                : door ? Walls.Door(s.Drawing, width, place.Thickness) : Walls.Window(s.Drawing, width, place.Thickness);
+            var placed = (InsertEntity)s.Drawing.Add(new InsertEntity(name, place.Middle, scaleX, scaleY, place.Angle) { Layer = layer, Code = type?.Code ?? "" });
             s.Say($"{(door ? "Door" : "Window")} {placed.Code}, {Openings.Number(placed)}.");
 
             (double, double) Turn(Pt towards) => (Pt.Dot(towards - place.Middle, place.Along) > 0 ? -1 : 1,
