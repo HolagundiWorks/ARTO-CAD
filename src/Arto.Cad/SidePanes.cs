@@ -105,7 +105,10 @@ internal sealed partial class LeftPane : UserControl
             new("hatch", "Hatch", Pane.Section("hatch", "Hatch", Pane.Tools(HatchEntity.Patterns.Zip(hatches)
                 .Select(h => (h.Second.Icon, h.Second.Text, (Action)(() => command(["HATCH", h.First]))))), false)),
             new("building", "Building", Pane.Section("building", "Building",
-                Pane.Tools(elements.Select(e => (e.Icon, e.Text, (Action)(() => command([e.Command]))))), false))
+                Pane.Tools(elements.Select(e => (e.Icon, e.Text, (Action)(() => command([e.Command]))))), false)),
+            new("annotation", "Annotation", Pane.Section("annotation", "Annotation",
+                Pane.Tools(Commands.Annotations.Select(k => ("annotation", Spaced().Replace(k, " "),
+                    (Action)(() => command(["ANNOTATE", k]))))), false))
         ];
         foreach (var section in Sections) stack.Children.Add(section.Body);
         Content = Pane.Edge(new ScrollViewer { Content = stack }, "0,0,1,0");
@@ -130,6 +133,9 @@ internal sealed partial class LeftPane : UserControl
             properties.Children.Add(TextSizes.LabelText("Pick an object to see and change its sizes."));
         foreach (var item in items) properties.Children.Add(Row(item));
     }
+
+    [GeneratedRegex("(?<=[a-z])(?=[A-Z])")]
+    private static partial Regex Spaced();
 
     private Grid Row(Property item)
     {

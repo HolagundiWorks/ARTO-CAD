@@ -61,6 +61,10 @@ dotnet build ArtoCad.slnx
 - Under a discipline tab the right pane offers only that discipline's blocks and layers: Working drawing has doors,
   windows, furniture, interior, sanitary, people and elevation blocks; Electrical has electrical and air conditioning;
   Plumbing has plumbing; Site plan has landscape and vehicles; Structural has none, since the frame is drawn.
+- **Annotation** (left pane, or `ANNOTATE`, `AN`) places view and elevation marks, section callouts and section lines,
+  level and spot marks, north points, room tags, drawing titles, slope, step and fall arrows, break lines, door and
+  window tags, detail and enlargement marks, notes, access arrows and roof slopes. Each is one block, sized from the
+  text height. In a script, give each text in quotes: `ANNOTATE Room 5000,2000 "Kitchen" "12 m²"`.
 - The tabs along the bottom of the drawing are the floors, then the sections and elevations. Each is a space of its own.
 - A new drawing offers Ground, Section-A and North-Elevation; choosing a section or elevation defines all three.
 - Name, add and remove them on the Levels step of Project details (the Edit levels button by the tabs), or with `LEVEL New`. A name with

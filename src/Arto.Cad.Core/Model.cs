@@ -258,7 +258,7 @@ public sealed record DimEntity(Pt A, Pt B, Pt Line, string Mode, double Height) 
 public sealed record HatchEntity(IReadOnlyList<Pt> Outline, string Pattern, double Spacing, double Angle) : Entity, IComposite
 {
     public IEnumerable<Entity> Parts(Drawing drawing) =>
-        Lines(Pattern == "SOLID" ? Spacing / 8 : Spacing).Select(l => (Entity)new LineEntity(l.A, l.B) { Layer = Layer });
+        Lines(Pattern is "SOLID" or "FILL" ? Spacing / 8 : Spacing).Select(l => (Entity)new LineEntity(l.A, l.B) { Layer = Layer });
     public static readonly string[] Patterns = ["ANSI31", "ANSI37", "NET", "BRICK", "SAND", "CONCRETE", "SOLID"];
 
     /// <summary>Pattern strokes clipped to the outline. A solid fill is painted; its strokes are used only when saved.</summary>
@@ -272,7 +272,7 @@ public sealed record HatchEntity(IReadOnlyList<Pt> Outline, string Pattern, doub
         {
             "ANSI37" => Ruled(spacing, Angle + Math.PI / 4).Concat(Ruled(spacing, Angle + 3 * Math.PI / 4)),
             "NET" => Ruled(spacing, Angle).Concat(Ruled(spacing, Angle + Math.PI / 2)),
-            "SOLID" => Ruled(spacing, Angle + Math.PI / 4),
+            "SOLID" or "FILL" => Ruled(spacing, Angle + Math.PI / 4),
             "BRICK" => Ruled(spacing, Angle).Concat(Grid(Math.Max(spacing, Math.Sqrt((right - left) * (top - bottom) / 20000)))
                 .SelectMany(c => Clip(c.Corner, c.Corner + new Pt(0, c.Size)))),
             "SAND" => Grid(Math.Max(spacing / 2, Math.Sqrt((right - left) * (top - bottom) / 8000)))

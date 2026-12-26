@@ -39,3 +39,4 @@
 - The level tab in view is the colour of the drawing and curves into it, on a quiet strip.
 - Trace turns on and off, its floor and discipline are chosen with a right-click on the drawing, and the discipline tabs match the level tabs.
 - Each discipline tab shows only its own block sections and layers in the right pane.
+- ANNOTATE places 22 kinds of drawing symbols, from view marks and north points to notes and roof slopes; the app icon is black on white.

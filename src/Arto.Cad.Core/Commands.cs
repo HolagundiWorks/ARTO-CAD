@@ -27,6 +27,7 @@ public static partial class Commands
         new("TRACE", [], "Off/discipline", TraceDiscipline),
         new("LINTEL", ["LT"], "doors-and-windows ⏎", Lintel),
         new("LEVELMARK", ["LM"], "point [value]…", LevelMark),
+        new("ANNOTATE", ["AN", "ANN"], string.Join('/', Annotations) + " …", Annotate),
         new("STAIR", ["ST"], "[Rise/Width/Straight/Dogleg] corner direction", Stairs),
         new("LIBRARY", ["LIB"], "name|? [Rotate] point…", LibraryBlock),
         // Draw

@@ -124,10 +124,11 @@ public static class Renderer
                     canvas.Restore();
                     break;
                 case HatchEntity hatch:
-                    if (hatch.Pattern == "SOLID")
+                    // SOLID is the grey poché of a cut wall; FILL is the full black of an arrowhead.
+                    if (hatch.Pattern is "SOLID" or "FILL")
                     {
                         using var region = Path(hatch.Outline, true);
-                        fill.Color = color.WithAlpha(0x66);
+                        fill.Color = hatch.Pattern == "FILL" ? color : color.WithAlpha(0x66);
                         canvas.DrawPath(region, fill);
                     }
                     else if (hatch.Spacing * view.Scale > 2 || style.Paper)
@@ -137,7 +138,7 @@ public static class Renderer
                         foreach (var segment in hatch.Lines(hatch.Spacing))
                             canvas.DrawLine(Screen(view, segment.A), Screen(view, segment.B), line);
                     }
-                    if (selected || !style.Paper && hatch.Spacing * view.Scale <= 2 && hatch.Pattern != "SOLID")
+                    if (selected || !style.Paper && hatch.Spacing * view.Scale <= 2 && hatch.Pattern is not ("SOLID" or "FILL"))
                     {
                         using var edge = Path(hatch.Outline, true);
                         canvas.DrawPath(edge, line);

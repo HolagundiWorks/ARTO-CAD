@@ -22,6 +22,7 @@ internal static partial class Icons
         ["lintel"] = "F1 M 2 8 H 30 V 14 H 2 Z M 4 16 H 10 V 28 H 4 Z M 22 16 H 28 V 28 H 22 Z",
         ["grid"] = "F1 M 9 2 H 11 V 30 H 9 Z M 21 2 H 23 V 30 H 21 Z M 2 9 H 30 V 11 H 2 Z M 2 21 H 30 V 23 H 2 Z",
         ["stair"] = "F1 M 3 28 V 22 H 10 V 16 H 17 V 10 H 24 V 4 H 29 V 6 H 26 V 12 H 19 V 18 H 12 V 24 H 5 V 28 Z",
+        ["annotation"] = "F0 M 16 3 A 9 9 0 1 1 15.99 3 Z M 16 5 A 7 7 0 1 0 16.01 5 Z M 7 11 H 25 V 13 H 7 Z M 15 21 H 17 V 26 H 29 V 28 H 15 Z",
         ["levels"] = "F1 M 3 6 H 29 V 8 H 3 Z M 3 15 H 29 V 17 H 3 Z M 3 24 H 29 V 26 H 3 Z",
         ["levelmark"] = "F0 M 8 6 H 24 L 16 18 Z M 11.7 8 L 16 14.4 L 20.3 8 Z M 3 22 H 29 V 24 H 3 Z",
         ["hatch"] = "F1 M 4 26 L 26 4 L 28 6 L 6 28 Z M 3 17 L 17 3 L 19 5 L 5 19 Z M 13 27 L 27 13 L 29 15 L 15 29 Z",

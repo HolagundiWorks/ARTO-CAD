@@ -30,8 +30,12 @@ public static partial class Dxf
 
         // Blocks that stand for the objects R12 has no record for.
         var made = new List<(string Name, Entity Source, List<Entity> Parts)>();
-        foreach (var entity in drawing.Entities.Where(e => e is IComposite))
-            made.Add(($"ARTO_{entity.Kind}_{made.Count + 1}", entity, ((IComposite)entity).Parts(drawing).ToList()));
+        var standing = new Dictionary<Entity, string>(ReferenceEqualityComparer.Instance);
+        foreach (var entity in drawing.Entities.Concat(drawing.Blocks.Values.SelectMany(b => b.Entities)).Where(e => e is IComposite))
+        {
+            var name = $"ARTO_{entity.Kind}_{made.Count + 1}";
+            if (standing.TryAdd(entity, name)) made.Add((name, entity, ((IComposite)entity).Parts(drawing).ToList()));
+        }
         var layers = drawing.Layers.ToList();
         foreach (var name in drawing.Entities.Select(e => e.Layer).Concat(drawing.Blocks.Values.SelectMany(b => b.Entities.Select(e => e.Layer))).Distinct())
             if (!layers.Any(l => l.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) layers.Add(new(name, 7));
@@ -93,17 +97,7 @@ public static partial class Dxf
         }
         Pair(0, "ENDSEC");
         Section("ENTITIES");
-        var next = 0;
-        foreach (var entity in drawing.Entities)
-        {
-            if (entity is IComposite)
-            {
-                var (name, source, _) = made[next++];
-                Pair(0, "INSERT"); Pair(8, entity.Layer); Pair(2, name); Point(default);
-                Data(source);
-            }
-            else Write(entity);
-        }
+        foreach (var entity in drawing.Entities) Write(entity);
         Pair(0, "ENDSEC");
         Pair(0, "EOF");
         return text.ToString();
@@ -142,6 +136,8 @@ public static partial class Dxf
                     Pair(41, insert.ScaleX); Pair(42, insert.ScaleY); Pair(50, Degrees(insert.Rotation));
                     break;
                 case IComposite composite:
+                    // Kept whole in blocks as well as on the drawing.
+                    if (standing.TryGetValue(entity, out var stand)) { Pair(0, "INSERT"); Pair(8, entity.Layer); Pair(2, stand); Point(default); break; }
                     foreach (var part in composite.Parts(drawing)) Write(part);
                     return;
             }
