@@ -22,6 +22,7 @@ dotnet build ArtoCad.slnx
 
 | Work | Commands and short forms |
 | --- | --- |
+| Building | WALL `WA`, DOOR `DR`, WINDOW `WIN` |
 | Draw | LINE `L`, PLINE `PL`, RECTANG `REC`, CIRCLE `C`, ARC `A`, ELLIPSE `EL`, TEXT `T`, MTEXT `MT`, HATCH `H` |
 | Change | ERASE `E`, MOVE `M`, COPY `CO`, ROTATE `RO`, SCALE `SC`, MIRROR `MI`, OFFSET `O`, TRIM `TR`, EXTEND `EX`, FILLET `F`, CHAMFER `CHA`, STRETCH `S`, ARRAY `AR`, JOIN `J`, EXPLODE `X`, MATCHPROP `MA` |
 | Blocks | BLOCK `B`, INSERT `I` |
@@ -29,6 +30,15 @@ dotnet build ArtoCad.slnx
 | Measure | DIMLINEAR `DLI`, DIMALIGNED `DAL`, DIMRADIUS `DRA`, DIMDIAMETER `DDI`, DIMANGULAR `DAN`, DIST `DI`, AREA `AA`, ROOMTAG `RT`, TAKEOFF `TO` |
 | Layers | LAYER `LA`, LAYMAP, -LAYER, LTSCALE, LWDISPLAY `LWT`, LAYISO, LAYUNISO, LAYOFF, LAYON, CHLAYER |
 | Other | UNITS `UN`, TEXTSIZE, U, REDO, ZOOM `Z`, PLOT, NEW, OPEN, SAVE, SAVEAS, IMPORT, RECOVER, AGENT `AI` |
+
+## Walls, doors and windows
+
+- `WALL` draws the two faces of a wall on A-WALL. The points are on the centre line; choose **Left** or **Right** to put
+  them on a face, and **Thickness** to change the usual 230 mm.
+- `DOOR` and `WINDOW` need two parallel lines on one layer, 50 to 600 mm apart, however they were drawn. Pick the middle of
+  the opening. A door also asks for the side it opens to; it hinges on the jamb nearer that pick.
+- Erasing a door or window does not close the wall again: use `U`, or draw the faces.
+- Where one wall meets another, clean the junction with `TRIM`.
 
 ## Hatch
 

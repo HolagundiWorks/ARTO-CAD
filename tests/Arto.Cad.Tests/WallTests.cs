@@ -1,0 +1,95 @@
+using System.Text;
+using Xunit;
+
+namespace Arto.Cad.Tests;
+
+public class WallTests
+{
+    private static Session Run(params string[] lines)
+    {
+        var session = new Session(Drawing.New());
+        var (ok, output) = session.Script(lines);
+        Assert.True(ok, string.Join('\n', output));
+        return session;
+    }
+
+    private static IEnumerable<Curve> Curves(Session s, string layer) =>
+        s.Drawing.Entities.Where(e => e.Layer == layer).SelectMany(e => e.Curves(s.Drawing));
+
+    private static bool Drawn(IEnumerable<Curve> curves, Pt p) => curves.Any(c => c.DistanceTo(p) < 1e-6);
+
+    [Fact]
+    public void A_closed_wall_has_two_mitred_outlines()
+    {
+        var session = Run("WALL 0,0 4000,0 4000,3000 0,3000 C");
+        Assert.Equal(8, session.Drawing.Entities.Count);
+        Assert.All(session.Drawing.Entities, e => Assert.Equal("A-WALL", e.Layer));
+        var faces = Curves(session, "A-WALL").ToList();
+        foreach (var corner in new Pt[] { new(115, 115), new(-115, -115), new(3885, 2885), new(4115, 3115) })
+            Assert.Contains(faces, c => c.Start.DistanceTo(corner) < 1e-6 || c.End.DistanceTo(corner) < 1e-6);
+    }
+
+    [Fact]
+    public void An_open_wall_is_capped_and_can_be_set_to_one_side()
+    {
+        var session = Run("WALL T 100 L 0,0 2000,0");
+        var faces = Curves(session, "A-WALL").ToList();
+        Assert.Equal(4, faces.Count);
+        Assert.True(Drawn(faces, new(1000, 100)) && Drawn(faces, new(1000, 0)) && Drawn(faces, new(0, 50)) && Drawn(faces, new(2000, 50)));
+    }
+
+    [Fact]
+    public void A_door_cuts_both_faces_and_swings_to_the_picked_side()
+    {
+        var session = Run("WALL 0,0 4000,0", "DOOR W 900 2000,0 1700,800");
+        var faces = Curves(session, "A-WALL").ToList();
+        foreach (var y in new[] { 115.0, -115.0 })
+        {
+            Assert.False(Drawn(faces, new(2000, y)));
+            Assert.True(Drawn(faces, new(1000, y)) && Drawn(faces, new(3000, y)));
+        }
+        // Jambs at both sides of the opening.
+        Assert.True(Drawn(faces, new(1550, 0)) && Drawn(faces, new(2450, 0)));
+        var door = Assert.IsType<InsertEntity>(session.Drawing.Entities[^1]);
+        Assert.Equal(("DOOR_900_230", "A-DOOR"), (door.Block, door.Layer));
+        // Hinged at the left jamb, the leaf stands out 900 from the upper face.
+        Assert.True(Drawn(door.Curves(session.Drawing), new(1550, 1015)));
+        var read = Dxf.Read(Encoding.UTF8.GetBytes(Dxf.Write(session.Drawing)));
+        Assert.Equal(0, read.Skipped);
+        Assert.Contains(read.Drawing.Entities, e => e is InsertEntity { Block: "DOOR_900_230" });
+    }
+
+    [Theory]
+    [InlineData("2300,800", 2450, 1015)]
+    [InlineData("1700,-800", 1550, -1015)]
+    [InlineData("2300,-800", 2450, -1015)]
+    public void A_door_hinges_on_the_nearer_jamb(string side, double x, double y)
+    {
+        var session = Run("WALL 0,0 4000,0", "DOOR 2000,0 " + side);
+        var door = Assert.IsType<InsertEntity>(session.Drawing.Entities[^1]);
+        Assert.True(Drawn(door.Curves(session.Drawing), new(x, y)));
+    }
+
+    [Fact]
+    public void A_window_fits_a_wall_drawn_as_a_rectangle_and_offset()
+    {
+        var session = Run("RECTANG 0,0 4000,3000");
+        var outer = session.Drawing.Entities[0].Id;
+        Assert.True(session.Script([$"OFFSET 200 #{outer} 100,100", "WINDOW 2000,0"]).Ok);
+        var faces = Curves(session, "A-WALL").ToList();
+        Assert.False(Drawn(faces, new(2000, 0)));
+        Assert.False(Drawn(faces, new(2000, 200)));
+        Assert.True(Drawn(faces, new(2000, 3000)) && Drawn(faces, new(0, 1500)));
+        var window = Assert.IsType<InsertEntity>(session.Drawing.Entities[^1]);
+        Assert.Equal(("WINDOW_1200_200", "A-GLAZ"), (window.Block, window.Layer));
+    }
+
+    [Fact]
+    public void An_opening_that_does_not_fit_changes_nothing()
+    {
+        var session = Run("WALL 0,0 1000,0");
+        Assert.False(session.Script(["WINDOW 500,0"]).Ok);
+        Assert.False(session.Script(["DOOR 5000,5000 1,1"]).Ok);
+        Assert.Equal(4, session.Drawing.Entities.Count);
+    }
+}

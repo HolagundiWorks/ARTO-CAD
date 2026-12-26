@@ -15,6 +15,10 @@ public static partial class Commands
 
     public static readonly IReadOnlyList<Command> All =
     [
+        // Architecture
+        new("WALL", ["WA"], "[Thickness/Centre/Left/Right] point point… [Close/Undo]", Wall),
+        new("DOOR", ["DR"], "[Width] middle-on-wall swing-side…", Door),
+        new("WINDOW", ["WIN"], "[Width] middle-on-wall…", WindowOpening),
         // Draw
         new("LINE", ["L"], "point point… [Close/Undo]", Line),
         new("PLINE", ["PL"], "point point… [Arc/Line/Close/Undo]", Polyline),

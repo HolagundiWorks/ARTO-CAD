@@ -16,6 +16,9 @@ public sealed class Mcp(Func<Session> session, SkiaSharp.SKTypeface? font = null
         You are working on the drawing open in ARTO CAD, a 2D CAD app for architects. The user sees every change and can
         undo it with U. Call get_drawing first. Draw with run_commands, using AutoCAD command lines: a space or ; is Enter,
         and the end of a line ends the command. Each line is one command. Examples:
+          WALL T 230 0,0 6000,0 6000,4000 0,4000 C   (a wall on A-WALL, its points on the centre line; L or R puts them on a face)
+          DOOR W 900 2000,0 1700,800                 (width, middle of the opening on the wall, a point on the swing side near the hinge)
+          WINDOW W 1200 4000,0                       (cuts the wall and places the window)
           LAYER Set A-WALL
           RECTANG 0,0 @6000,4000
           OFFSET 230 #12 100,100        (distance, object, a point on the side)

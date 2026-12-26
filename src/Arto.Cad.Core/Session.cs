@@ -56,6 +56,10 @@ public sealed partial class Session
     public bool Ortho { get; set; }
     public bool OSnap { get; set; } = true;
     public bool ShowWeights { get; set; }
+    /// <summary>The last wall thickness and opening widths used, in drawing units; zero for the usual ones.</summary>
+    public double WallThickness { get; set; }
+    public double DoorWidth { get; set; }
+    public double WindowWidth { get; set; }
     public IReadOnlyList<string> Snaps { get; set; } = SnapModes.Usual;
     public event Action? Updated;
     /// <summary>File and view commands the window carries out: NEW, OPEN, SAVE, SAVEAS, EXPORT, ZOOM, AGENT, HISTORY.</summary>

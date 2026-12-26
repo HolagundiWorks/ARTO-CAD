@@ -50,6 +50,11 @@ internal sealed partial class MainWindow
         Item(layers, "Turn all layers on", () => Command("LAYON"));
         Item(layers, "Map to standard layers…", () => Command("LAYMAP", "Suggest"));
 
+        var build = Add("Architecture");
+        Item(build, "Wall", () => Command("WALL"), "WA");
+        Item(build, "Door", () => Command("DOOR"), "DR");
+        Item(build, "Window", () => Command("WINDOW"), "WIN");
+
         var hatch = Add("Hatch");
         string[] names = ["Diagonal (ANSI31)", "Cross (ANSI37)", "Tiles or grid", "Brickwork", "Sand", "Concrete", "Solid"];
         foreach (var (pattern, name) in HatchEntity.Patterns.Zip(names))

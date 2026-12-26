@@ -1,0 +1,148 @@
+namespace Arto.Cad;
+
+/// <summary>
+/// Walls are two face lines on A-WALL, so that every change command works on them. A door or window cuts both faces,
+/// closes the cut with jambs and puts a block in it.
+/// </summary>
+public static class Walls
+{
+    /// <summary>The corners of a line run beside <paramref name="path"/>, to its left when <paramref name="left"/> is positive.</summary>
+    public static List<Pt> Beside(IReadOnlyList<Pt> path, bool closed, double left)
+    {
+        var n = path.Count;
+        var points = new List<Pt>(n);
+        for (var i = 0; i < n; i++)
+        {
+            Pt? before = i > 0 || closed ? (path[i] - path[(i + n - 1) % n]).Unit : null;
+            Pt? after = i < n - 1 || closed ? (path[(i + 1) % n] - path[i]).Unit : null;
+            var (a, b) = ((before ?? after!.Value).Left, (after ?? before!.Value).Left);
+            // A mitre: along the bisector, far enough to stay the same distance from both stretches.
+            var spread = 1 + Pt.Dot(a, b);
+            points.Add(spread < 1e-6 ? path[i] + a * left : path[i] + (a + b) * (left / spread));
+        }
+        return points;
+    }
+
+    /// <summary>The face lines of a wall along <paramref name="path"/>, with end caps when it is open.</summary>
+    public static IEnumerable<LineEntity> Lines(IReadOnlyList<Pt> path, bool closed, double left, double right)
+    {
+        var one = Beside(path, closed, left);
+        var two = Beside(path, closed, -right);
+        for (var i = 0; i < path.Count - (closed ? 0 : 1); i++)
+        {
+            var j = (i + 1) % path.Count;
+            yield return new LineEntity(one[i], one[j]);
+            yield return new LineEntity(two[i], two[j]);
+        }
+        if (closed) yield break;
+        yield return new LineEntity(one[0], two[0]);
+        yield return new LineEntity(one[^1], two[^1]);
+    }
+
+    /// <summary>Where an opening would go: its middle on the wall's centre line, the wall's direction and thickness.</summary>
+    public sealed record Place(Pt Middle, Pt Along, double Thickness, Entity First, Seg FirstFace, Entity Second, Seg SecondFace)
+    {
+        public double Angle => Along.Angle;
+    }
+
+    private static IEnumerable<(Entity Entity, Seg Face)> Faces(Drawing drawing) => drawing.Entities
+        .Where(e => e is LineEntity or PolyEntity && drawing.Editable(e))
+        .SelectMany(e => e.Curves(drawing).OfType<Seg>().Select(s => (e, s)));
+
+    /// <summary>The wall at a picked point, or null. Its faces are two parallel lines on one layer, 50 to 600 mm apart.</summary>
+    public static Place? Find(Drawing drawing, Pt pick)
+    {
+        var mm = 0.001 / drawing.MetresPerUnit;
+        var faces = Faces(drawing).ToList();
+        // Faces on a wall layer are tried first; a pick between two faces is nearer than a wall's thickness to one.
+        foreach (var (entity, face) in faces.Where(f => f.Face.DistanceTo(pick) <= 600 * mm)
+                     .OrderBy(f => f.Entity.Layer.Contains("WALL", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                     .ThenBy(f => f.Face.DistanceTo(pick)))
+        {
+            var along = (face.B - face.A).Unit;
+            var station = Pt.Dot(pick - face.A, along);
+            var on = face.A + along * station;
+            var other = faces
+                .Where(f => f.Entity.Layer.Equals(entity.Layer, StringComparison.OrdinalIgnoreCase)
+                    && Math.Abs(Pt.Cross(along, (f.Face.B - f.Face.A).Unit)) < 1e-6
+                    && f.Face.Param(on) is >= 0 and <= 1)
+                .Select(f => (f.Entity, f.Face, Gap: Pt.Dot(f.Face.A - face.A, along.Left)))
+                .Where(f => Math.Abs(f.Gap) >= 50 * mm && Math.Abs(f.Gap) <= 600 * mm)
+                // The face on the picked side of a line, when there is a wall on each side of it.
+                .OrderBy(f => f.Gap * Pt.Dot(pick - face.A, along.Left) >= 0 ? 0 : 1).ThenBy(f => Math.Abs(f.Gap))
+                .FirstOrDefault();
+            if (other.Entity is null) continue;
+            return new(on + along.Left * (other.Gap / 2), along, Math.Abs(other.Gap), entity, face, other.Entity, other.Face);
+        }
+        return null;
+    }
+
+    /// <summary>Cuts an opening of <paramref name="width"/> in both faces and closes it with jambs.</summary>
+    public static void Cut(Drawing drawing, Place place, double width)
+    {
+        var (from, to) = (place.Middle - place.Along * (width / 2), place.Middle + place.Along * (width / 2));
+        (double, double) Span(Seg face)
+        {
+            var (a, b) = (face.Param(from), face.Param(to));
+            var (low, high) = (Math.Min(a, b), Math.Max(a, b));
+            if (low < -1e-9 || high > 1 + 1e-9) throw new InvalidOperationException("The wall is not long enough there.");
+            return (low, high);
+        }
+        var first = Span(place.FirstFace);
+        var second = Span(place.SecondFace);
+        var layer = place.First.Layer;
+
+        // Both faces may belong to one polyline, a room drawn as a rectangle and offset, so each object is opened once.
+        foreach (var id in new[] { place.First.Id, place.Second.Id }.Distinct().ToArray())
+        {
+            var entity = drawing.Find(id)!;
+            drawing.Remove([id]);
+            foreach (var curve in entity.Curves(drawing))
+            {
+                var pieces = new List<Curve> { curve };
+                foreach (var (face, span) in new[] { (place.FirstFace, first), (place.SecondFace, second) })
+                    if (curve is Seg seg && seg == face)
+                        pieces = [seg.Part(0, span.Item1), seg.Part(span.Item2, 1)];
+                foreach (var piece in pieces.Where(p => p.Length > Geo.Eps))
+                {
+                    Entity part = piece is Seg s ? new LineEntity(s.A, s.B)
+                        : new ArcEntity(((ArcCurve)piece).Center, ((ArcCurve)piece).Radius,
+                            ((ArcCurve)piece).Sweep > 0 ? ((ArcCurve)piece).From : ((ArcCurve)piece).From + ((ArcCurve)piece).Sweep,
+                            Math.Abs(((ArcCurve)piece).Sweep));
+                    drawing.Add(part with { Layer = entity.Layer, Source = entity.Source });
+                }
+            }
+        }
+        foreach (var t in new[] { from, to })
+        {
+            var side = place.Along.Left * (place.Thickness / 2);
+            drawing.Add(new LineEntity(t - side, t + side) { Layer = layer });
+        }
+    }
+
+    /// <summary>The door block of a size: hinged at the left jamb of the far face, opening away from the wall.</summary>
+    public static string Door(Drawing drawing, double width, double thickness)
+    {
+        var name = $"DOOR_{Size(drawing, width)}_{Size(drawing, thickness)}";
+        var hinge = new Pt(-width / 2, thickness / 2);
+        drawing.Blocks.TryAdd(name, new(default,
+        [
+            new LineEntity(hinge, hinge + new Pt(0, width)) { Id = -1, Layer = "0" },
+            new ArcEntity(hinge, width, 0, Math.PI / 2) { Id = -2, Layer = "0" }
+        ]));
+        return name;
+    }
+
+    /// <summary>The window block of a size: the sill lines on both faces and the glass between them.</summary>
+    public static string Window(Drawing drawing, double width, double thickness)
+    {
+        var name = $"WINDOW_{Size(drawing, width)}_{Size(drawing, thickness)}";
+        double[] across = [-thickness / 2, -thickness / 12, thickness / 12, thickness / 2];
+        drawing.Blocks.TryAdd(name, new(default,
+            across.Select((y, i) => (Entity)new LineEntity(new(-width / 2, y), new(width / 2, y)) { Id = -i - 1, Layer = "0" }).ToArray()));
+        return name;
+    }
+
+    private static string Size(Drawing drawing, double value) =>
+        Math.Round(value, drawing.Units is "mm" ? 0 : 3).ToString(System.Globalization.CultureInfo.InvariantCulture).Replace('.', 'P');
+}
