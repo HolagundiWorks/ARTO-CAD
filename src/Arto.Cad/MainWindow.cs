@@ -426,6 +426,8 @@ internal sealed partial class MainWindow : Window
                 case "SAVEAS": await Save(true); break;
                 case "EXPORT": await Export(); break;
                 case "IMPORT": await Import(); break;
+                case "SPECS": await StandardsDialog.Specs(session, root.XamlRoot); Refresh(); break;
+                case "SCHEDULE": await ExportSchedule(argument); break;
                 case "STANDARDS": await StandardsDialog.Show(session, root.XamlRoot); Refresh(); break;
                 case "IMPORTPROJECT": await ImportProject(); break;
                 case "EXPORTPROJECT": await ExportProject(); break;

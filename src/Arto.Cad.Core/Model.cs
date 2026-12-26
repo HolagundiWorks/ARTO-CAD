@@ -54,6 +54,8 @@ public abstract record Entity
     public string Group { get; init; } = "";
     /// <summary>The project type a column or beam was drawn to, such as C1; empty for none.</summary>
     public string TypeCode { get; init; } = "";
+    /// <summary>A name of its own, given when something first has to find it again, as a tag does.</summary>
+    public string Key { get; init; } = "";
     public abstract IEnumerable<Curve> Curves(Drawing drawing);
     public abstract Entity Apply(Xf xf);
     /// <summary>Points moved by a stretch that takes in <paramref name="inside"/>.</summary>

@@ -49,6 +49,25 @@ internal sealed partial class MainWindow
         Refresh();
     }
 
+    private async Task ExportSchedule(string name)
+    {
+        var drawingName = path is null ? suggested : Path.GetFileNameWithoutExtension(path);
+        if (await Target("Schedule CSV", ".csv", $"{drawingName}-{name.ToLowerInvariant()}") is { } target)
+        {
+            try
+            {
+                // With a byte order mark, so that a spreadsheet reads m² correctly.
+                File.WriteAllText(target, Schedules.Csv(Schedules.Of(session.Drawing, name)), new System.Text.UTF8Encoding(true));
+                session.Say($"Saved {Path.GetFileName(target)}");
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                session.Say($"Could not save. {exception.Message}");
+            }
+        }
+        Refresh();
+    }
+
     private async Task ExportProject()
     {
         var picker = Owned(new FileSavePicker());

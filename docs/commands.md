@@ -253,3 +253,12 @@ with `BCLOSE` to change a block's own objects.
 `SLAB`, `FLOOROPENING`, `SHAFT`, `DUCT`, `ROOF` (with slope and drain arrow), `PARAPET`, `RAMP` (length from rise and
 slope), `RAILING`, `COUNTER`, `CABINET` (a run of base, wall or tall units by width), `PARKING` (numbered bays),
 `COMPOUNDWALL`, `GATE`, `PLOTLINE` and `BUILTUP` (outlines for the area statement).
+
+## Tags, specifications and schedules
+
+- `TAG`: pick a component, then where the text goes. The words come from the component (number, code, size,
+  specification, or a room's finishes) and follow it; `?` means it has been erased.
+- `SPEC` sets one code's description; `SPECLIST` edits the whole list. The list travels in the project file.
+- `SCHEDULE` (File > Schedules): openings, finishes, furniture and fixtures, kitchen units, walls, specifications and
+  the area statement, listed, placed on the drawing or exported to CSV. The area statement gives carpet and built-up
+  areas, coverage, FSI and setbacks from the `BUILTUP` and `PLOTLINE` outlines.

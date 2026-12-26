@@ -8,7 +8,7 @@ namespace Arto.Cad;
 /// </summary>
 public sealed record ProjectFile(
     string Format, int Version, Dictionary<string, string> Project, List<Storey> Levels, Dictionary<string, double> Heights,
-    List<WallType> Walls, Dictionary<string, List<ComponentType>> Types)
+    List<WallType> Walls, Dictionary<string, List<ComponentType>> Types, List<Specification>? Specifications = null)
 {
     public const string Kind = "arto-project";
     public const string Extension = ".artoproject";
@@ -46,7 +46,7 @@ public sealed record ProjectFile(
             drawing.Levels.Select(l => l with { Elevation = Math.Round(l.Elevation * mm, 4) }).ToList(),
             Standards.Levels.ToDictionary(l => l.Key, l => Standards.Height(drawing, l.Key)),
             [.. WallTypes.All(drawing)],
-            Standards.Groups.ToDictionary(g => g, g => Standards.All(drawing, g).ToList())), Options);
+            Standards.Groups.ToDictionary(g => g, g => Standards.All(drawing, g).ToList()), [.. Arto.Cad.Specifications.All(drawing)]), Options);
     }
 
     public static ProjectFile Read(string text)
@@ -93,6 +93,8 @@ public sealed record ProjectFile(
             if (Standards.Groups.Contains(group) && types.Count > 0)
                 Standards.Define(drawing, group, types.Select(t => t with { Kind = t.Kind ?? "", Spec = t.Spec ?? "" }).ToList());
 
+        foreach (var spec in file.Specifications ?? [])
+            Arto.Cad.Specifications.Set(drawing, spec with { Description = spec.Description ?? "", Material = spec.Material ?? "", Finish = spec.Finish ?? "", Make = spec.Make ?? "" });
         var changed = 0;
         foreach (var wall in drawing.Entities.OfType<WallEntity>().ToArray())
             if (WallTypes.All(drawing).FirstOrDefault(t => t.Code.Equals(wall.Type, StringComparison.OrdinalIgnoreCase)) is { } type

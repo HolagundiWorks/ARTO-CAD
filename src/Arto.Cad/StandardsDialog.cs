@@ -8,9 +8,9 @@ namespace Arto.Cad;
 /// <summary>The sizes and specifications the project is built to, one table to a kind of component.</summary>
 internal static class StandardsDialog
 {
-    private sealed record Column(string Title, double Width);
+    internal sealed record Column(string Title, double Width);
 
-    private sealed class Table
+    internal sealed class Table
     {
         private readonly Column[] columns;
         public readonly StackPanel View = new() { Spacing = 4 };
@@ -116,6 +116,45 @@ internal static class StandardsDialog
                 });
             }
             catch (Exception exception) when (exception is InvalidOperationException or InvalidDataException)
+            {
+                problem.Text = exception.Message;
+                args.Cancel = true;
+            }
+        };
+        await window.ShowAsync();
+    }
+
+    /// <summary>The specification list: what each code stands for.</summary>
+    public static async Task Specs(Session session, XamlRoot root)
+    {
+        var all = Specifications.All(session.Drawing);
+        var table = new Table("Specifications", [new("Code", 64), new("Description", 200), new("Material", 120), new("Finish", 120), new("Make", 120)],
+            all.Select(s => new[] { s.Code, s.Description, s.Material, s.Finish, s.Make }));
+        var problem = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        var page = new StackPanel { Spacing = 8, Padding = new(0, 0, 12, 0) };
+        page.Children.Add(problem);
+        page.Children.Add(table.View);
+        var window = new ContentDialog
+        {
+            Title = "Specifications", Content = new ScrollViewer { Content = page, MaxHeight = 520, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto },
+            PrimaryButtonText = "Save", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = root, RequestedTheme = ElementTheme.Light
+        };
+        window.Resources["ContentDialogMaxWidth"] = 760.0;
+        window.PrimaryButtonClick += (_, args) =>
+        {
+            try
+            {
+                session.Change(drawing =>
+                {
+                    var trial = drawing.Snapshot();
+                    foreach (var key in trial.Info.Keys.Where(k => k.StartsWith("spec.", StringComparison.Ordinal)).ToArray()) trial.Info.Remove(key);
+                    foreach (var r in table.Values) Specifications.Set(trial, new(r[0], r[1], r[2], r[3], r[4]));
+                    drawing.Restore(trial);
+                    drawing.Changed();
+                });
+            }
+            catch (InvalidOperationException exception)
             {
                 problem.Text = exception.Message;
                 args.Cancel = true;

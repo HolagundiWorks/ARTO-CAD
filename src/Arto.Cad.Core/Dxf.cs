@@ -197,6 +197,12 @@ public static partial class Dxf
                 lines.AddRange(part.Points.Select(p => string.Create(Invariant, $"P|{p.X:R}|{p.Y:R}")));
                 lines.Add("NOTE|" + part.Note);
             }
+            if (entity.Key.Length > 0) lines.Add("KEY|" + entity.Key);
+            if (entity is TagEntity tag)
+            {
+                lines.Add(string.Create(Invariant, $"TAG|{tag.Height:R}|{tag.Target}"));
+                lines.AddRange(tag.Points.Select(p => string.Create(Invariant, $"P|{p.X:R}|{p.Y:R}")));
+            }
             if (entity.Group.Length > 0) lines.Add("GROUP|" + entity.Group);
             if (entity is DimEntity { Ends: not "Tick" } ended) lines.Add("DIMENDS|" + ended.Ends);
             if (entity is DimEntity { Override.Length: > 0 } worded)
@@ -328,9 +334,13 @@ public static partial class Dxf
                 // Later DXF forms give the weight in hundredths of a millimetre.
                 var extra = record.Values.Where(v => v.Code == 1000).Select(v => Unescape(v.Value).Split('|')).ToList();
                 var weight = extra.FirstOrDefault(f => f is ["LINEWEIGHT", _]) is [_, var own] ? Parse(own) : record.Number(370) / 100;
-                foreach (var info in extra.Where(f => f is ["INFO", _, _]))
-                    if (Project.Field(info[1]) is { } field)
-                        drawing.Info[field.Key] = drawing.Info.GetValueOrDefault(field.Key, "") + info[2];
+                // The value may itself hold the dividing mark, as a standard size does.
+                foreach (var info in record.Values.Where(v => v.Code == 1000).Select(v => Unescape(v.Value).Split('|', 3)).Where(f => f is ["INFO", _, _]))
+                {
+                    var key = Project.Field(info[1])?.Key
+                        ?? (new[] { "std.", "walltype.", "spec.", "arto.", "xref." }.Any(p => info[1].StartsWith(p, StringComparison.Ordinal)) ? info[1] : null);
+                    if (key is not null) drawing.Info[key] = drawing.Info.GetValueOrDefault(key, "") + info[2];
+                }
                 foreach (var level in extra.Where(f => f is ["LEVEL", _, _, _]))
                 {
                     drawing.Levels.Add(new(level[1], Parse(level[2])));
@@ -405,7 +415,12 @@ public static partial class Dxf
             var room = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["ROOM", _, _, _, _, _]);
             string Value(string key) => own.FirstOrDefault(l => l.StartsWith(key + "|", StringComparison.Ordinal))?[(key.Length + 1)..] ?? "";
             var element = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["ELEMENT", _, _, _, _]);
-            if (element is not null)
+            var pointer = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["TAG", _, _]);
+            if (pointer is not null)
+            {
+                if (Points() is { Length: > 1 } path) entity = new TagEntity(pointer[2], path, Parse(pointer[1]));
+            }
+            else if (element is not null)
             {
                 if (Points() is { Length: > 1 } shape)
                     entity = new ElementEntity(element[1], shape, Parse(element[2]), Parse(element[3])) { Angle = Parse(element[4]), Note = Value("NOTE") };
@@ -502,6 +517,7 @@ public static partial class Dxf
                     Ends = own.Contains("DIMENDS|Arrow") ? "Arrow" : own.Contains("DIMENDS|Dot") ? "Dot" : "Tick"
                 };
             if (own.FirstOrDefault(l => l.StartsWith("GROUP|", StringComparison.Ordinal)) is { } grouped) entity = entity with { Group = grouped[6..] };
+            if (own.FirstOrDefault(l => l.StartsWith("KEY|", StringComparison.Ordinal)) is { } named) entity = entity with { Key = named[4..] };
             if (entity is InsertEntity placed && own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["MARK", _, _, ..]) is { } mark)
                 entity = placed with
                 {

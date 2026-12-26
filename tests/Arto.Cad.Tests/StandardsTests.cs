@@ -30,6 +30,16 @@ public class StandardsTests
     }
 
     [Fact]
+    public void Standards_and_specifications_stay_with_the_drawing_when_saved()
+    {
+        var s = Run("STANDARDS Door D7 Sliding 1650 2250", "STANDARDS Height slab 175", "WALLTYPE W9 Stone 300 15 3200",
+            "SPEC FL1 Vitrified tile of a long name, laid with a three millimetre joint");
+        s.Change(d => { d.Info["arto.file"] = "House.artoproject"; d.Changed(); });
+        var read = Dxf.Read(System.Text.Encoding.UTF8.GetBytes(Dxf.Write(s.Drawing))).Drawing;
+        Assert.Equal(s.Drawing.Info.OrderBy(i => i.Key), read.Info.OrderBy(i => i.Key));
+    }
+
+    [Fact]
     public void A_drawing_finds_the_project_file_of_its_folder()
     {
         var folder = Directory.CreateTempSubdirectory("arto-cad-").FullName;

@@ -43,6 +43,15 @@ internal sealed partial class MainWindow
         file.Items.Add(new MenuFlyoutSeparator());
         Item(file, "Project details…", () => Command("PROJECT"), "PJ", icon: "floorplan");
         Item(file, "Project standards…", () => Command("STANDARDS"), "STD", icon: "list");
+        Item(file, "Specifications…", () => Command("SPECLIST"), icon: "list");
+        var schedules = new MenuFlyoutSubItem { Text = "Schedules" };
+        foreach (var name in Schedules.Names)
+        {
+            var entry = new MenuFlyoutItem { Text = name + "…" };
+            entry.Click += (_, _) => Command("SCHEDULE", name);
+            schedules.Items.Add(entry);
+        }
+        file.Items.Add(schedules);
         Item(file, "Import ARTO project…", () => Command("IMPORTPROJECT"), icon: "upload");
         Item(file, "Export ARTO project…", () => Command("EXPORTPROJECT"), icon: "download");
         Item(file, "Sync with ARTO", () => Command("SYNC"), icon: "link");

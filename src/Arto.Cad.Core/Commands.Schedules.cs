@@ -1,0 +1,61 @@
+namespace Arto.Cad;
+
+public static partial class Commands
+{
+    private static IEnumerable<Prompt> Tag(Session s)
+    {
+        while (true)
+        {
+            var pick = new Prompt(Ask.Object, "Select the component to tag");
+            yield return pick;
+            if (pick.Entered) yield break;
+            var target = pick.Object;
+            // A pick on open floor tags the room it is in.
+            if (target is null or LineEntity or HatchEntity
+                && s.Drawing.Entities.OfType<RoomEntity>().FirstOrDefault(r => s.Drawing.Visible(r) && Geo.Inside(r.Outline, pick.Point)) is { } room)
+                target = room;
+            if (target is null || target is TagEntity) { s.Say("Nothing there to tag."); continue; }
+            var key = target.Key;
+            if (key.Length == 0) s.Drawing.Replace(target with { Key = key = Guid.NewGuid().ToString("N")[..10] });
+            var tip = pick.Point;
+            TagEntity Make(Pt at) => new(key, [tip, at], s.Drawing.TextHeight);
+            var place = new Prompt(Ask.Point, "Specify where the text goes") { From = tip, Preview = p => [Make(p)] };
+            yield return place;
+            if (place.Entered) yield break;
+            Add(s, Make(place.Point) with { Layer = EnsureLayer(s, "A-ANNO-TAG", 7) });
+        }
+    }
+
+    private static IEnumerable<Prompt> Spec(Session s)
+    {
+        var code = new Prompt(Ask.Text, "Code to specify, such as FL1");
+        yield return code;
+        if (code.Entered) yield break;
+        var was = Specifications.Find(s.Drawing, code.Text);
+        var text = new Prompt(Ask.Text, $"Description <{was?.Description}>") { Rest = true };
+        yield return text;
+        if (!text.Entered) Specifications.Set(s.Drawing, (was ?? new(code.Text, "")) with { Code = code.Text, Description = text.Text });
+    }
+
+    private static IEnumerable<Prompt> ScheduleCommand(Session s)
+    {
+        var which = new Prompt(Ask.Word, "Schedule", Schedules.Names);
+        yield return which;
+        if (which.Entered) yield break;
+        var schedule = Schedules.Of(s.Drawing, which.Keyword);
+        s.Say(schedule.Title);
+        foreach (var row in schedule.Rows.Prepend(schedule.Columns)) s.Say("  " + string.Join("  |  ", row));
+        var next = new Prompt(Ask.Word, "Put it <nowhere>", "Place", "Export");
+        yield return next;
+        if (next.Keyword == "Export") s.Request("SCHEDULE", which.Keyword);
+        if (next.Keyword != "Place") yield break;
+        var layer = EnsureLayer(s, "A-ANNO-SCHD", 7);
+        var at = new Prompt(Ask.Point, "Specify the top left corner of the table")
+        {
+            Preview = p => Schedules.Table(s.Drawing, schedule, p, layer)
+        };
+        yield return at;
+        if (at.Entered) yield break;
+        foreach (var entity in Schedules.Table(s.Drawing, schedule, at.Point, layer).ToList()) s.Drawing.Add(entity);
+    }
+}

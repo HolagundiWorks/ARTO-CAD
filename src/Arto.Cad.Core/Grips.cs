@@ -20,6 +20,7 @@ public static class Grips
         WallEntity w => [.. w.Path, .. Enumerable.Range(0, w.Path.Count - (w.Closed ? 0 : 1)).Select(i => (w.Path[i] + w.Path[(i + 1) % w.Path.Count]) * 0.5)],
         RoomEntity r => [r.At, .. r.Outline],
         ElementEntity e => e.Points,
+        TagEntity t => t.Points,
         DimEntity d => [d.A, d.B, d.Line],
         LeaderEntity l => l.Points,
         HatchEntity h => h.Outline,
@@ -66,6 +67,8 @@ public static class Grips
                 return w with { Path = path };
             case RoomEntity room:
                 return grip == 0 ? room with { At = to } : room with { Outline = room.Outline.Select((p, i) => i == grip - 1 ? to : p).ToArray() };
+            case TagEntity tag:
+                return tag with { Points = With(tag.Points) };
             case ElementEntity part:
                 return part with { Points = With(part.Points) };
             case DimEntity d:

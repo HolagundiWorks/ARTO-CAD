@@ -1,0 +1,150 @@
+using System.Globalization;
+using System.Text;
+
+namespace Arto.Cad;
+
+/// <summary>A table counted from the drawing each time it is asked for.</summary>
+public sealed record Schedule(string Title, IReadOnlyList<string> Columns, IReadOnlyList<IReadOnlyList<string>> Rows);
+
+public static class Schedules
+{
+    public static readonly string[] Names = ["Openings", "Finishes", "Furniture", "Cabinets", "Walls", "Specifications", "Areas"];
+
+    private static string Number(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    public static Schedule Of(Drawing drawing, string name) => name switch
+    {
+        "Openings" => Openings(drawing),
+        "Finishes" => Finishes(drawing),
+        "Furniture" => Furniture(drawing),
+        "Cabinets" => Cabinets(drawing),
+        "Walls" => Walls(drawing),
+        "Specifications" => new("Specifications", ["Code", "Description", "Material", "Finish", "Make"],
+            Specifications.All(drawing).Select(s => (IReadOnlyList<string>)[s.Code, s.Description, s.Material, s.Finish, s.Make]).ToList()),
+        "Areas" => Areas(drawing),
+        _ => throw new InvalidOperationException($"Schedules are {string.Join(", ", Names)}.")
+    };
+
+    private static Schedule Openings(Drawing drawing)
+    {
+        var rows = drawing.Entities.OfType<InsertEntity>().Where(i => i.Code.Length > 0)
+            .GroupBy(i => (i.Code, i.Height, i.Sill)).OrderBy(g => g.Key.Code, StringComparer.OrdinalIgnoreCase).Select(group =>
+            {
+                var first = group.First();
+                var window = first.Block.StartsWith("WINDOW", StringComparison.Ordinal);
+                var type = Standards.Find(drawing, window ? Standards.Window : Standards.Door, first.Code);
+                if (type is not null && !Placing.Fits(drawing, type, first)) type = null;
+                var width = type is not null ? Number(type.Width) : first.Block.Split('_') is [_, var w, ..] ? w.Replace('P', '.') : "";
+                var height = first.Height > 0 ? first.Height : type?.Height ?? Standards.Height(drawing, "lintel");
+                var sill = !window ? 0 : first.Sill > 0 ? first.Sill : type?.Sill ?? Standards.Height(drawing, "sill");
+                return (IReadOnlyList<string>)[first.Code, type?.Kind ?? "", width, Number(height), window ? Number(sill) : "",
+                    Number(group.Count()), string.Join(' ', group.Select(Arto.Cad.Openings.Number).Order()),
+                    Specifications.Words(drawing, first.Code, type?.Spec ?? "")];
+            }).ToList();
+        return new("Schedule of openings", ["Code", "Kind", "Width", "Height", "Sill", "Nos", "Numbers", "Specification"], rows);
+    }
+
+    private static Schedule Finishes(Drawing drawing) => new("Schedule of finishes",
+        ["Room", "Name", "Area m²", "Floor", "Wall", "Ceiling", "Ceiling height"],
+        drawing.Entities.OfType<RoomEntity>().OrderBy(r => r.Label, StringComparer.Ordinal).Select(r => (IReadOnlyList<string>)
+            [r.Label, r.Name, Number(SquareMetres(drawing, r.Area)), r.FloorFinish, r.WallFinish, r.CeilingFinish, drawing.Format(r.CeilingHeight)]).ToList());
+
+    // Placed symbols other than openings and drawing annotations.
+    private static Schedule Furniture(Drawing drawing) => new("Schedule of furniture and fixtures", ["Item", "Layer", "Nos", "Specification"],
+        drawing.Entities.OfType<InsertEntity>()
+            .Where(i => i.Code.Length == 0 && !i.Block.StartsWith("ANNO-", StringComparison.Ordinal) && !i.Layer.Contains("ANNO", StringComparison.OrdinalIgnoreCase)
+                && !i.Block.StartsWith("XREF", StringComparison.Ordinal))
+            .GroupBy(i => (Name: DynamicBlocks.Parse(i.Block)?.Block ?? i.Block, i.Layer))
+            .OrderBy(g => g.Key.Layer).ThenBy(g => g.Key.Name)
+            .Select(g => (IReadOnlyList<string>)[g.Key.Name, g.Key.Layer, Number(g.Count()), Specifications.Words(drawing, g.Key.Name)]).ToList());
+
+    private static Schedule Cabinets(Drawing drawing) => new("Schedule of kitchen units", ["Unit", "Nos", "Specification"],
+        drawing.Entities.OfType<ElementEntity>().Where(e => e.Element == ElementEntity.Cabinet).GroupBy(e => e.Note).OrderBy(g => g.Key)
+            .Select(g => (IReadOnlyList<string>)[g.Key, Number(g.Count()), Specifications.Words(drawing, g.Key)]).ToList());
+
+    private static Schedule Walls(Drawing drawing) => new("Schedule of walls", ["Type", "Material", "Thickness", "Length m"],
+        drawing.Entities.OfType<WallEntity>().GroupBy(w => (w.Type, w.Thickness)).OrderBy(g => g.Key.Type)
+            .Select(g => (IReadOnlyList<string>)[g.Key.Type, WallTypes.All(drawing).FirstOrDefault(t => t.Code == g.Key.Type)?.Material ?? "",
+                drawing.Format(g.Key.Thickness), Number(g.Sum(w => w.Length) * drawing.MetresPerUnit)]).ToList());
+
+    private static double SquareMetres(Drawing drawing, double area) => area * drawing.MetresPerUnit * drawing.MetresPerUnit;
+
+    /// <summary>Carpet area by rooms, built-up by the BUILTUP outlines, and against the plot: coverage, FSI and setbacks.</summary>
+    private static Schedule Areas(Drawing drawing)
+    {
+        var rows = new List<IReadOnlyList<string>>();
+        void Row(string what, string value) => rows.Add([what, value]);
+        var rooms = drawing.Entities.OfType<RoomEntity>().ToList();
+        var elements = drawing.Entities.OfType<ElementEntity>().ToList();
+        var built = elements.Where(e => e.Element == ElementEntity.BuiltUp).ToList();
+        foreach (var floor in rooms.Select(r => Arto.Cad.Openings.Floor(r.Level)).Concat(built.Select(b => Arto.Cad.Openings.Floor(b.Level))).Distinct())
+        {
+            var carpet = rooms.Where(r => Arto.Cad.Openings.Floor(r.Level) == floor).Sum(r => SquareMetres(drawing, r.Area));
+            var covered = built.Where(b => Arto.Cad.Openings.Floor(b.Level) == floor).Sum(b => SquareMetres(drawing, b.Area));
+            Row($"{floor} carpet area m²", Number(carpet));
+            if (covered > 0) Row($"{floor} built-up area m²", Number(covered));
+        }
+        Row("Total carpet area m²", Number(rooms.Sum(r => SquareMetres(drawing, r.Area))));
+        var total = built.Sum(b => SquareMetres(drawing, b.Area));
+        Row("Total built-up area m²", built.Count > 0 ? Number(total) : "Draw it with BUILTUP");
+        var plot = elements.FirstOrDefault(e => e.Element == ElementEntity.Plot);
+        if (plot is null)
+        {
+            Row("Plot area m²", "Draw it with PLOTLINE");
+            return new("Area statement", ["Item", "Value"], rows);
+        }
+        var site = SquareMetres(drawing, plot.Area);
+        Row("Plot area m²", Number(site));
+        var ground = built.Count == 0 ? [] : built.GroupBy(b => Arto.Cad.Openings.Floor(b.Level))
+            .OrderBy(g => g.Key == "GF" ? 0 : 1).First().ToList();
+        if (site > 0 && ground.Count > 0)
+        {
+            Row("Ground coverage %", Number(ground.Sum(b => SquareMetres(drawing, b.Area)) / site * 100));
+            Row("FSI", Number(total / site));
+            var north = North.Angle(drawing);
+            var middle = new Pt(plot.Points.Average(p => p.X), plot.Points.Average(p => p.Y));
+            for (var i = 0; i < plot.Points.Count; i++)
+            {
+                var edge = new Seg(plot.Points[i], plot.Points[(i + 1) % plot.Points.Count]);
+                var away = (edge.B - edge.A).Unit.Left;
+                if (Pt.Dot(away, edge.A - middle) < 0) away *= -1;
+                // The side of the plot the edge is on, by compass bearing.
+                var bearing = (90 - away.Angle * 180 / Math.PI - north + 720) % 360;
+                var side = new[] { "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west" }[(int)Math.Round(bearing / 45) % 8];
+                Row($"Setback on the {side} m", Number(ground.SelectMany(b => b.Points).Min(edge.DistanceTo) * drawing.MetresPerUnit));
+            }
+        }
+        return new("Area statement", ["Item", "Value"], rows);
+    }
+
+    public static string Csv(Schedule schedule)
+    {
+        static string Cell(string text)
+        {
+            // A spreadsheet would run a cell that starts as a formula.
+            if (text.Length > 0 && text[0] is '=' or '+' or '-' or '@') text = "'" + text;
+            return text.IndexOfAny([',', '"', '\n', '\r']) < 0 ? text : $"\"{text.Replace("\"", "\"\"")}\"";
+        }
+        var made = new StringBuilder();
+        foreach (var row in schedule.Rows.Prepend(schedule.Columns)) made.Append(string.Join(',', row.Select(Cell))).Append("\r\n");
+        return made.ToString();
+    }
+
+    /// <summary>The table as ruled writing with its top left corner at a point, in one group.</summary>
+    public static IEnumerable<Entity> Table(Drawing drawing, Schedule schedule, Pt at, string layer)
+    {
+        var h = drawing.TextHeight;
+        var widths = schedule.Columns.Select((c, i) => (schedule.Rows.Select(r => r[i].Length).Append(c.Length).Max() + 2) * h * 0.7).ToArray();
+        var (total, step) = (widths.Sum(), h * 2);
+        var rows = schedule.Rows.Prepend(schedule.Columns).ToList();
+        var group = drawing.FreeGroup();
+        var made = new List<Entity> { new TextEntity(at + new Pt(0, h * 0.8), h * 1.2, 0, schedule.Title) };
+        for (var r = 0; r <= rows.Count; r++) made.Add(new LineEntity(at - new Pt(0, step * r), at + new Pt(total, -step * r)));
+        for (var (c, x) = (0, 0.0); c <= widths.Length; x += c < widths.Length ? widths[c] : 0, c++)
+            made.Add(new LineEntity(at + new Pt(x, 0), at + new Pt(x, -step * rows.Count)));
+        for (var r = 0; r < rows.Count; r++)
+            for (var (c, x) = (0, 0.0); c < widths.Length; x += widths[c], c++)
+                if (rows[r][c].Length > 0) made.Add(new TextEntity(at + new Pt(x + h * 0.6, -step * r - h * 1.5), h, 0, rows[r][c]));
+        return made.Select(e => e with { Layer = layer, Group = group });
+    }
+}
