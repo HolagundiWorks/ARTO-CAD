@@ -191,6 +191,12 @@ public static partial class Dxf
                 lines.Add("RWALL|" + room.WallFinish);
                 lines.Add("RCEIL|" + room.CeilingFinish);
             }
+            if (entity is ElementEntity part)
+            {
+                lines.Add(string.Create(Invariant, $"ELEMENT|{part.Element}|{part.Size:R}|{part.Height:R}|{part.Angle:R}"));
+                lines.AddRange(part.Points.Select(p => string.Create(Invariant, $"P|{p.X:R}|{p.Y:R}")));
+                lines.Add("NOTE|" + part.Note);
+            }
             if (entity.Group.Length > 0) lines.Add("GROUP|" + entity.Group);
             if (entity is DimEntity { Ends: not "Tick" } ended) lines.Add("DIMENDS|" + ended.Ends);
             if (entity is DimEntity { Override.Length: > 0 } worded)
@@ -398,7 +404,13 @@ public static partial class Dxf
             var wall = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["WALL", _, _, _, _]);
             var room = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["ROOM", _, _, _, _, _]);
             string Value(string key) => own.FirstOrDefault(l => l.StartsWith(key + "|", StringComparison.Ordinal))?[(key.Length + 1)..] ?? "";
-            if (wall is not null)
+            var element = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["ELEMENT", _, _, _, _]);
+            if (element is not null)
+            {
+                if (Points() is { Length: > 1 } shape)
+                    entity = new ElementEntity(element[1], shape, Parse(element[2]), Parse(element[3])) { Angle = Parse(element[4]), Note = Value("NOTE") };
+            }
+            else if (wall is not null)
             {
                 if (Points() is { Length: > 1 } run) entity = new WallEntity(run, wall[3] == "1", Parse(wall[1]), Parse(wall[2]), wall[4]);
             }

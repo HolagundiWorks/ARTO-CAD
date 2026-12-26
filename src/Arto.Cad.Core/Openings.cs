@@ -11,7 +11,8 @@ public static partial class Openings
 {
     /// <summary>D for a door, W for a window, or null for any other block.</summary>
     public static string? Letter(string block) =>
-        block.StartsWith("DOOR_", StringComparison.Ordinal) || block.StartsWith("DOOR-", StringComparison.Ordinal) ? "D"
+        block.StartsWith("GATE_", StringComparison.Ordinal) ? "G"
+        : block.StartsWith("DOOR_", StringComparison.Ordinal) || block.StartsWith("DOOR-", StringComparison.Ordinal) ? "D"
         : block.StartsWith("WINDOW_", StringComparison.Ordinal) && block.EndsWith("_VENTILATOR", StringComparison.Ordinal) ? "V"
         : block.StartsWith("WINDOW_", StringComparison.Ordinal) || block.StartsWith("WIND-", StringComparison.Ordinal) ? "W" : null;
 
@@ -56,7 +57,7 @@ public static partial class Openings
         var design = Design(insert);
         // A code the project has defined goes with its size and kind, and with no other.
         var group = insert.Block.StartsWith("DOOR", StringComparison.Ordinal) ? Standards.Door : Standards.Window;
-        var declared = Standards.Defined(drawing, group);
+        IReadOnlyList<ComponentType> declared = letter == "G" ? [] : Standards.Defined(drawing, group);
         var own = declared.FirstOrDefault(t => t.Code == insert.Code && Placing.Fits(drawing, t, insert))
             ?? (insert.Block.Split('_') is ["DOOR" or "WINDOW", _, _, ..] ? declared.FirstOrDefault(t => Placing.Fits(drawing, t, insert)) : null);
         var kept = declared.Select(t => t.Code).ToHashSet();

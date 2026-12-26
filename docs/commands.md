@@ -247,3 +247,9 @@ with `BCLOSE` to change a block's own objects.
   standards between ARTO applications.
 - A project is one folder: its `.artoproject` file with the DXF drawings side by side. ARTO CAD finds that file by
   itself, says when it is new or has changed, and `SYNC` takes it in. Copy or move the whole folder.
+
+## Slabs, roofs, kitchens and site
+
+`SLAB`, `FLOOROPENING`, `SHAFT`, `DUCT`, `ROOF` (with slope and drain arrow), `PARAPET`, `RAMP` (length from rise and
+slope), `RAILING`, `COUNTER`, `CABINET` (a run of base, wall or tall units by width), `PARKING` (numbered bays),
+`COMPOUNDWALL`, `GATE`, `PLOTLINE` and `BUILTUP` (outlines for the area statement).

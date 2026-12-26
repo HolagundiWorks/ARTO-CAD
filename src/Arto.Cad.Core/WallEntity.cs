@@ -14,7 +14,9 @@ public static class WallTypes
         new("WT2", "Brick", 115, 0, 3000),
         new("WT3", "Brick, plastered", 230, 12, 3000),
         new("WT4", "RCC", 150, 0, 3000),
-        new("WT5", "Block", 200, 12, 3000)
+        new("WT5", "Block", 200, 12, 3000),
+        new("PW", "Parapet", 115, 12, 1000),
+        new("CW", "Compound wall", 230, 12, 1800)
     ];
 
     public static IReadOnlyList<WallType> All(Drawing drawing)

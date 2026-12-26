@@ -129,6 +129,19 @@ public static class Properties
                 Size("Thickness", run.Core, (d, v) => Now<WallEntity>(d).Remake(d, v, run.Finish, ""));
                 if (run.Finish > 0) items.Add(new("With finish", drawing.Format(run.Thickness), null));
                 break;
+            case ElementEntity part:
+                title = part.Element[..1] + part.Element[1..].ToLowerInvariant();
+                if (part.Area > 0)
+                    items.Add(new("Area", (part.Area * drawing.MetresPerUnit * drawing.MetresPerUnit).ToString("0.00", CultureInfo.InvariantCulture) + " m²", null));
+                else items.Add(new("Length", drawing.Format(part.Length), null));
+                if (part.Element is ElementEntity.Slab or ElementEntity.Ramp or ElementEntity.Counter or ElementEntity.Railing)
+                    Size(part.Element == ElementEntity.Slab ? "Thickness" : part.Element == ElementEntity.Ramp ? "Width"
+                        : part.Element == ElementEntity.Counter ? "Depth" : "Post spacing", part.Size, (d, v) => d.Replace(Now<ElementEntity>(d) with { Size = v }));
+                if (part.Element is ElementEntity.Roof or ElementEntity.Ramp or ElementEntity.Cabinet or ElementEntity.Parking)
+                    items.Add(new(part.Element == ElementEntity.Roof ? "Slope" : part.Element == ElementEntity.Ramp ? "Gradient" : "Name", part.Note,
+                        editable ? (d, v) => d.Replace(Now<ElementEntity>(d) with { Note = v.Trim() }) : null));
+                Size("Text height", part.Height, (d, v) => d.Replace(Now<ElementEntity>(d) with { Height = v }));
+                break;
             case RoomEntity space:
                 title = "Room";
                 items.Add(new("Number", space.Label, null));

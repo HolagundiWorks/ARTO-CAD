@@ -232,6 +232,20 @@ public static class Walls
         return name;
     }
 
+    /// <summary>A gate of two leaves opening one way.</summary>
+    public static string Gate(Drawing drawing, double width, double thickness)
+    {
+        var name = $"GATE_{Size(drawing, width)}_{Size(drawing, thickness)}";
+        var (left, right) = (new Pt(-width / 2, thickness / 2), new Pt(width / 2, thickness / 2));
+        Entity[] drawn =
+        [
+            new LineEntity(left, left + new Pt(0, width / 2)), new ArcEntity(left, width / 2, 0, Math.PI / 2),
+            new LineEntity(right, right + new Pt(0, width / 2)), new ArcEntity(right, width / 2, Math.PI / 2, Math.PI / 2)
+        ];
+        drawing.Blocks.TryAdd(name, new(default, drawn.Select((e, i) => e with { Id = -i - 1, Layer = "0" }).ToArray()));
+        return name;
+    }
+
     private static string Suffix(string kind) => kind.Length > 0 ? "_" + kind.ToUpperInvariant() : "";
 
     /// <summary>The window block of a size: the sill lines on both faces and the glass between them.</summary>

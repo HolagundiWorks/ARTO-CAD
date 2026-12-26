@@ -123,7 +123,12 @@ internal sealed partial class LeftPane : UserControl
         {
             ("wall", "Wall", "WALL"), ("door", "Door", "DOOR"), ("window", "Window", "WINDOW"), ("column", "Column", "COLUMN"),
             ("beam", "Beam", "BEAM"), ("lintel", "Lintel", "LINTEL"), ("grid", "Grid", "GRID"), ("stair", "Stair", "STAIR"), ("levels", "Levels", "LEVEL"),
-            ("levelmark", "Level mark", "LEVELMARK"), ("cross", "X line", "XLINE")
+            ("levelmark", "Level mark", "LEVELMARK"), ("cross", "X line", "XLINE"),
+            ("tiles", "Slab", "SLAB"), ("cross", "Floor opening", "FLOOROPENING"), ("cross", "Shaft", "SHAFT"), ("cross", "Duct", "DUCT"),
+            ("floorplan", "Roof", "ROOF"), ("wall", "Parapet", "PARAPET"), ("stair", "Ramp", "RAMP"), ("beam", "Railing", "RAILING"),
+            ("tiles", "Counter", "COUNTER"), ("tiles", "Cabinets", "CABINET"), ("column", "Parking", "PARKING"),
+            ("wall", "Compound", "COMPOUNDWALL"), ("door", "Gate", "GATE"), ("floorplan", "Plot line", "PLOTLINE"),
+            ("floorplan", "Built-up", "BUILTUP")
         };
         var stack = new StackPanel { Spacing = 4, Padding = new(4) };
         Sections =

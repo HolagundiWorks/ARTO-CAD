@@ -63,3 +63,4 @@
 - Project standards for walls, doors, windows, columns and beams; typed placing; .artoproject import, export and SYNC.
 - Fixed a startup crash; wall types keep a specification; clearer kind columns.
 - A project folder holds the .artoproject file and the drawings; ARTO CAD finds it and SYNC reads it.
+- Slab, floor opening, shaft, duct, roof, parapet, ramp, railing, counter, cabinets, parking, compound wall, gate, plot and built-up outlines.
