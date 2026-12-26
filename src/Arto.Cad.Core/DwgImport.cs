@@ -63,7 +63,7 @@ public static class DwgImport
         if (drawing.Layers.Count == 0) drawing.SetLayer(new("0", 7));
         var current = document.Header.CurrentLayerName;
         drawing.CurrentLayer = drawing.Layers.Any(l => l.Name == current) ? current : drawing.Layers[0].Name;
-        return new(drawing, skipped);
+        return new(drawing, skipped, document.Header.InsUnits.ToString() is "Inches" or "Feet" or "Millimeters" or "Centimeters" or "Meters");
 
         // Each dynamic block becomes a block for every state and flip, and what was placed takes the matching one.
         void Variants()

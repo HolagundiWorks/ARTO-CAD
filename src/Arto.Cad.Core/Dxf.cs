@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace Arto.Cad;
 
-public sealed record DxfLoad(Drawing Drawing, int Skipped);
+public sealed record DxfLoad(Drawing Drawing, int Skipped, bool UnitsGiven = true);
 
 /// <summary>
 /// ASCII DXF, ARTO CAD's only drawing file. It writes the R12 form, which other CAD programs read. Dimensions and
@@ -346,7 +346,7 @@ public static partial class Dxf
         if (drawing.Layers.Count == 0) drawing.SetLayer(new("0", 7));
         foreach (var name in drawing.Entities.Select(e => e.Layer).Distinct().ToArray())
             if (!drawing.Layers.Any(l => l.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) drawing.SetLayer(new(name, 7));
-        return new(drawing, skipped);
+        return new(drawing, skipped, headers.GetValueOrDefault("$INSUNITS") is "1" or "2" or "4" or "5" or "6");
 
         Entity? Convert(Raw record)
         {

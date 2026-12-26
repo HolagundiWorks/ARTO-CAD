@@ -31,6 +31,8 @@ dotnet build ArtoCad.slnx
 | Layers | LAYER `LA`, LAYMAP, -LAYER, LTSCALE, LWDISPLAY `LWT`, LAYISO, LAYUNISO, LAYOFF, LAYON, CHLAYER |
 | Other | UNITS `UN`, TEXTSIZE, U, REDO, ZOOM `Z`, PLOT, NEW, OPEN, SAVE, SAVEAS, IMPORT, RECOVER, AGENT `AI` |
 
+IMPORT asks for the units the file is drawn in, shows its size in them, and can bring the file in as one block.
+
 ## Side panes and bottom bar
 
 - The left pane shows the **properties** of what is selected, with **Hatch** and **Building** under it. A column or other

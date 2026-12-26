@@ -461,29 +461,6 @@ public sealed partial class Drawing
 
     public void Changed() => Version++;
 
-    /// <summary>Brings another drawing's objects in, at the same places, scaled to this drawing's units.</summary>
-    public int Import(Drawing other)
-    {
-        var factor = other.MetresPerUnit / MetresPerUnit;
-        var scale = Xf.Scale(default, factor);
-        foreach (var layer in other.Layers)
-            if (!Layers.Any(l => l.Name.Equals(layer.Name, StringComparison.OrdinalIgnoreCase))) SetLayer(layer);
-        // A block whose name is taken keeps this drawing's definition under its own name; the incoming one is renamed.
-        var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var name in other.Blocks.Keys)
-        {
-            var free = name;
-            for (var i = 2; Blocks.ContainsKey(free) || names.ContainsValue(free); i++) free = $"{name}_{i}";
-            names[name] = free;
-        }
-        Entity Renamed(Entity e) => e is InsertEntity insert && names.TryGetValue(insert.Block, out var to) ? insert with { Block = to } : e;
-        foreach (var (name, block) in other.Blocks)
-            Blocks[names[name]] = new(scale.Apply(block.Base), block.Entities.Select(e => Renamed(e).Apply(scale)).ToArray());
-        // What comes in goes onto the current level.
-        foreach (var entity in other.Entities) Add(Renamed(entity).Apply(scale) with { Level = "" });
-        return other.Entities.Count;
-    }
-
     public Drawing Snapshot() => new()
     {
         Entities = [.. Entities], Layers = [.. Layers], Blocks = new(Blocks, StringComparer.OrdinalIgnoreCase),

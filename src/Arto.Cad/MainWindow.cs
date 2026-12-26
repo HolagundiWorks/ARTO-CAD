@@ -562,29 +562,6 @@ internal sealed partial class MainWindow : Window
             session.Say($"{count} {(count == 1 ? "layer is" : "layers are")} not in the standard set. LAYMAP suggests where they go.");
     }
 
-    private async Task Import()
-    {
-        var picker = Owned(new FileOpenPicker());
-        picker.FileTypeFilter.Add(".dwg");
-        picker.FileTypeFilter.Add(".dxf");
-        if (await picker.PickSingleFileAsync() is not { } file) return;
-        try
-        {
-            var loaded = Read(file.Path);
-            var count = 0;
-            session.Change(drawing => count = drawing.Import(loaded.Drawing));
-            SuggestLayerMap();
-            session.Say($"Imported {count} objects from {file.Name}." +
-                (loaded.Skipped > 0 ? $" {loaded.Skipped} of kinds ARTO CAD does not read are left out." : ""));
-            canvas.Fit();
-        }
-        catch (Exception exception) when (Unreadable(exception))
-        {
-            session.Say($"Could not import {file.Name}. {exception.Message}");
-        }
-        Refresh();
-    }
-
     /// <summary>"A3 100 Mono", with the two corners of a window after it.</summary>
     private async Task PlotSheet(string argument)
     {
