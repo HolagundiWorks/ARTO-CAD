@@ -19,6 +19,8 @@ public static partial class Commands
         new("WALL", ["WA"], "[Thickness/Centre/Left/Right] point point… [Close/Undo]", Wall),
         new("DOOR", ["DR"], "[Width] middle-on-wall swing-side…", Door),
         new("WINDOW", ["WIN"], "[Width] middle-on-wall…", WindowOpening),
+        new("RENUMBER", ["RN"], "close the gaps in door and window codes and numbers",
+            s => Do(() => s.Say($"{Openings.Renumber(s.Drawing)} doors and windows renumbered."))),
         new("GRID", ["GR"], "point x-bays y-bays", Grid),
         new("COLUMN", ["COL"], "[Size/Grid] point…", Column),
         new("BEAM", ["BM"], "[Width] start end…", Beam),

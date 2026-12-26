@@ -179,3 +179,9 @@ service receives what it reads from your drawing. Undo with `U`.
 
 Another MCP client can work on the open drawing too. Point it at `ArtoCad.exe --mcp`; `AGENT` shows the settings to copy.
 The first ARTO CAD window you open is the one it works on.
+
+## Door and window codes
+
+Each door and window is given a code and a number when it is placed. The code (`D1`, `W1`) is shared by all of one
+size and design. The number (`GF-D03`) is its own, counted by floor. Both are under **Properties** and are kept in the
+DXF. Changing the code there changes it for all of that design. `RENUMBER` (`RN`) closes gaps.

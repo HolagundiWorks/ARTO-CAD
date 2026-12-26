@@ -116,7 +116,8 @@ public static partial class Commands
             }
             Walls.Cut(s.Drawing, place, width);
             var name = door ? Walls.Door(s.Drawing, width, place.Thickness) : Walls.Window(s.Drawing, width, place.Thickness);
-            s.Drawing.Add(new InsertEntity(name, place.Middle, scaleX, scaleY, place.Angle) { Layer = layer });
+            var placed = (InsertEntity)s.Drawing.Add(new InsertEntity(name, place.Middle, scaleX, scaleY, place.Angle) { Layer = layer });
+            s.Say($"{(door ? "Door" : "Window")} {placed.Code}, {Openings.Number(placed)}.");
 
             (double, double) Turn(Pt towards) => (Pt.Dot(towards - place.Middle, place.Along) > 0 ? -1 : 1,
                 Pt.Dot(towards - place.Middle, place.Along.Left) < 0 ? -1 : 1);

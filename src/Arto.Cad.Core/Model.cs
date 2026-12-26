@@ -150,6 +150,10 @@ public sealed record TextEntity(Pt At, double Height, double Rotation, string Te
 
 public sealed record InsertEntity(string Block, Pt At, double ScaleX = 1, double ScaleY = 1, double Rotation = 0) : Entity
 {
+    /// <summary>A door or window's code, shared by its size and design; empty for other blocks. See <see cref="Openings"/>.</summary>
+    public string Code { get; init; } = "";
+    /// <summary>Which door or window of its floor this is.</summary>
+    public int Number { get; init; }
     public Pt Map(Pt local, Pt basePoint)
     {
         var p = new Pt((local.X - basePoint.X) * ScaleX, (local.Y - basePoint.Y) * ScaleY);
@@ -440,6 +444,7 @@ public sealed partial class Drawing
         {
             Id = nextId++, Layer = entity.Layer == "" ? CurrentLayer : entity.Layer, Level = entity.Level == "" ? CurrentLevel : entity.Level
         };
+        if (added is InsertEntity insert) added = Openings.Marked(this, insert);
         Entities.Add(added);
         Changed();
         return added;
@@ -449,6 +454,7 @@ public sealed partial class Drawing
     {
         var at = Entities.FindIndex(e => e.Id == entity.Id);
         if (at < 0) return;
+        if (entity is InsertEntity insert) entity = Openings.Marked(this, insert);
         Entities[at] = entity;
         Changed();
     }

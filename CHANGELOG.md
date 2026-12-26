@@ -51,3 +51,4 @@
 - Annotation symbols have pictures, are placed by picking points alone, and their text is changed in Properties.
 - A side pane shows only the section chosen on its strip.
 - IMPORT asks for the file's units, shows its size, and can bring it in as one block.
+- Doors and windows get a type code (D1, W1) and a floor number (GF-D03) when placed; RENUMBER closes gaps.

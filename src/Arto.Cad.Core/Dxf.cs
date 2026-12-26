@@ -185,6 +185,7 @@ public static partial class Dxf
             lines.AddRange(entity.Tags.Select(t => string.Join('|', "TAKEOFF", t.Item, t.Mode,
                 string.Join(' ', t.Factors.Select(f => f.ToString("R", Invariant))), t.Deduct ? "1" : "0")));
             if (entity.Level.Length > 0) lines.Add("LEVEL|" + entity.Level);
+            if (entity is InsertEntity { Code.Length: > 0 } opening) lines.Add(string.Create(Invariant, $"MARK|{opening.Code}|{opening.Number}"));
             if (entity.Source.Length > 0)
                 foreach (var piece in entity.Source.Chunk(30)) lines.Add("SOURCE|" + new string(piece));
             if (lines.Count == 0) return;
@@ -446,6 +447,8 @@ public static partial class Dxf
             var source = string.Concat(own.Where(l => l.StartsWith("SOURCE|", StringComparison.Ordinal)).Select(l => l[7..]));
             var floor = own.FirstOrDefault(l => l.StartsWith("LEVEL|", StringComparison.Ordinal))?[6..] ?? "";
             entity = entity with { Layer = layer, Tags = tags, Source = source, Level = floor };
+            if (entity is InsertEntity placed && own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["MARK", _, _]) is { } mark)
+                entity = placed with { Code = mark[1], Number = (int)Parse(mark[2]) };
             // A downward extrusion stores the object mirrored in X.
             if (flipped && entity is CircleEntity or ArcEntity or PolyEntity or TextEntity or InsertEntity)
                 entity = entity.Apply(Xf.Mirror(default, new(0, 1)));

@@ -157,6 +157,11 @@ public static class Properties
                             editable ? (d, v) => DynamicBlocks.Choose(d, insert.Id, flip: label, flipped: v == "Flipped") : null,
                             ["Not flipped", "Flipped"]));
                 }
+                if (Openings.Letter(insert.Block) is not null)
+                {
+                    items.Add(new("Code", insert.Code, editable ? (d, code) => Openings.Recode(d, insert.Id, code) : null));
+                    items.Add(new("Number", Openings.Number(insert)));
+                }
                 // A door or window fits the cut in its wall, so its size is not changed here.
                 var opening = insert.Block.StartsWith("DOOR_", StringComparison.Ordinal) || insert.Block.StartsWith("WINDOW_", StringComparison.Ordinal);
                 var (x, y) = Extent(drawing, insert.Block);
