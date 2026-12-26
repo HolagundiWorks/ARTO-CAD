@@ -12,7 +12,7 @@ device-independent pixels at 100% scaling.
 | Caption | 11 |
 | Section heading / window heading | 14 / 16 |
 | Icons | 16 |
-| Corner radius | 4 (dialogs 8) |
+| Corner radius | 8 (controls, tabs, dialogs and the frame around the drawing) |
 
 It differs from ARTO's shared 28 and 13 sizing, for this app. The typeface stays Noto Sans and the theme stays light.
 Checkboxes, scrollbars and motion are left as the native WinUI controls draw them, since their templates are not replaced.

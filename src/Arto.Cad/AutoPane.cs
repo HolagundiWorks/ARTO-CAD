@@ -25,8 +25,8 @@ internal sealed partial class AutoPane : UserControl
     public AutoPane(FrameworkElement pane, IReadOnlyList<PaneSection> sections, bool left)
     {
         body = pane;
-        // Clear of the level tabs under the drawing.
-        body.Margin = new(0, 0, 0, 28);
+        // Clear of the tabs over and under the drawing.
+        body.Margin = new(0, 28, 0, 28);
         body.Visibility = Visibility.Collapsed;
 
         var strip = new StackPanel { Spacing = 2, Padding = new(4), Width = Strip };
@@ -55,7 +55,8 @@ internal sealed partial class AutoPane : UserControl
         var edge = (Border)Microsoft.UI.Xaml.Markup.XamlReader.Load($"""
             <Border xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     Background="{"{ThemeResource EstiBackground}"}" BorderBrush="{"{ThemeResource EstiBorder}"}"
-                    BorderThickness="{(left ? "0,0,1,0" : "1,0,0,0")}" />
+                    BorderThickness="{(left ? "0,0,1,0" : "1,0,0,0")}"
+                    CornerRadius="{(left ? "7,0,0,7" : "0,7,7,0")}" />
             """);
         edge.Child = strip;
 

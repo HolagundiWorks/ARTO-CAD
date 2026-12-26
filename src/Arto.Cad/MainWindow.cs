@@ -109,7 +109,7 @@ internal sealed partial class MainWindow : Window
         var bar = (Border)Microsoft.UI.Xaml.Markup.XamlReader.Load("""
             <Border xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     Background="{ThemeResource EstiBackground}" BorderBrush="{ThemeResource EstiBorder}"
-                    BorderThickness="0,1,0,0" Padding="8,2,8,2" />
+                    BorderThickness="0" Padding="8,2,8,2" />
             """);
         var line = new Grid { ColumnSpacing = 8 };
         line.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
@@ -134,33 +134,34 @@ internal sealed partial class MainWindow : Window
         root.RowDefinitions.Add(new() { Height = GridLength.Auto });
         root.RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        // One rounded frame holds the drawing, its tabs above and below, and the panes at its sides. Its corners are
+        // filled by the parts inside, which are rounded to match.
+        var frame = (Grid)Microsoft.UI.Xaml.Markup.XamlReader.Load("""
+            <Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Margin="4,0,4,0" CornerRadius="8"
+                  BorderBrush="{ThemeResource EstiBorder}" BorderThickness="1" />
+            """);
         // The outer columns hold the panes' strips.
-        root.ColumnDefinitions.Add(new() { Width = new(AutoPane.Strip) });
-        root.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
-        root.ColumnDefinitions.Add(new() { Width = new(AutoPane.Strip) });
+        frame.ColumnDefinitions.Add(new() { Width = new(AutoPane.Strip) });
+        frame.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
+        frame.ColumnDefinitions.Add(new() { Width = new(AutoPane.Strip) });
         leftHost = new(leftPane, leftPane.Sections, true);
         rightHost = new(rightPane, rightPane.Sections, false);
-        // The menu bar, and under it the discipline tabs.
-        var menu = new Grid();
-        menu.RowDefinitions.Add(new() { Height = GridLength.Auto });
-        menu.RowDefinitions.Add(new() { Height = GridLength.Auto });
-        menu.Children.Add(Menu());
+        root.Children.Add(Menu());
         var tabs = new ScrollViewer
         {
             Content = disciplineTabs, HorizontalScrollMode = ScrollMode.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            VerticalScrollMode = ScrollMode.Disabled, VerticalAlignment = VerticalAlignment.Bottom, Margin = new(32, 4, 0, 0)
+            VerticalScrollMode = ScrollMode.Disabled, VerticalAlignment = VerticalAlignment.Bottom
         };
-        Grid.SetRow(tabs, 1);
-        menu.Children.Add(tabs);
         // The same quiet strip as under the drawing, with the tabs standing on the drawing's upper edge.
-        var head = Shelf("0");
-        head.Child = menu;
-        Grid.SetColumnSpan(head, 3);
-        root.Children.Add(head);
+        var head = Shelf("0,4,0,0");
+        head.Child = tabs;
         // The level tabs hang from the drawing's lower edge, with no gap or rule between them.
         var drawing = new Grid();
+        drawing.RowDefinitions.Add(new() { Height = GridLength.Auto });
         drawing.RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star) });
         drawing.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        drawing.Children.Add(head);
+        Grid.SetRow(canvas, 1);
         drawing.Children.Add(canvas);
         var levels = new ScrollViewer
         {
@@ -170,20 +171,19 @@ internal sealed partial class MainWindow : Window
         // A quiet strip, against which the tab in view stands out as part of the drawing.
         var shelf = Shelf("0,0,0,4");
         shelf.Child = levels;
-        Grid.SetRow(shelf, 1);
+        Grid.SetRow(shelf, 2);
         drawing.Children.Add(shelf);
-        Grid.SetRow(drawing, 1);
         Grid.SetColumn(drawing, 1);
-        root.Children.Add(drawing);
+        frame.Children.Add(drawing);
         // After the canvas, so that an open pane lies over the drawing.
         foreach (var host in new[] { leftHost, rightHost })
         {
-            Grid.SetRow(host, 1);
             Grid.SetColumnSpan(host, 3);
-            root.Children.Add(host);
+            frame.Children.Add(host);
         }
+        Grid.SetRow(frame, 1);
+        root.Children.Add(frame);
         Grid.SetRow(bar, 2);
-        Grid.SetColumnSpan(bar, 3);
         root.Children.Add(bar);
         root.RequestedTheme = ElementTheme.Light;
         Content = root;
