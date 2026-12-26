@@ -144,7 +144,7 @@ public static class Takeoff
         // Symbols that only annotate, a legend's among them, are on a layer named ANNO.
         foreach (var group in inserts.Where(i => i.Code.Length == 0 && !i.Block.StartsWith("ANNO-", StringComparison.Ordinal)
                 && !i.Block.StartsWith("XREF", StringComparison.Ordinal) && !i.Layer.Contains("ANNO", StringComparison.OrdinalIgnoreCase))
-            .GroupBy(i => (Name: DynamicBlocks.Parse(i.Block)?.Block ?? i.Block,
+            .GroupBy(i => (Name: Schedules.Named(i.Block),
                 Trade: i.Layer.StartsWith("E-", StringComparison.OrdinalIgnoreCase) ? "Electrical"
                     : i.Layer.StartsWith("P-", StringComparison.OrdinalIgnoreCase) ? "Plumbing" : "Fixture")))
             yield return Row($"{group.Key.Trade}: {group.Key.Name}", "nr", group.Count(), group.Select(i => i.At),

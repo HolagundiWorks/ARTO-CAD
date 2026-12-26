@@ -24,6 +24,11 @@ public static class Schedules
         _ => throw new InvalidOperationException($"Schedules are {string.Join(", ", Names)}.")
     };
 
+    /// <summary>A block as it is counted: a socket and a switch drawn from one dynamic block are told apart.</summary>
+    internal static string Named(string block) => DynamicBlocks.Parse(block) is { } v
+        ? v.State.Length > 0 ? $"{v.Block} - {v.State}" : v.Block
+        : block;
+
     /// <summary>The width a door or window block was drawn to, from its name, written as the project writes sizes.</summary>
     internal static string DrawnWidth(Drawing drawing, string block) =>
         block.Split('_') is [_, var drawn, ..] && double.TryParse(drawn.Replace('P', '.'), CultureInfo.InvariantCulture, out var width)
@@ -58,9 +63,9 @@ public static class Schedules
         drawing.Entities.OfType<InsertEntity>()
             .Where(i => i.Code.Length == 0 && !i.Block.StartsWith("ANNO-", StringComparison.Ordinal) && !i.Layer.Contains("ANNO", StringComparison.OrdinalIgnoreCase)
                 && !i.Block.StartsWith("XREF", StringComparison.Ordinal))
-            .GroupBy(i => (Name: DynamicBlocks.Parse(i.Block)?.Block ?? i.Block, i.Layer))
+            .GroupBy(i => (Name: Named(i.Block), i.Layer))
             .OrderBy(g => g.Key.Layer).ThenBy(g => g.Key.Name)
-            .Select(g => (IReadOnlyList<string>)[g.Key.Name, g.Key.Layer, Number(g.Count()), Specifications.Words(drawing, g.Key.Name)]).ToList());
+            .Select(g => (IReadOnlyList<string>)[g.Key.Name, g.Key.Layer, Number(g.Count()), Specifications.Words(drawing, g.Key.Name.Split(" - ")[0])]).ToList());
 
     private static Schedule Cabinets(Drawing drawing) => new("Schedule of kitchen units", ["Unit", "Nos", "Specification"],
         drawing.Entities.OfType<ElementEntity>().Where(e => e.Element == ElementEntity.Cabinet).GroupBy(e => e.Note).OrderBy(g => g.Key)
