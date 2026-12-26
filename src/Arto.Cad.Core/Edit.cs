@@ -8,6 +8,8 @@ public static class Edit
         LineEntity or ArcEntity => (entity.Curves(drawing).ToList(), false),
         CircleEntity => (entity.Curves(drawing).ToList(), true),
         PolyEntity poly => (poly.Edges().ToList(), poly.Closed),
+        // Trimmed or offset, an ellipse carries on as a polyline.
+        EllipseEntity ellipse => (ellipse.Curves(drawing).ToList(), ellipse.Full),
         _ => null
     };
 

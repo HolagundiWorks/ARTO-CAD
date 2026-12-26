@@ -88,9 +88,12 @@ public static class DwgImport
                 case Polyline2D heavy when heavy.Vertices.Count() > 1:
                     made.Add(new PolyEntity(heavy.Vertices.Select(v => new Vertex(new(v.Location.X, v.Location.Y), v.Bulge)).ToArray(), heavy.IsClosed));
                     break;
-                case Ellipse ellipse:
-                    var round = ellipse.PolygonalVertexes(72);
-                    made.Add(new PolyEntity(round.Select(p => new Vertex(P(p))).ToArray(), ellipse.IsFullEllipse));
+                case Ellipse ellipse when ellipse.RadiusRatio > 0 && P(ellipse.MajorAxisEndPoint).Length > 0:
+                    var run = Geo.Positive(ellipse.EndParameter - ellipse.StartParameter);
+                    // Seen from below, the ellipse runs the other way; its centre and axis need no change.
+                    var start = ellipse.Normal.Z < 0 && run != 0 ? -(ellipse.StartParameter + run) : ellipse.StartParameter;
+                    made.Add(new EllipseEntity(P(ellipse.Center), P(ellipse.MajorAxisEndPoint), ellipse.RadiusRatio,
+                        Geo.Positive(start), run == 0 ? Math.Tau : run));
                     break;
                 case Spline spline when spline.TryPolygonalVertexes(128, out var curve) && curve.Count > 1:
                     made.Add(new PolyEntity(curve.Select(p => new Vertex(P(p))).ToArray(), false));

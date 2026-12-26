@@ -12,6 +12,58 @@ public interface IComposite
 /// <summary>Writing and dimensions, which have no length or area to take off.</summary>
 public interface IAnnotation : IComposite;
 
+/// <summary>
+/// An ellipse, or a piece of one. <see cref="Major"/> runs from the centre to one end of an axis, the other axis is
+/// <see cref="Ratio"/> times as long, and <see cref="From"/> and <see cref="Sweep"/> are the ellipse's own angles.
+/// </summary>
+public sealed record EllipseEntity(Pt Center, Pt Major, double Ratio, double From = 0, double Sweep = Math.Tau) : Entity, IComposite
+{
+    public bool Full => Sweep >= Math.Tau - 1e-9;
+    public Pt At(double angle) => Center + Major * Math.Cos(angle) + Major.Left * (Ratio * Math.Sin(angle));
+
+    /// <summary>The area of the whole ellipse.</summary>
+    public double Area => Math.PI * Major.Length * Major.Length * Math.Abs(Ratio);
+
+    private Pt[] Points()
+    {
+        // One degree a stroke, so that lengths are good to a few thousandths of a percent.
+        var steps = Math.Max(8, (int)Math.Ceiling(Sweep / (Math.PI / 180)));
+        return Enumerable.Range(0, steps + 1).Select(i => At(From + Sweep * i / steps)).ToArray();
+    }
+
+    public IEnumerable<Entity> Parts(Drawing drawing)
+    {
+        var points = Points();
+        yield return new PolyEntity([.. (Full ? points[..^1] : points).Select(p => new Vertex(p))], Full) { Layer = Layer };
+    }
+
+    public override IEnumerable<Curve> Curves(Drawing drawing)
+    {
+        var points = Points();
+        for (var i = 1; i < points.Length; i++) yield return new Seg(points[i - 1], points[i]);
+    }
+
+    // Mirroring turns the ellipse's angles the other way round.
+    public override Entity Apply(Xf xf) => this with
+    {
+        Center = xf.Apply(Center), Major = xf.Vector(Major), From = xf.Mirrored ? Geo.Positive(-From - Sweep) : From
+    };
+
+    public override Entity Stretch(Func<Pt, bool> inside, Pt by) => inside(Center) ? this with { Center = Center + by } : this;
+
+    public override IEnumerable<(string Kind, Pt Point)> Snaps(Drawing drawing)
+    {
+        yield return ("center", Center);
+        for (var i = 0; i < 4; i++)
+            if (Full || Geo.Positive(i * Math.PI / 2 - From) <= Sweep) yield return ("quadrant", At(i * Math.PI / 2));
+        if (Full) yield break;
+        yield return ("end", At(From));
+        yield return ("end", At(From + Sweep));
+    }
+
+    public override string Kind => "ELLIPSE";
+}
+
 /// <summary>A note with an arrow: <see cref="Points"/> run from the arrow's tip to where the note starts.</summary>
 public sealed record LeaderEntity(IReadOnlyList<Pt> Points, string Text, double Height) : Entity, IAnnotation
 {

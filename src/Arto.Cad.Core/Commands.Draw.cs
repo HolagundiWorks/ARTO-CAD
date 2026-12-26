@@ -164,6 +164,41 @@ public static partial class Commands
         Add(s, Through(end.Point) ?? throw new ArgumentException("Those three points are in line."));
     }
 
+    private static IEnumerable<Prompt> Ellipse(Session s)
+    {
+        var first = new Prompt(Ask.Point, "Specify axis end point", "Center");
+        yield return first;
+        if (first.Entered) yield break;
+        Pt centre, end;
+        if (first.Keyword == "Center")
+        {
+            var middle = new Prompt(Ask.Point, "Specify centre");
+            yield return middle;
+            if (middle.Entered) yield break;
+            var axis = new Prompt(Ask.Point, "Specify axis end point") { From = middle.Point, Preview = p => [new LineEntity(middle.Point, p)] };
+            yield return axis;
+            if (axis.Entered) yield break;
+            (centre, end) = (middle.Point, axis.Point);
+        }
+        else
+        {
+            var other = new Prompt(Ask.Point, "Specify other end of the axis") { From = first.Point, Preview = p => [new LineEntity(first.Point, p)] };
+            yield return other;
+            if (other.Entered) yield break;
+            (centre, end) = ((first.Point + other.Point) * 0.5, other.Point);
+        }
+        var major = end - centre;
+        if (major.Length <= Geo.Eps) throw new ArgumentException("An ellipse needs an axis with a length.");
+        var half = new Prompt(Ask.Distance, "Specify half length of the other axis")
+        {
+            From = centre, Preview = p => [new EllipseEntity(centre, major, centre.DistanceTo(p) / major.Length)]
+        };
+        yield return half;
+        if (half.Entered) yield break;
+        if (half.Value <= 0) throw new ArgumentException("The other axis needs a length.");
+        Add(s, new EllipseEntity(centre, major, half.Value / major.Length));
+    }
+
     private static IEnumerable<Prompt> Text(Session s)
     {
         var at = new Prompt(Ask.Point, "Specify start point of text");

@@ -51,6 +51,7 @@ public static class Takeoff
                 throw new ArgumentException("Length takes lines, polylines, arcs and circles.");
             return (entity.Curves(drawing).Sum(c => c.Length), 1);
         }
+        if (entity is EllipseEntity { Full: true } ellipse) return (ellipse.Area, 2);
         if (entity is HatchEntity hatch)
             return (Geo.Area(hatch.Curves(drawing).ToList()), 2);
         if (Edit.PathOf(entity, drawing) is not (var curves, true))

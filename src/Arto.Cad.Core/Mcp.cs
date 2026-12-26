@@ -22,6 +22,7 @@ public sealed class Mcp(Func<Session> session, SkiaSharp.SKTypeface? font = null
           LINE 0,0 6000,0 6000,4000 C
           CIRCLE 1500,1500 450
           TEXT 100,100 200 0 Living room (height, angle, then the text, which takes the rest of the line)
+          ELLIPSE C 2000,2000 3000,2000 400   (centre, end of one axis, half the other axis)
           MTEXT 100,900 3000 Notes\PSecond line   (top left corner, wrap width or 0, then the text; TEXTSIZE sets the height)
           LEADER 1000,1000 1600,1600  RCC column 230x450   (arrow point, further points, two spaces, then the note)
           MOVE #12,#13  0,0 500,0       (two spaces end the selection)
@@ -172,6 +173,7 @@ public sealed class Mcp(Func<Session> session, SkiaSharp.SKTypeface? font = null
                 PolyEntity p => new { closed = p.Closed, points = p.Vertices.Take(100).Select(v => P(v.P)), count = p.Vertices.Count },
                 TextEntity t => new { at = P(t.At), height = t.Height, text = t.Text },
                 MTextEntity m => new { at = P(m.At), height = m.Height, width = m.Width, text = m.Text },
+                EllipseEntity el => new { center = P(el.Center), majorAxis = P(el.Major), ratio = el.Ratio, sweepDeg = el.Sweep * 180 / Math.PI },
                 LeaderEntity le => new { points = le.Points.Take(20).Select(P), text = le.Text },
                 InsertEntity i => new { block = i.Block, at = P(i.At), scale = i.ScaleX, rotationDeg = i.Rotation * 180 / Math.PI },
                 DimEntity d => new { from = P(d.A), to = P(d.B), value = drawing.Format(d.Value) },

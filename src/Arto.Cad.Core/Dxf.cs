@@ -151,6 +151,8 @@ public static partial class Dxf
                 lines.Add(string.Create(Invariant, $"MTEXT|{m.Height:R}|{m.Rotation:R}|{m.Width:R}|{m.At.X:R}|{m.At.Y:R}"));
                 Words(m.Text);
             }
+            if (entity is EllipseEntity e)
+                lines.Add(string.Create(Invariant, $"ELLIPSE|{e.Center.X:R}|{e.Center.Y:R}|{e.Major.X:R}|{e.Major.Y:R}|{e.Ratio:R}|{e.From:R}|{e.Sweep:R}"));
             if (entity is LeaderEntity leader)
             {
                 lines.Add(string.Create(Invariant, $"LEADER|{leader.Height:R}"));
@@ -170,8 +172,21 @@ public static partial class Dxf
         }
     }
 
-    [GeneratedRegex(@"^ARTO_(DIMENSION|DIM|HATCH|MTEXT|LEADER)_\d+$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^ARTO_(DIMENSION|DIM|HATCH|MTEXT|LEADER|ELLIPSE)_\d+$", RegexOptions.IgnoreCase)]
     private static partial Regex Made();
+
+    /// <summary>Another program's ellipse: its end angles are already the ellipse's own, counter-clockwise.</summary>
+    private static EllipseEntity? Oval(Raw record)
+    {
+        var (major, ratio) = (record.Point(11), record.Number(40));
+        if (major.Length <= Geo.Eps || ratio <= 0) return null;
+        var from = record.Number(41);
+        var sweep = Geo.Positive(record.Number(42, Math.Tau) - from);
+        // Seen from below, the ellipse runs the other way.
+        var below = record.Number(230, 1) < 0;
+        if (below && sweep != 0) from = -(from + sweep);
+        return new(record.Point(), major, ratio, Geo.Positive(from), sweep == 0 ? Math.Tau : sweep);
+    }
 
     /// <summary>Another program's paragraph, placed from whichever of its nine attachment points it uses.</summary>
     private static MTextEntity Paragraph(Raw record)
@@ -319,6 +334,7 @@ public static partial class Dxf
             string Words() => string.Concat(own.Where(l => l.StartsWith("T|", StringComparison.Ordinal)).Select(l => l[2..])).Replace(@"\P", "\n");
             Pt[] Points() => own.Select(l => l.Split('|')).Where(f => f is ["P", _, _]).Select(f => new Pt(Parse(f[1]), Parse(f[2]))).ToArray();
             var leader = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["LEADER", _]);
+            var oval = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["ELLIPSE", _, _, _, _, _, _, _]);
             var flipped = record.Number(230, 1) < 0;
             if (Math.Abs(record.Number(210)) > 1e-9 || Math.Abs(record.Number(220)) > 1e-9) { skipped++; return null; }
             Entity? entity = null;
@@ -329,6 +345,9 @@ public static partial class Dxf
             {
                 if (Points() is { Length: > 1 } path) entity = new LeaderEntity(path, Words(), Parse(leader[1]));
             }
+            else if (oval is not null)
+                entity = new EllipseEntity(new(Parse(oval[1]), Parse(oval[2])), new(Parse(oval[3]), Parse(oval[4])), Parse(oval[5]),
+                    Parse(oval[6]), Parse(oval[7]));
             else if (mtext is not null)
                 entity = new MTextEntity(new(Parse(mtext[4]), Parse(mtext[5])), Parse(mtext[1]), Parse(mtext[2]), Parse(mtext[3]), Words());
             else if (hatch is not null)
@@ -363,6 +382,9 @@ public static partial class Dxf
                         var align = record.Number(72) is 1 or 4 ? 1 : 0;
                         entity = new TextEntity(align == 1 ? record.Point(11) : record.Point(), Math.Max(record.Number(40), 1e-6),
                             record.Number(50) * Math.PI / 180, Unescape(record.Text(1)), align);
+                        break;
+                    case "ELLIPSE":
+                        entity = Oval(record);
                         break;
                     case "MTEXT":
                         entity = Paragraph(record);

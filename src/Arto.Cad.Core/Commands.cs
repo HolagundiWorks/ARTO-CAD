@@ -21,6 +21,7 @@ public static partial class Commands
         new("RECTANG", ["REC", "RECTANGLE"], "corner corner (@width,height)", Rectangle),
         new("CIRCLE", ["C"], "centre radius [Diameter]", CircleCommand),
         new("ARC", ["A"], "start point-on-arc end", Arc),
+        new("ELLIPSE", ["EL"], "axis-end axis-end half-width, or [Center] centre axis-end half-width", Ellipse),
         new("TEXT", ["T", "DT", "DTEXT"], "point height angle text", Text),
         new("MTEXT", ["MT"], "corner width text… (\\P breaks a line)", MText),
         // Modify
