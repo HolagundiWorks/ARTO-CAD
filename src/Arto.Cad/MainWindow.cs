@@ -66,6 +66,7 @@ internal sealed partial class MainWindow : Window
         session.HostRequested += Host;
         canvas.CursorMoved += point => { at = point; Status(); };
         canvas.Used += () => input.Focus(FocusState.Programmatic);
+        canvas.Menu += TraceMenu;
         AppWindow.Closing += Closing;
         var timer = DispatcherQueue.CreateTimer();
         timer.Interval = TimeSpan.FromSeconds(30);
@@ -146,12 +147,15 @@ internal sealed partial class MainWindow : Window
         var tabs = new ScrollViewer
         {
             Content = disciplineTabs, HorizontalScrollMode = ScrollMode.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            VerticalScrollMode = ScrollMode.Disabled, VerticalAlignment = VerticalAlignment.Center
+            VerticalScrollMode = ScrollMode.Disabled, VerticalAlignment = VerticalAlignment.Bottom, Margin = new(0, 4, 0, 0)
         };
         Grid.SetColumn(tabs, 1);
         menu.Children.Add(tabs);
-        Grid.SetColumnSpan(menu, 3);
-        root.Children.Add(menu);
+        // The same quiet strip as under the drawing, with the tabs standing on the drawing's upper edge.
+        var head = Shelf("0");
+        head.Child = menu;
+        Grid.SetColumnSpan(head, 3);
+        root.Children.Add(head);
         // The level tabs hang from the drawing's lower edge, with no gap or rule between them.
         var drawing = new Grid();
         drawing.RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star) });
@@ -163,8 +167,7 @@ internal sealed partial class MainWindow : Window
             VerticalScrollMode = ScrollMode.Disabled
         };
         // A quiet strip, against which the tab in view stands out as part of the drawing.
-        var shelf = (Border)Microsoft.UI.Xaml.Markup.XamlReader.Load(
-            """<Border xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Background="{ThemeResource EstiLayer}" Padding="0,0,0,4" />""");
+        var shelf = Shelf("0,0,0,4");
         shelf.Child = levels;
         Grid.SetRow(shelf, 1);
         drawing.Children.Add(shelf);
@@ -187,6 +190,9 @@ internal sealed partial class MainWindow : Window
         input.TextChanged += (_, _) => Typed();
         root.PreviewKeyDown += Key;
     }
+
+    private static Border Shelf(string padding) => (Border)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+        $"<Border xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" Background=\"{{ThemeResource EstiLayer}}\" Padding=\"{padding}\" />");
 
     /// <summary>Starts a command chosen from a menu or a pane, ending whatever was running.</summary>
     private void Run(string[] words)

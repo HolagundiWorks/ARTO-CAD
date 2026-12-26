@@ -32,6 +32,8 @@ internal sealed partial class DrawingCanvas : UserControl
 
     public event Action<Pt>? CursorMoved;
     public event Action? Used;
+    /// <summary>A right click with no command running, at a place in the control.</summary>
+    public event Action<Windows.Foundation.Point>? Menu;
 
     public DrawingCanvas(Session session, SKTypeface? font)
     {
@@ -110,6 +112,13 @@ internal sealed partial class DrawingCanvas : UserControl
             middleAt = now;
             panFrom = at.Position;
             root.CapturePointer(args.Pointer);
+        }
+        // While a command runs, the right button is Enter, as in AutoCAD; otherwise it opens the menu.
+        else if (at.Properties.IsRightButtonPressed && !session.Busy)
+        {
+            Used?.Invoke();
+            Menu?.Invoke(at.Position);
+            return;
         }
         else if (at.Properties.IsRightButtonPressed)
         {

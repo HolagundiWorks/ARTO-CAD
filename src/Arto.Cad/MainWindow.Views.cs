@@ -7,68 +7,47 @@ namespace Arto.Cad;
 
 internal sealed partial class MainWindow
 {
-    private readonly StackPanel disciplineTabs = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
-    // Neighbours share the room their curves take.
-    private readonly StackPanel levelTabs = new() { Orientation = Orientation.Horizontal, Spacing = -Flare };
-    private string levelsShown = "-";
-
-    private readonly DropDownButton trace = new() { Height = 24, MinHeight = 24, Padding = new(8, 0, 8, 0), Margin = new(8, 0, 0, 0) };
-
-    /// <summary>The button that chooses the floor and the discipline shown faded underneath.</summary>
-    private DropDownButton Tracer()
-    {
-        trace.FontSize = TextSizes.Body;
-        AutomationProperties.SetName(trace, "Trace another floor or discipline");
-        var menu = new MenuFlyout();
-        // Filled when opened, so that it lists the levels there are.
-        menu.Opening += (_, _) =>
-        {
-            var drawing = session.Drawing;
-            menu.Items.Clear();
-            void Choice(string group, string text, bool chosen, string[] command)
-            {
-                var item = new RadioMenuFlyoutItem { Text = text, GroupName = group, IsChecked = chosen, MinHeight = 24 };
-                item.Click += (_, _) => { Run(command); Refresh(); };
-                menu.Items.Add(item);
-            }
-            menu.Items.Add(new MenuFlyoutItem { Text = "Floor", IsEnabled = false });
-            Choice("floor", "Off", drawing.TraceLevel.Length == 0, ["LEVEL", "Trace", "Off"]);
-            foreach (var level in drawing.Levels.Where(l => !l.Name.Equals(drawing.CurrentLevel, StringComparison.OrdinalIgnoreCase)))
-                Choice("floor", level.Name, level.Name.Equals(drawing.TraceLevel, StringComparison.OrdinalIgnoreCase), ["LEVEL", "Trace", level.Name]);
-            menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Items.Add(new MenuFlyoutItem { Text = "Discipline", IsEnabled = false });
-            Choice("discipline", "Off", drawing.TraceTab.Length == 0, ["TRACE", "Off"]);
-            foreach (var tab in Disciplines.Tabs.Where(t => t.Name != drawing.Tab))
-                Choice("discipline", tab.Title, tab.Name == drawing.TraceTab, ["TRACE", tab.Name]);
-        };
-        trace.Flyout = menu;
-        return trace;
-    }
-
     private const double Flare = 8;
+    private static readonly string[] Offered = ["Ground", "Section-A", "North-Elevation"];
 
-    // Square where it meets the drawing, rounded below.
-    private static T Hanging<T>(T tab) where T : Control
+    // Neighbours share the room their curves take.
+    private readonly StackPanel disciplineTabs = new() { Orientation = Orientation.Horizontal, Spacing = -Flare };
+    private readonly StackPanel levelTabs = new() { Orientation = Orientation.Horizontal, Spacing = -Flare };
+    private readonly ToggleButton trace = new() { Content = "Trace", Height = 24, MinHeight = 24, Padding = new(8, 0, 8, 0), Margin = new(Flare, 0, 0, 0) };
+    private string levelsShown = "-";
+    // What the Trace button brings back: the floor and the discipline last chosen.
+    private string traceFloor = "", traceDiscipline = "";
+
+    /// <param name="above">Over the drawing, standing on its upper edge; otherwise hanging from its lower edge.</param>
+    private static T Shaped<T>(T tab, bool above) where T : Control
     {
-        tab.CornerRadius = new(0, 0, 8, 8);
+        tab.CornerRadius = above ? new(8, 8, 0, 0) : new(0, 0, 8, 8);
         tab.BorderThickness = new(0);
-        tab.VerticalAlignment = VerticalAlignment.Top;
+        tab.FontSize = TextSizes.Body;
+        tab.VerticalAlignment = above ? VerticalAlignment.Bottom : VerticalAlignment.Top;
         tab.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("ms-appx:///LevelTab.xaml") });
         return tab;
     }
 
-    /// <summary>A tab between the two curves that carry the drawing's surface down into it, as on a browser's tabs.</summary>
-    private static Grid Flared(ToggleButton tab)
+    /// <summary>A tab between the two curves that carry the drawing's surface into it, as on a browser's tabs.</summary>
+    private static Grid ViewTab(string text, string name, bool above, Action run)
     {
+        var tab = Shaped(new ToggleButton { Content = text, Tag = name, Height = 24, MinHeight = 24, Padding = new(8, 0, 8, 0) }, above);
+        AutomationProperties.SetName(tab, text);
+        tab.Click += (_, _) => run();
+
         var holder = new Grid();
         foreach (var width in new[] { new GridLength(Flare), GridLength.Auto, new GridLength(Flare) })
             holder.ColumnDefinitions.Add(new() { Width = width });
-        foreach (var (column, data) in new[] { (0, "M 0,0 L 8,0 L 8,8 A 8,8 0 0 0 0,0 Z"), (2, "M 8,0 L 0,0 L 0,8 A 8,8 0 0 1 8,0 Z") })
+        string[] curves = above
+            ? ["M 0,8 L 8,8 L 8,0 A 8,8 0 0 1 0,8 Z", "M 8,8 L 0,8 L 0,0 A 8,8 0 0 0 8,8 Z"]
+            : ["M 0,0 L 8,0 L 8,8 A 8,8 0 0 0 0,0 Z", "M 8,0 L 0,0 L 0,8 A 8,8 0 0 1 8,0 Z"];
+        for (var i = 0; i < 2; i++)
         {
             var curve = (Microsoft.UI.Xaml.Shapes.Path)Microsoft.UI.Xaml.Markup.XamlReader.Load(
-                $"<Path xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" Data=\"{data}\" " +
-                "Fill=\"{ThemeResource EstiBackground}\" VerticalAlignment=\"Top\" />");
-            Grid.SetColumn(curve, column);
+                $"<Path xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" Data=\"{curves[i]}\" " +
+                $"Fill=\"{{ThemeResource EstiBackground}}\" VerticalAlignment=\"{(above ? "Bottom" : "Top")}\" />");
+            Grid.SetColumn(curve, i * 2);
             holder.Children.Add(curve);
         }
         Grid.SetColumn(tab, 1);
@@ -76,16 +55,17 @@ internal sealed partial class MainWindow
         return holder;
     }
 
-    private static ToggleButton ViewTab(string text, string name, Action run)
+    private static void Open(StackPanel tabs, string name)
     {
-        var tab = new ToggleButton
+        foreach (var holder in tabs.Children.OfType<Grid>())
         {
-            Content = text, Tag = name, Height = 28, MinHeight = 28, Padding = new(8, 0, 8, 0),
-            FontSize = TextSizes.Body, IsTabStop = true
-        };
-        AutomationProperties.SetName(tab, text);
-        tab.Click += (_, _) => run();
-        return tab;
+            var tab = holder.Children.OfType<ToggleButton>().Single();
+            var open = ((string)tab.Tag).Equals(name, StringComparison.OrdinalIgnoreCase);
+            tab.IsChecked = open;
+            foreach (var curve in holder.Children.OfType<Microsoft.UI.Xaml.Shapes.Path>())
+                curve.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            Canvas.SetZIndex(holder, open ? 1 : 0);
+        }
     }
 
     /// <summary>The discipline tabs over the drawing and the level tabs under it, as the drawing now stands.</summary>
@@ -93,11 +73,19 @@ internal sealed partial class MainWindow
     {
         var drawing = session.Drawing;
         if (disciplineTabs.Children.Count == 0)
+        {
             foreach (var tab in Disciplines.Tabs)
-                disciplineTabs.Children.Add(ViewTab(tab.Title, tab.Name, () => { Run(["TAB", tab.Name]); Refresh(); }));
-        if (!disciplineTabs.Children.Contains(trace)) disciplineTabs.Children.Add(Tracer());
-        foreach (var tab in disciplineTabs.Children.OfType<ToggleButton>()) tab.IsChecked = (string)tab.Tag == drawing.Tab;
+                disciplineTabs.Children.Add(ViewTab(tab.Title, tab.Name, true, () => { Run(["TAB", tab.Name]); Refresh(); }));
+            trace.FontSize = TextSizes.Body;
+            trace.VerticalAlignment = VerticalAlignment.Center;
+            AutomationProperties.SetName(trace, "Trace");
+            ToolTipService.SetToolTip(trace, "Show another floor or discipline underneath. Right-click the drawing to choose which.");
+            trace.Click += (_, _) => ToggleTrace();
+            disciplineTabs.Children.Add(trace);
+        }
+        Open(disciplineTabs, drawing.Tab);
         var under = new[] { drawing.TraceLevel, drawing.TraceTab }.Where(t => t.Length > 0).ToArray();
+        trace.IsChecked = under.Length > 0;
         trace.Content = under.Length == 0 ? "Trace" : $"Trace: {string.Join(" + ", under)}";
 
         // Floors from the lowest up, then the sections and elevations in the order they were made.
@@ -110,31 +98,14 @@ internal sealed partial class MainWindow
         {
             levelsShown = state;
             levelTabs.Children.Clear();
-            foreach (var name in names)
-            {
-                var tab = ViewTab(name, name, () => ShowLevel(name));
-                levelTabs.Children.Add(Flared(Hanging(tab)));
-            }
-            var define = new Button { Content = "Edit levels…", Height = 24, MinHeight = 24, Padding = new(8, 0, 8, 0), FontSize = TextSizes.Body };
-            define.Click += (_, _) => ProjectDetails("Levels");
-            var edit = Hanging(define);
-            edit.Margin = new(Flare, 0, 0, 0);
+            foreach (var name in names) levelTabs.Children.Add(ViewTab(name, name, false, () => ShowLevel(name)));
+            var edit = Shaped(new Button { Content = "Edit levels…", Height = 24, MinHeight = 24, Padding = new(8, 0, 8, 0), Margin = new(Flare, 0, 0, 0) }, false);
+            edit.Click += (_, _) => ProjectDetails("Levels");
             levelTabs.Children.Add(edit);
         }
         // A drawing without levels is its ground floor.
-        var current = drawing.Levels.Count > 0 ? drawing.CurrentLevel : "Ground";
-        foreach (var holder in levelTabs.Children.OfType<Grid>())
-        {
-            var tab = holder.Children.OfType<ToggleButton>().Single();
-            var open = ((string)tab.Tag).Equals(current, StringComparison.OrdinalIgnoreCase);
-            tab.IsChecked = open;
-            foreach (var flare in holder.Children.OfType<Microsoft.UI.Xaml.Shapes.Path>())
-                flare.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-            Canvas.SetZIndex(holder, open ? 1 : 0);
-        }
+        Open(levelTabs, drawing.Levels.Count > 0 ? drawing.CurrentLevel : "Ground");
     }
-
-    private static readonly string[] Offered = ["Ground", "Section-A", "North-Elevation"];
 
     private void ShowLevel(string name)
     {
@@ -153,5 +124,63 @@ internal sealed partial class MainWindow
             if (Levels.IsView(name) || Levels.IsView(from)) canvas.Fit();
         }
         Refresh();
+    }
+
+    /// <summary>The floors that can be shown under the current one, the nearest below first.</summary>
+    private IEnumerable<string> OtherFloors()
+    {
+        var drawing = session.Drawing;
+        var here = drawing.Levels.FirstOrDefault(l => l.Name.Equals(drawing.CurrentLevel, StringComparison.OrdinalIgnoreCase))?.Elevation ?? 0;
+        return drawing.Levels.Where(l => !Levels.IsView(l.Name) && !l.Name.Equals(drawing.CurrentLevel, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(l => l.Elevation > here).ThenBy(l => Math.Abs(l.Elevation - here)).Select(l => l.Name);
+    }
+
+    private void Trace(string floor, string discipline)
+    {
+        var drawing = session.Drawing;
+        if (floor != drawing.TraceLevel) Run(["LEVEL", "Trace", floor.Length == 0 ? "Off" : floor]);
+        if (discipline != drawing.TraceTab) Run(["TRACE", discipline.Length == 0 ? "Off" : discipline]);
+        if (floor.Length > 0 || discipline.Length > 0) (traceFloor, traceDiscipline) = (floor, discipline);
+        Refresh();
+    }
+
+    private void ToggleTrace()
+    {
+        var drawing = session.Drawing;
+        if (drawing.TraceLevel.Length > 0 || drawing.TraceTab.Length > 0)
+        {
+            (traceFloor, traceDiscipline) = (drawing.TraceLevel, drawing.TraceTab);
+            Trace("", "");
+            return;
+        }
+        // The last choice, or else the floor below.
+        var floors = OtherFloors().ToList();
+        var floor = floors.FirstOrDefault(f => f.Equals(traceFloor, StringComparison.OrdinalIgnoreCase))
+            ?? (traceDiscipline.Length == 0 ? floors.FirstOrDefault() ?? "" : "");
+        if (floor.Length == 0 && traceDiscipline.Length == 0) session.Say("Right-click the drawing to choose what to trace.");
+        Trace(floor, traceDiscipline);
+    }
+
+    /// <summary>The right-click menu of the drawing: which floor and which discipline to show underneath.</summary>
+    private void TraceMenu(Windows.Foundation.Point at)
+    {
+        var drawing = session.Drawing;
+        var menu = new MenuFlyout();
+        void Choice(string group, string text, bool chosen, Action pick)
+        {
+            var item = new RadioMenuFlyoutItem { Text = text, GroupName = group, IsChecked = chosen, MinHeight = 24 };
+            item.Click += (_, _) => pick();
+            menu.Items.Add(item);
+        }
+        menu.Items.Add(new MenuFlyoutItem { Text = "Trace floor", IsEnabled = false });
+        Choice("floor", "None", drawing.TraceLevel.Length == 0, () => Trace("", drawing.TraceTab));
+        foreach (var name in OtherFloors())
+            Choice("floor", name, name.Equals(drawing.TraceLevel, StringComparison.OrdinalIgnoreCase), () => Trace(name, drawing.TraceTab));
+        menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(new MenuFlyoutItem { Text = "Trace discipline", IsEnabled = false });
+        Choice("discipline", "None", drawing.TraceTab.Length == 0, () => Trace(drawing.TraceLevel, ""));
+        foreach (var tab in Disciplines.Tabs.Where(t => t.Name != drawing.Tab))
+            Choice("discipline", tab.Title, tab.Name == drawing.TraceTab, () => Trace(drawing.TraceLevel, tab.Name));
+        menu.ShowAt(canvas, new FlyoutShowOptions { Position = at });
     }
 }
