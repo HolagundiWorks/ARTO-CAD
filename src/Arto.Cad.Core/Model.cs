@@ -296,6 +296,9 @@ public sealed record HatchEntity(IReadOnlyList<Pt> Outline, string Pattern, doub
         if (Pattern is "SOLID" or "FILL" || Layer is not ("A-ANNO-PATT" or "A-FLOR")) return lines;
         var standing = drawing.Entities.OfType<InsertEntity>()
             .Where(i => i.Layer is "A-FURN" or "A-CASE" or "P-FIXT" or "L-SITE")
+            // Only what stands on this floor and is shown, so nothing unseen leaves a gap.
+            .Where(i => (i.Level == Level || i.Level == "" || i.Level == Drawing.EveryLevel)
+                && drawing.InTab(i.Layer) && drawing.LayerOf(i.Layer).Visible)
             .Select(i => Footprint(i, drawing)).Where(f => f.Count > 2).ToList();
         return standing.Aggregate(lines, (strokes, shape) => strokes.SelectMany(s => Outside(s, shape)));
     }

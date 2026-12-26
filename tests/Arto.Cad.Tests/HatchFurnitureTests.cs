@@ -31,5 +31,17 @@ public class HatchFurnitureTests
     }
 
     [Fact]
+    public void Furniture_on_another_floor_or_hidden_leaves_no_gap()
+    {
+        var drawing = Room("A-FURN");
+        drawing.Entities[0] = drawing.Entities[0] with { Level = "Ground" };
+        drawing.Entities[1] = drawing.Entities[1] with { Level = "First" };
+        Assert.NotEqual(0, Covered(drawing));
+        var hidden = Room("L-SITE");
+        hidden.Tab = "Electrical";
+        Assert.NotEqual(0, Covered(hidden));
+    }
+
+    [Fact]
     public void A_fan_or_a_door_does_not_cut_the_floor() => Assert.NotEqual(0, Covered(Room("E-LITE")));
 }
