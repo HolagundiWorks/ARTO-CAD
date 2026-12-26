@@ -23,6 +23,7 @@ public sealed class Mcp(Func<Session> session, SkiaSharp.SKTypeface? font = null
           CIRCLE 1500,1500 450
           TEXT 100,100 200 0 Living room (height, angle, then the text, which takes the rest of the line)
           MTEXT 100,900 3000 Notes\PSecond line   (top left corner, wrap width or 0, then the text; TEXTSIZE sets the height)
+          LEADER 1000,1000 1600,1600  RCC column 230x450   (arrow point, further points, two spaces, then the note)
           MOVE #12,#13  0,0 500,0       (two spaces end the selection)
           TRIM #14@3000,0               (object, then where to cut it)
           BLOCK DOOR900 0,0 #21,#22     (name, base point, objects)
@@ -171,6 +172,7 @@ public sealed class Mcp(Func<Session> session, SkiaSharp.SKTypeface? font = null
                 PolyEntity p => new { closed = p.Closed, points = p.Vertices.Take(100).Select(v => P(v.P)), count = p.Vertices.Count },
                 TextEntity t => new { at = P(t.At), height = t.Height, text = t.Text },
                 MTextEntity m => new { at = P(m.At), height = m.Height, width = m.Width, text = m.Text },
+                LeaderEntity le => new { points = le.Points.Take(20).Select(P), text = le.Text },
                 InsertEntity i => new { block = i.Block, at = P(i.At), scale = i.ScaleX, rotationDeg = i.Rotation * 180 / Math.PI },
                 DimEntity d => new { from = P(d.A), to = P(d.B), value = drawing.Format(d.Value) },
                 HatchEntity h => new { pattern = h.Pattern, points = h.Outline.Take(20).Select(P) },

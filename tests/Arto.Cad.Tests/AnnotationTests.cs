@@ -60,4 +60,21 @@ public class AnnotationTests
         // Attached at the bottom left, so the top left is one paragraph higher.
         Assert.Equal(200 + text.Size().Height, text.At.Y, 6);
     }
+
+    [Fact]
+    public void A_leader_points_at_the_first_point_and_is_saved_with_its_note()
+    {
+        var session = Run("LEADER 0,0 1000,1000  RCC column\\P230 x 450");
+        var leader = Assert.IsType<LeaderEntity>(Assert.Single(session.Drawing.Entities));
+        Assert.Equal([new Pt(0, 0), new Pt(1000, 1000)], leader.Points);
+        var words = leader.Parts(session.Drawing).OfType<TextEntity>().ToList();
+        Assert.Equal(["RCC column", "230 x 450"], words.Select(t => t.Text));
+        Assert.All(words, t => Assert.True(t.At.X > 1000));
+        var read = Again<LeaderEntity>(session);
+        Assert.Equal(leader.Text, read.Text);
+        Assert.Equal(leader.Points, read.Points);
+        // Mirrored, the note reads away from the arrow on the other side.
+        var mirrored = (LeaderEntity)leader.Apply(Xf.Mirror(default, new(0, 1)));
+        Assert.All(mirrored.Parts(session.Drawing).OfType<TextEntity>(), t => Assert.True(t.At.X + t.Width < -1000));
+    }
 }

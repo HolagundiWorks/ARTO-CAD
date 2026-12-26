@@ -214,6 +214,40 @@ public static partial class Commands
         }
     }
 
+    private static IEnumerable<Prompt> Leader(Session s)
+    {
+        var tip = new Prompt(Ask.Point, "Specify arrow point");
+        yield return tip;
+        if (tip.Entered) yield break;
+        var points = new List<Pt> { tip.Point };
+        LeaderEntity Make(IEnumerable<Pt> path, string text) => new([.. path], text, s.Drawing.TextHeight) { Layer = LayerFor(s, "A-ANNO-TEXT") };
+        while (true)
+        {
+            var next = new Prompt(Ask.Point, points.Count == 1 ? "Specify next point" : "Specify next point <text>")
+            {
+                From = points[^1], Preview = p => [Make(points.Append(p), "")]
+            };
+            yield return next;
+            if (next.Entered) break;
+            if (next.Point.DistanceTo(points[^1]) > Geo.Eps) points.Add(next.Point);
+        }
+        if (points.Count < 2) yield break;
+        var typed = new List<string>();
+        LeaderEntity? drawn = null;
+        while (true)
+        {
+            var line = new Prompt(Ask.Text, "Enter text (Enter on an empty line ends)") { Rest = true };
+            yield return line;
+            if (line.Entered) break;
+            typed.Add(line.Text.Replace(@"\P", "\n"));
+            var made = Make(points, string.Join('\n', typed));
+            if (drawn is null) drawn = (LeaderEntity)s.Drawing.Add(made);
+            else s.Drawing.Replace(drawn = made with { Id = drawn.Id, Layer = drawn.Layer });
+        }
+        // An arrow without a note.
+        if (drawn is null) s.Drawing.Add(Make(points, ""));
+    }
+
     private static IEnumerable<Prompt> Dimension(Session s, bool aligned)
     {
         var a = new Prompt(Ask.Point, "Specify first extension line origin");

@@ -12,6 +12,44 @@ public interface IComposite
 /// <summary>Writing and dimensions, which have no length or area to take off.</summary>
 public interface IAnnotation : IComposite;
 
+/// <summary>A note with an arrow: <see cref="Points"/> run from the arrow's tip to where the note starts.</summary>
+public sealed record LeaderEntity(IReadOnlyList<Pt> Points, string Text, double Height) : Entity, IAnnotation
+{
+    public IEnumerable<Entity> Parts(Drawing drawing)
+    {
+        for (var i = 0; i + 1 < Points.Count; i++) yield return new LineEntity(Points[i], Points[i + 1]) { Layer = Layer };
+        foreach (var line in Arrow.At(Points[0], Points[0] - Points[1], Height)) yield return line with { Layer = Layer };
+        if (Text.Length == 0) yield break;
+        // A short level stroke runs into the note, which reads away from the arrow.
+        var last = Points[^1];
+        var side = last.X >= Points[^2].X ? 1 : -1;
+        var land = last + new Pt(side * Height, 0);
+        yield return new LineEntity(last, land) { Layer = Layer };
+        var note = new MTextEntity(default, Height, 0, 0, Text) { Layer = Layer };
+        var x = side > 0 ? land.X + Height * 0.3 : land.X - Height * 0.3 - note.Size().Width;
+        foreach (var row in (note with { At = new(x, land.Y + Height * 0.5) }).Parts(drawing)) yield return row;
+    }
+
+    public override IEnumerable<Curve> Curves(Drawing drawing) =>
+        Parts(drawing).Where(p => p is LineEntity).SelectMany(p => p.Curves(drawing));
+    public override Entity Apply(Xf xf) => this with { Points = Points.Select(xf.Apply).ToArray(), Height = Height * xf.Factor };
+    public override Entity Stretch(Func<Pt, bool> inside, Pt by) => this with { Points = Points.Select(p => inside(p) ? p + by : p).ToArray() };
+    public override IEnumerable<(string Kind, Pt Point)> Snaps(Drawing drawing) => Points.Select(p => ("end", p));
+    public override string Kind => "LEADER";
+}
+
+/// <summary>An arrow head as three strokes.</summary>
+internal static class Arrow
+{
+    public static IEnumerable<LineEntity> At(Pt tip, Pt direction, double size)
+    {
+        var along = direction.Unit;
+        var back = tip - along * size;
+        var wing = along.Left * (size * 0.18);
+        return [new(tip, back + wing), new(back + wing, back - wing), new(back - wing, tip)];
+    }
+}
+
 /// <summary>A paragraph. <see cref="At"/> is its top left corner; a <see cref="Width"/> of zero does not wrap.</summary>
 public sealed record MTextEntity(Pt At, double Height, double Rotation, double Width, string Text) : Entity, IAnnotation
 {

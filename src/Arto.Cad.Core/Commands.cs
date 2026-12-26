@@ -45,6 +45,7 @@ public static partial class Commands
         new("INSERT", ["I"], "name point scale angle", Insert),
         new("DIMLINEAR", ["DLI", "DIM"], "point point line-position", s => Dimension(s, false)),
         new("DIMALIGNED", ["DAL"], "point point line-position", s => Dimension(s, true)),
+        new("LEADER", ["LE", "MLEADER", "MLD"], "arrow-point point… ⏎ text…", Leader),
         new("HATCH", ["H"], "pattern spacing points-inside… or [Select] objects ⏎", Hatch),
         new("DIST", ["DI"], "point point", Distance),
         new("AREA", ["AA"], "points… ⏎ or [Object]", AreaCommand),

@@ -151,6 +151,12 @@ public static partial class Dxf
                 lines.Add(string.Create(Invariant, $"MTEXT|{m.Height:R}|{m.Rotation:R}|{m.Width:R}|{m.At.X:R}|{m.At.Y:R}"));
                 Words(m.Text);
             }
+            if (entity is LeaderEntity leader)
+            {
+                lines.Add(string.Create(Invariant, $"LEADER|{leader.Height:R}"));
+                lines.AddRange(leader.Points.Select(p => string.Create(Invariant, $"P|{p.X:R}|{p.Y:R}")));
+                Words(leader.Text);
+            }
             // Extended data strings are short, so writing is cut into pieces. A line break is written as AutoCAD writes it.
             void Words(string value)
             {
@@ -164,7 +170,7 @@ public static partial class Dxf
         }
     }
 
-    [GeneratedRegex(@"^ARTO_(DIMENSION|DIM|HATCH|MTEXT)_\d+$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^ARTO_(DIMENSION|DIM|HATCH|MTEXT|LEADER)_\d+$", RegexOptions.IgnoreCase)]
     private static partial Regex Made();
 
     /// <summary>Another program's paragraph, placed from whichever of its nine attachment points it uses.</summary>
@@ -311,17 +317,23 @@ public static partial class Dxf
             var hatch = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["HATCH", _, _, _]);
             var mtext = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["MTEXT", _, _, _, _, _]);
             string Words() => string.Concat(own.Where(l => l.StartsWith("T|", StringComparison.Ordinal)).Select(l => l[2..])).Replace(@"\P", "\n");
+            Pt[] Points() => own.Select(l => l.Split('|')).Where(f => f is ["P", _, _]).Select(f => new Pt(Parse(f[1]), Parse(f[2]))).ToArray();
+            var leader = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["LEADER", _]);
             var flipped = record.Number(230, 1) < 0;
             if (Math.Abs(record.Number(210)) > 1e-9 || Math.Abs(record.Number(220)) > 1e-9) { skipped++; return null; }
             Entity? entity = null;
             if (dim is not null)
                 entity = new DimEntity(new(Parse(dim[3]), Parse(dim[4])), new(Parse(dim[5]), Parse(dim[6])),
                     new(Parse(dim[7]), Parse(dim[8])), dim[1], Parse(dim[2]));
+            else if (leader is not null)
+            {
+                if (Points() is { Length: > 1 } path) entity = new LeaderEntity(path, Words(), Parse(leader[1]));
+            }
             else if (mtext is not null)
                 entity = new MTextEntity(new(Parse(mtext[4]), Parse(mtext[5])), Parse(mtext[1]), Parse(mtext[2]), Parse(mtext[3]), Words());
             else if (hatch is not null)
             {
-                var outline = own.Select(l => l.Split('|')).Where(f => f is ["P", _, _]).Select(f => new Pt(Parse(f[1]), Parse(f[2]))).ToArray();
+                var outline = Points();
                 if (outline.Length >= 3 && Parse(hatch[2]) > 0)
                     entity = new HatchEntity(outline, hatch[1], Parse(hatch[2]), Parse(hatch[3]));
             }
