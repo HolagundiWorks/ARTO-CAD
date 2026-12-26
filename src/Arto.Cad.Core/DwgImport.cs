@@ -36,7 +36,7 @@ public static class DwgImport
         drawing.TextHeight = 0.2 / drawing.MetresPerUnit;
         foreach (var layer in document.Layers)
             drawing.SetLayer(new(layer.Name, Index(layer),
-                layer.IsOn && !layer.Flags.HasFlag(LayerFlags.Frozen), layer.Flags.HasFlag(LayerFlags.Locked)));
+                layer.IsOn && !layer.Flags.HasFlag(LayerFlags.Frozen), layer.Flags.HasFlag(LayerFlags.Locked), LineTypes.Known(layer.LineType?.Name ?? "")));
         var skipped = 0;
         var objects = 0;
         foreach (var record in document.BlockRecords)

@@ -45,16 +45,24 @@ public static class Dxf
         Pair(9, "$INSUNITS"); Pair(70, drawing.Units switch { "in" => 1, "ft" => 2, "mm" => 4, "cm" => 5, "m" => 6, _ => 0 });
         Pair(9, "$CLAYER"); Pair(8, drawing.CurrentLayer);
         Pair(9, "$TEXTSIZE"); Pair(40, drawing.TextHeight);
+        Pair(9, "$LTSCALE"); Pair(40, drawing.LineTypeScale);
         Pair(0, "ENDSEC");
         Section("TABLES");
-        Table("LTYPE", 1);
+        Table("LTYPE", 1 + LineTypes.Patterns.Count);
         Pair(0, "LTYPE"); Pair(2, "CONTINUOUS"); Pair(70, 0); Pair(3, "Solid line"); Pair(72, 65); Pair(73, 0); Pair(40, 0.0);
+        foreach (var (name, parts) in LineTypes.Patterns)
+        {
+            var units = parts.Select(p => p / drawing.MetresPerUnit).ToArray();
+            Pair(0, "LTYPE"); Pair(2, name); Pair(70, 0); Pair(3, name); Pair(72, 65); Pair(73, units.Length); Pair(40, units.Sum());
+            // A dash is positive and a gap negative.
+            for (var i = 0; i < units.Length; i++) Pair(49, i % 2 == 0 ? units[i] : -units[i]);
+        }
         Pair(0, "ENDTAB");
         Table("LAYER", layers.Count);
         foreach (var layer in layers)
         {
             Pair(0, "LAYER"); Pair(2, layer.Name); Pair(70, layer.Locked ? 4 : 0);
-            Pair(62, layer.Visible ? layer.Color : -layer.Color); Pair(6, "CONTINUOUS");
+            Pair(62, layer.Visible ? layer.Color : -layer.Color); Pair(6, layer.LineType);
         }
         Pair(0, "ENDTAB");
         Table("STYLE", 1);
@@ -216,6 +224,7 @@ public static class Dxf
         if (headers.TryGetValue("$INSUNITS", out var units))
             drawing.Units = units switch { "1" => "in", "2" => "ft", "5" => "cm", "6" => "m", _ => "mm" };
         if (headers.TryGetValue("$TEXTSIZE", out var size) && Parse(size) > 0) drawing.TextHeight = Parse(size);
+        if (headers.TryGetValue("$LTSCALE", out var scale) && Parse(scale) > 0) drawing.LineTypeScale = Parse(scale);
         var skipped = 0;
         var section = "";
         var blocks = new Dictionary<string, (Pt Base, List<Raw> Items)>(StringComparer.OrdinalIgnoreCase);
@@ -229,7 +238,7 @@ public static class Dxf
             if (section == "TABLES" && record.Kind == "LAYER")
             {
                 var color = (int)record.Number(62, 7);
-                drawing.SetLayer(new(Unescape(record.Text(2)), Math.Clamp(Math.Abs(color), 1, 255), color >= 0, ((int)record.Number(70) & 4) != 0));
+                drawing.SetLayer(new(Unescape(record.Text(2)), Math.Clamp(Math.Abs(color), 1, 255), color >= 0, ((int)record.Number(70) & 4) != 0, LineTypes.Known(record.Text(6).Trim())));
                 continue;
             }
             if (section is not ("BLOCKS" or "ENTITIES")) continue;

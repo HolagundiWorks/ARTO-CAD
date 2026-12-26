@@ -24,7 +24,7 @@ dotnet build ArtoCad.slnx
 | Change | ERASE `E`, MOVE `M`, COPY `CO`, ROTATE `RO`, SCALE `SC`, MIRROR `MI`, OFFSET `O`, TRIM `TR`, EXTEND `EX`, FILLET `F`, CHAMFER `CHA`, STRETCH `S`, ARRAY `AR`, JOIN `J`, EXPLODE `X`, MATCHPROP `MA` |
 | Blocks | BLOCK `B`, INSERT `I` |
 | Measure | DIMLINEAR `DLI`, DIMALIGNED `DAL`, DIST `DI`, AREA `AA`, ROOMTAG `RT`, TAKEOFF `TO` |
-| Layers | LAYER `LA`, -LAYER, LAYISO, LAYUNISO, LAYOFF, LAYON, CHLAYER |
+| Layers | LAYER `LA`, -LAYER, LTSCALE, LAYISO, LAYUNISO, LAYOFF, LAYON, CHLAYER |
 | Other | UNITS `UN`, TEXTSIZE, U, REDO, ZOOM `Z`, PLOT, NEW, OPEN, SAVE, SAVEAS, IMPORT, RECOVER, AGENT `AI` |
 
 ## Hatch
@@ -44,7 +44,9 @@ reads.
 - Each save keeps the earlier version in a `<name>.backups` folder beside the drawing: the newest five, none older than 90
   days except the newest. Open one with `OPEN`.
 - ARTO CAD saves DXF. The **File** menu also opens or imports a DWG. ARTO CAD does not write DWG, so a drawing opened from
-  DWG is saved as DXF. Line types such as dashed are not supported.
+  DWG is saved as DXF.
+- Layers can be CONTINUOUS, DASHED, HIDDEN, CENTER, PHANTOM or DOT: `-LAYER Ltype name type`. `LTSCALE` makes the dashes
+  longer or shorter.
 - **Plot** makes a PDF at a chosen paper size and scale, in black or colour. Print the PDF to get paper.
 
 ## AI

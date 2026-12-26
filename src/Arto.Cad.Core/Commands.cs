@@ -50,9 +50,9 @@ public static partial class Commands
         new("ROOMTAG", ["RT"], "closed-object name", RoomTag),
         new("TAKEOFF", ["TO"], "[Length/Area/Count/List/Remove/Export]", TakeoffCommand),
         // Layers and drawing setup
-        new("LAYER", ["LA"], "layer panel; in scripts [Set/New/ON/OFF/Color/LOck/Unlock/?]",
+        new("LAYER", ["LA"], "layer panel; in scripts [Set/New/ON/OFF/Color/Ltype/LOck/Unlock/?]",
             s => s.Scripting ? LayerCommand(s) : Do(() => s.Request("LAYERS", ""))),
-        new("-LAYER", ["-LA"], "[Set/New/ON/OFF/Color/LOck/Unlock/?]", LayerCommand),
+        new("-LAYER", ["-LA"], "[Set/New/ON/OFF/Color/Ltype/LOck/Unlock/?]", LayerCommand),
         new("LAYISO", [], "objects ⏎", IsolateLayers),
         new("LAYUNISO", [], "", UnisolateLayers),
         new("LAYOFF", [], "pick objects", LayerOff),
@@ -60,6 +60,7 @@ public static partial class Commands
         new("CHLAYER", [], "layer objects ⏎", ChangeLayer),
         new("UNITS", ["UN"], "mm|cm|m|in|ft", Units),
         new("TEXTSIZE", [], "height", TextSize),
+        new("LTSCALE", ["LTS"], "factor for dashes and gaps", LineTypeScale),
         // Session
         new("UNDO", ["U"], "", s => Do(() => { if (!s.Undo()) s.Say("Nothing to undo."); })),
         new("REDO", [], "", s => Do(() => { if (!s.Redo()) s.Say("Nothing to redo."); })),

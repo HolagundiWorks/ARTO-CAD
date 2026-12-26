@@ -52,8 +52,10 @@ public static class Renderer
         using var dash = SKPathEffect.CreateDash([6, 4], 0);
         using var face = new SKFont(font ?? SKTypeface.Default);
         var chosen = selection as HashSet<int> ?? [.. selection];
+        var patterns = new Dictionary<string, SKPathEffect?>();
         foreach (var entity in drawing.Entities.Where(drawing.Visible)) Draw(entity, chosen.Contains(entity.Id), false);
         foreach (var entity in preview) Draw(entity, false, true);
+        foreach (var effect in patterns.Values) effect?.Dispose();
 
         void Draw(Entity entity, bool selected, bool ghost)
         {
@@ -62,7 +64,7 @@ public static class Renderer
             if (layer.Locked && !style.Paper) color = color.WithAlpha(0x77);
             line.Color = ghost ? color.WithAlpha(0x99) : color;
             line.StrokeWidth = selected ? 2.5f : style.Width(entity);
-            line.PathEffect = selected || ghost ? dash : null;
+            line.PathEffect = selected || ghost ? dash : Dashes(layer.LineType);
             fill.Color = line.Color;
             switch (entity)
             {
@@ -91,8 +93,12 @@ public static class Renderer
                         canvas.DrawPath(region, fill);
                     }
                     else if (hatch.Spacing * view.Scale > 2 || style.Paper)
+                    {
+                        // Pattern strokes are never dashed.
+                        line.PathEffect = selected || ghost ? dash : null;
                         foreach (var segment in hatch.Lines(hatch.Spacing))
                             canvas.DrawLine(Screen(view, segment.A), Screen(view, segment.B), line);
+                    }
                     if (selected || !style.Paper && hatch.Spacing * view.Scale <= 2 && hatch.Pattern != "SOLID")
                     {
                         using var edge = Path(hatch.Outline, true);
@@ -105,6 +111,18 @@ public static class Renderer
                     using (var path = Path(points, false)) canvas.DrawPath(path, line);
                     break;
             }
+        }
+
+        SKPathEffect? Dashes(string type)
+        {
+            if (patterns.TryGetValue(type, out var made)) return made;
+            if (LineTypes.Patterns.TryGetValue(type, out var parts))
+            {
+                var lengths = parts.Select(p => (float)(p * drawing.LineTypeScale / drawing.MetresPerUnit * view.Scale)).ToArray();
+                // Too fine to see: a solid line reads better than a grey smear.
+                if (lengths.Sum() >= 4) made = SKPathEffect.CreateDash(lengths, 0);
+            }
+            return patterns[type] = made;
         }
 
         SKPath Path(IReadOnlyList<Pt> points, bool closed)

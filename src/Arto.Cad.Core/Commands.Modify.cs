@@ -354,14 +354,14 @@ public static partial class Commands
         while (true)
         {
             var option = new Prompt(Ask.Word, $"Layer option (current {s.Drawing.CurrentLayer})",
-                "Set", "New", "ON", "OFF", "Color", "LOck", "Unlock", "?");
+                "Set", "New", "ON", "OFF", "Color", "Ltype", "LOck", "Unlock", "?");
             yield return option;
             if (option.Entered) yield break;
             if (option.Keyword == "?")
             {
                 foreach (var layer in s.Drawing.Layers)
                     s.Say($"{(layer.Name == s.Drawing.CurrentLayer ? "*" : " ")} {layer.Name}  color {layer.Color}" +
-                        $"{(layer.Visible ? "" : "  off")}{(layer.Locked ? "  locked" : "")}  ({s.Drawing.Entities.Count(e => e.Layer == layer.Name)} objects)");
+                        $"{(layer.Visible ? "" : "  off")}{(layer.Locked ? "  locked" : "")}{(layer.LineType == LineTypes.Continuous ? "" : $"  {layer.LineType}")}  ({s.Drawing.Entities.Count(e => e.Layer == layer.Name)} objects)");
                 s.Request("HISTORY", "show");
                 continue;
             }
@@ -390,6 +390,12 @@ public static partial class Commands
                 case "OFF": s.Drawing.SetLayer(existing with { Visible = false }); break;
                 case "LOck": s.Drawing.SetLayer(existing with { Locked = true }); break;
                 case "Unlock": s.Drawing.SetLayer(existing with { Locked = false }); break;
+                case "Ltype":
+                    var type = new Prompt(Ask.Word, "Line type", ["CONTINUOUS", .. LineTypes.Patterns.Keys]);
+                    yield return type;
+                    if (type.Entered) break;
+                    s.Drawing.SetLayer(existing with { LineType = LineTypes.Known(type.Keyword) });
+                    break;
                 case "Color":
                     var color = new Prompt(Ask.Distance, "Colour number (1-255)");
                     yield return color;
@@ -455,6 +461,15 @@ public static partial class Commands
         s.Drawing.Units = units.Keyword;
         s.Drawing.Changed();
         s.Say($"Units are {units.Keyword}. Objects keep their numbers; SCALE them if needed.");
+    }
+
+    private static IEnumerable<Prompt> LineTypeScale(Session s)
+    {
+        var scale = new Prompt(Ask.Distance, $"Line type scale <{s.Drawing.LineTypeScale.ToString(System.Globalization.CultureInfo.InvariantCulture)}>");
+        yield return scale;
+        if (scale.Entered || scale.Value <= 0) yield break;
+        s.Drawing.LineTypeScale = scale.Value;
+        s.Drawing.Changed();
     }
 
     private static IEnumerable<Prompt> TextSize(Session s)

@@ -5,7 +5,26 @@ namespace Arto.Cad;
 /// <summary>A takeoff mark on an object. Sizes are in drawing units and multiply the measured length, area or count.</summary>
 public sealed record TakeTag(string Item, string Mode, IReadOnlyList<double> Factors, bool Deduct);
 
-public sealed record Layer(string Name, int Color, bool Visible = true, bool Locked = false);
+/// <summary>The line patterns a layer can have. Lengths are metres on the ground at a line type scale of 1.</summary>
+public static class LineTypes
+{
+    public const string Continuous = "CONTINUOUS";
+
+    // Dashes and gaps in turn, so that every pattern has an even number of parts.
+    public static readonly IReadOnlyDictionary<string, double[]> Patterns = new Dictionary<string, double[]>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["DASHED"] = [0.25, 0.125],
+        ["HIDDEN"] = [0.125, 0.0625],
+        ["CENTER"] = [0.625, 0.125, 0.125, 0.125],
+        ["PHANTOM"] = [0.625, 0.125, 0.125, 0.125, 0.125, 0.125],
+        ["DOT"] = [0.01, 0.1]
+    };
+
+    /// <summary>The name as stored: a known pattern, or continuous.</summary>
+    public static string Known(string name) => Patterns.Keys.FirstOrDefault(k => k.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? Continuous;
+}
+
+public sealed record Layer(string Name, int Color, bool Visible = true, bool Locked = false, string LineType = LineTypes.Continuous);
 
 public abstract record Entity
 {
@@ -320,6 +339,8 @@ public sealed class Drawing
     public string CurrentLayer { get; set; } = "0";
     public string Units { get; set; } = "mm";
     public double TextHeight { get; set; } = 200;
+    /// <summary>Makes every dash and gap longer or shorter.</summary>
+    public double LineTypeScale { get; set; } = 1;
     /// <summary>Counts changes, so that undo and the unsaved mark know when something happened.</summary>
     public long Version { get; private set; }
     private int nextId = 1;
@@ -419,7 +440,7 @@ public sealed class Drawing
     public Drawing Snapshot() => new()
     {
         Entities = [.. Entities], Layers = [.. Layers], Blocks = new(Blocks, StringComparer.OrdinalIgnoreCase),
-        CurrentLayer = CurrentLayer, Units = Units, TextHeight = TextHeight, Version = Version, nextId = nextId
+        CurrentLayer = CurrentLayer, Units = Units, TextHeight = TextHeight, LineTypeScale = LineTypeScale, Version = Version, nextId = nextId
     };
 
     public void Restore(Drawing from)
@@ -427,7 +448,7 @@ public sealed class Drawing
         Entities = [.. from.Entities];
         Layers = [.. from.Layers];
         Blocks = new(from.Blocks, StringComparer.OrdinalIgnoreCase);
-        (CurrentLayer, Units, TextHeight) = (from.CurrentLayer, from.Units, from.TextHeight);
+        (CurrentLayer, Units, TextHeight, LineTypeScale) = (from.CurrentLayer, from.Units, from.TextHeight, from.LineTypeScale);
         // Ids are never reused, so that an agent's earlier ids cannot come to mean another object.
         nextId = Math.Max(nextId, from.nextId);
         Changed();
