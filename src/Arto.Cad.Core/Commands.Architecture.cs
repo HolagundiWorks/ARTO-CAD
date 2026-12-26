@@ -28,11 +28,17 @@ public static partial class Commands
         var made = new List<int>();
         IEnumerable<LineEntity> Faces(IReadOnlyList<Pt> along, bool closed) =>
             Walls.Lines(along, closed, left, right).Select(l => l with { Layer = layer });
-        void Show(bool closed)
+        void Show()
         {
             s.Drawing.Remove(made);
             made.Clear();
-            if (path.Count > 1) made.AddRange(Faces(path, closed).Select(l => s.Drawing.Add(l).Id));
+            if (path.Count > 1) made.AddRange(Faces(path, false).Select(l => s.Drawing.Add(l).Id));
+        }
+        // The finished wall replaces the lines shown while drawing, joined to the walls it meets.
+        void Finish(bool closed)
+        {
+            s.Drawing.Remove(made);
+            Walls.Build(s.Drawing, path, closed, left, right, layer);
         }
         while (true)
         {
@@ -41,22 +47,26 @@ public static partial class Commands
                 From = path[^1], Preview = p => p.DistanceTo(path[^1]) > Geo.Eps ? Faces([path[^1], p], false) : []
             };
             yield return next;
-            if (next.Entered) yield break;
+            if (next.Entered)
+            {
+                Finish(false);
+                yield break;
+            }
             if (next.Keyword == "Undo")
             {
                 if (path.Count > 1) path.RemoveAt(path.Count - 1);
-                Show(false);
+                Show();
                 continue;
             }
             if (next.Keyword == "Close")
             {
                 if (path.Count < 3) continue;
-                Show(true);
+                Finish(true);
                 yield break;
             }
             if (next.Point.DistanceTo(path[^1]) <= Geo.Eps) continue;
             path.Add(next.Point);
-            Show(false);
+            Show();
         }
     }
 

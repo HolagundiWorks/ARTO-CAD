@@ -94,31 +94,107 @@ public static class Walls
 
         // Both faces may belong to one polyline, a room drawn as a rectangle and offset, so each object is opened once.
         foreach (var id in new[] { place.First.Id, place.Second.Id }.Distinct().ToArray())
-        {
-            var entity = drawing.Find(id)!;
-            drawing.Remove([id]);
-            foreach (var curve in entity.Curves(drawing))
+            Rebuild(drawing, drawing.Find(id)!, curve =>
             {
-                var pieces = new List<Curve> { curve };
                 foreach (var (face, span) in new[] { (place.FirstFace, first), (place.SecondFace, second) })
-                    if (curve is Seg seg && seg == face)
-                        pieces = [seg.Part(0, span.Item1), seg.Part(span.Item2, 1)];
-                foreach (var piece in pieces.Where(p => p.Length > Geo.Eps))
-                {
-                    Entity part = piece is Seg s ? new LineEntity(s.A, s.B)
-                        : new ArcEntity(((ArcCurve)piece).Center, ((ArcCurve)piece).Radius,
-                            ((ArcCurve)piece).Sweep > 0 ? ((ArcCurve)piece).From : ((ArcCurve)piece).From + ((ArcCurve)piece).Sweep,
-                            Math.Abs(((ArcCurve)piece).Sweep));
-                    drawing.Add(part with { Layer = entity.Layer, Source = entity.Source });
-                }
-            }
-        }
+                    if (curve is Seg seg && seg == face) return [seg.Part(0, span.Item1), seg.Part(span.Item2, 1)];
+                return [curve];
+            });
         foreach (var t in new[] { from, to })
         {
             var side = place.Along.Left * (place.Thickness / 2);
             drawing.Add(new LineEntity(t - side, t + side) { Layer = layer });
         }
     }
+
+    /// <summary>Puts the pieces that <paramref name="keep"/> leaves of each curve in the place of an object.</summary>
+    private static void Rebuild(Drawing drawing, Entity entity, Func<Curve, IEnumerable<Curve>> keep)
+    {
+        var curves = entity.Curves(drawing).ToList();
+        drawing.Remove([entity.Id]);
+        foreach (var piece in curves.SelectMany(keep).Where(p => p.Length > Geo.Eps))
+        {
+            Entity part = piece is Seg s ? new LineEntity(s.A, s.B)
+                : new ArcEntity(((ArcCurve)piece).Center, ((ArcCurve)piece).Radius,
+                    ((ArcCurve)piece).Sweep > 0 ? ((ArcCurve)piece).From : ((ArcCurve)piece).From + ((ArcCurve)piece).Sweep,
+                    Math.Abs(((ArcCurve)piece).Sweep));
+            drawing.Add(part with { Layer = entity.Layer, Source = entity.Source, Tags = entity.Tags });
+        }
+    }
+
+    /// <summary>
+    /// Draws a new wall and cleans where it meets the walls already there: an end inside a wall runs to that wall's
+    /// centre, and whatever face lines lie within the other wall's body are taken out.
+    /// </summary>
+    public static void Build(Drawing drawing, IReadOnlyList<Pt> path, bool closed, double left, double right, string layer)
+    {
+        if (path.Count < 2) return;
+        var centre = closed ? Beside(path, true, (left - right) / 2) : Beside(path, false, (left - right) / 2);
+        var half = (left + right) / 2;
+        if (!closed)
+            foreach (var (end, next) in new[] { (0, 1), (centre.Count - 1, centre.Count - 2) })
+            {
+                if (Find(drawing, centre[end]) is not { } wall) continue;
+                var along = (centre[end] - centre[next]).Unit;
+                var across = Pt.Cross(wall.Along, along);
+                if (Math.Abs(across) < 0.1 || Math.Abs(Pt.Cross(wall.Along, centre[end] - wall.Middle)) > wall.Thickness / 2 + Geo.Eps) continue;
+                centre[end] = centre[next] + along * (Pt.Cross(wall.Along, wall.Middle - centre[next]) / across);
+            }
+
+        var faces = Lines(centre, closed, half, half).ToList();
+        var one = Beside(centre, closed, half);
+        var two = Beside(centre, closed, -half);
+        var bodies = Enumerable.Range(0, centre.Count - (closed ? 0 : 1))
+            .Select(i => (Pt[])[one[i], one[(i + 1) % centre.Count], two[(i + 1) % centre.Count], two[i]]).ToList();
+
+        var walls = Faces(drawing).Where(f => f.Entity.Layer.Contains("WALL", StringComparison.OrdinalIgnoreCase)).ToList();
+        var mm = 0.001 / drawing.MetresPerUnit;
+        var others = new List<Pt[]>();
+        var met = new HashSet<int>();
+        foreach (var (entity, face) in walls)
+        {
+            if (!bodies.Any(b => Pieces(face, b).Any(p => Within(b, p.At(0.5))))) continue;
+            met.Add(entity.Id);
+            var along = (face.B - face.A).Unit;
+            // The other face of this wall: the nearest parallel line that runs beside it.
+            var partner = walls.Where(f => f.Entity.Layer.Equals(entity.Layer, StringComparison.OrdinalIgnoreCase)
+                    && Math.Abs(Pt.Cross(along, (f.Face.B - f.Face.A).Unit)) < 1e-6)
+                .Select(f => (f.Face, Gap: Pt.Dot(f.Face.A - face.A, along.Left),
+                    From: Math.Max(0, Math.Min(Pt.Dot(f.Face.A - face.A, along), Pt.Dot(f.Face.B - face.A, along))),
+                    To: Math.Min(face.Length, Math.Max(Pt.Dot(f.Face.A - face.A, along), Pt.Dot(f.Face.B - face.A, along)))))
+                .Where(f => Math.Abs(f.Gap) >= 50 * mm && Math.Abs(f.Gap) <= 600 * mm && f.To > f.From + Geo.Eps)
+                .OrderBy(f => Math.Abs(f.Gap)).FirstOrDefault();
+            if (partner.Face.Length <= Geo.Eps) continue;
+            var (a, b) = (face.A + along * partner.From, face.A + along * partner.To);
+            others.Add([a, b, b + along.Left * partner.Gap, a + along.Left * partner.Gap]);
+        }
+
+        IEnumerable<Curve> Outside(Curve curve, List<Pt[]> solid) => curve is Seg seg
+            ? solid.Aggregate(new List<Seg> { seg }, (kept, body) => kept.SelectMany(k => Pieces(k, body))
+                .Where(p => !Within(body, p.At(0.5))).ToList())
+            : [curve];
+
+        foreach (var id in met)
+        {
+            var entity = drawing.Find(id)!;
+            Rebuild(drawing, entity, c => Outside(c, bodies));
+        }
+        foreach (var line in faces)
+            foreach (var piece in Outside(new Seg(line.A, line.B), others).OfType<Seg>().Where(p => p.Length > Geo.Eps))
+                drawing.Add(new LineEntity(piece.A, piece.B) { Layer = layer });
+    }
+
+    /// <summary>A line cut where it crosses the edges of an outline.</summary>
+    private static IEnumerable<Seg> Pieces(Seg line, Pt[] outline)
+    {
+        var cuts = outline.SelectMany((p, i) => Geo.Intersect(line, new Seg(p, outline[(i + 1) % outline.Length])))
+            .Select(line.Param).Where(t => t > 1e-9 && t < 1 - 1e-9).Append(0).Append(1).Order().ToList();
+        return cuts.Zip(cuts.Skip(1)).Where(c => c.Second - c.First > 1e-9).Select(c => (Seg)line.Part(c.First, c.Second));
+    }
+
+    /// <summary>Inside an outline and not on its edge.</summary>
+    private static bool Within(Pt[] outline, Pt p) =>
+        Geo.Inside(outline, p) && outline.Select((a, i) => new Seg(a, outline[(i + 1) % outline.Length])).All(e => e.DistanceTo(p) > 1e-6);
 
     /// <summary>The door block of a size: hinged at the left jamb of the far face, opening away from the wall.</summary>
     public static string Door(Drawing drawing, double width, double thickness)

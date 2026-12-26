@@ -38,6 +38,43 @@ public class WallTests
         Assert.True(Drawn(faces, new(1000, 100)) && Drawn(faces, new(1000, 0)) && Drawn(faces, new(0, 50)) && Drawn(faces, new(2000, 50)));
     }
 
+    [Theory]
+    [InlineData("2000,0")]
+    [InlineData("2000,115")]
+    [InlineData("2000,50")]
+    public void A_wall_that_ends_on_another_opens_into_it(string end)
+    {
+        var session = Run("WALL 0,0 4000,0", $"WALL T 100 2000,3000 {end}");
+        var faces = Curves(session, "A-WALL").ToList();
+        // The near face is open between the new wall's faces; the far face is whole.
+        Assert.False(Drawn(faces, new(2000, 115)));
+        Assert.True(Drawn(faces, new(2000, -115)) && Drawn(faces, new(1900, 115)) && Drawn(faces, new(2100, 115)));
+        // Nothing of the new wall runs inside the old one.
+        Assert.False(Drawn(faces, new(2050, 60)));
+        Assert.False(Drawn(faces, new(2000, 0)));
+        Assert.True(Drawn(faces, new(2050, 1000)) && Drawn(faces, new(1950, 1000)) && Drawn(faces, new(1950, 115)));
+    }
+
+    [Fact]
+    public void Walls_that_cross_are_open_where_they_meet()
+    {
+        var session = Run("WALL 0,0 4000,0", "WALL 2000,-2000 2000,2000");
+        var faces = Curves(session, "A-WALL").ToList();
+        foreach (var gap in new Pt[] { new(2000, 115), new(2000, -115), new(1885, 0), new(2115, 0) })
+            Assert.False(Drawn(faces, gap));
+        foreach (var kept in new Pt[] { new(1000, 115), new(3000, -115), new(1885, 1000), new(2115, -1000) })
+            Assert.True(Drawn(faces, kept));
+    }
+
+    [Fact]
+    public void A_wall_meeting_a_room_drawn_as_polylines_opens_it()
+    {
+        var session = Run("-LAYER Set A-WALL", "RECTANG 0,0 4000,3000", "RECTANG 200,200 3800,2800", "WALL 2000,200 2000,2800");
+        var faces = Curves(session, "A-WALL").ToList();
+        Assert.False(Drawn(faces, new(2000, 200)) || Drawn(faces, new(2000, 2800)));
+        Assert.True(Drawn(faces, new(2000, 0)) && Drawn(faces, new(2000, 3000)) && Drawn(faces, new(1000, 200)));
+    }
+
     [Fact]
     public void A_door_cuts_both_faces_and_swings_to_the_picked_side()
     {

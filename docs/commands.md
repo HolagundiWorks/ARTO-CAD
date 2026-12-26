@@ -40,7 +40,8 @@ dotnet build ArtoCad.slnx
 - Erasing a door or window does not close the wall again: use `U`, or draw the faces.
 - `GRID` takes bay widths as `3000,4500` or `3x4000`, along X and then Y. `COLUMN Grid` puts a column at every crossing of
   the lines on the grid layer; the usual size is 230 x 450 mm.
-- Where one wall meets another, clean the junction with `TRIM`.
+- A wall that ends on another wall, or crosses it, opens the faces where they meet. Draw a corner as one `WALL` run, or
+  square it with `FILLET` (radius 0); two walls drawn separately into a corner are not mitred.
 
 ## Hatch
 
