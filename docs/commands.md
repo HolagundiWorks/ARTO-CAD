@@ -38,7 +38,8 @@ dotnet build ArtoCad.slnx
   depth and angle. Type a value and press Enter. A wall's length can change only when one end is free; where both meet
   other walls, use STRETCH. A door or window keeps its width, which is cut into the wall.
 - `BEAM` draws a beam in plan, as a rectangle of its width between two points, on S-BEAM.
-- The right pane has **Layers**, with eye and padlock toggles, then the blocks in a section for each trade. Vehicles are
+- The right pane has **Layers**, with eye and padlock toggles; the current layer is in bold blue. Doors and windows have their own
+  sections, then the blocks in a section for each trade. Vehicles are
   with the furniture.
 - The bottom bar has Ortho, Snap and its points, line weights and the drawing units.
 - Each pane has a strip with its sections' icons stacked on it. The sections work as tabs, one open at a time. The pane

@@ -20,7 +20,7 @@ internal sealed partial class LayerPanel : UserControl
     public LayerPanel(Session session, Action<string[]> command)
     {
         this.session = session;
-        FontSize = 13;
+        FontSize = TextSizes.Body;
         var add = new Button { Content = Icons.Label("add", "Add layer"), Height = 28 };
         AutomationProperties.SetName(add, "Add layer");
         add.Click += (_, _) => Add();
@@ -43,7 +43,8 @@ internal sealed partial class LayerPanel : UserControl
         var header = Line();
         foreach (var (text, column) in new[] { ("Layer", 0), ("Col", 1), ("On", 2), ("Lock", 3) })
         {
-            var title = new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center };
+            var title = TextSizes.LabelText(text);
+            title.VerticalAlignment = VerticalAlignment.Center;
             Place(header, title, column);
         }
         var foot = new Grid { ColumnSpacing = 4 };
@@ -128,13 +129,23 @@ internal sealed partial class LayerPanel : UserControl
         foreach (var layer in drawing.Layers)
         {
             var line = Line();
-            var pick = new RadioButton
+            // The current layer is the one in bold blue.
+            var current = layer.Name == drawing.CurrentLayer;
+            var pick = new Button
             {
-                Content = layer.Name, GroupName = "layer", IsChecked = layer.Name == drawing.CurrentLayer,
-                MinWidth = 0, MinHeight = 28, Height = 28, Padding = new(4, 0, 0, 0), FontSize = 13,
-                VerticalContentAlignment = VerticalAlignment.Center
+                Content = new TextBlock { Text = layer.Name, TextTrimming = TextTrimming.CharacterEllipsis },
+                MinWidth = 0, Height = 28, Padding = new(4, 0, 0, 0), FontSize = TextSizes.Body,
+                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
+                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new(0)
             };
-            Named(pick, $"Make {layer.Name} current");
+            if (current)
+            {
+                var label = (TextBlock)pick.Content;
+                label.FontWeight = Microsoft.UI.Text.FontWeights.Bold;
+                label.Foreground = (Brush)Microsoft.UI.Xaml.Application.Current.Resources["EstiInteractiveText"];
+            }
+            AutomationProperties.SetName(pick, current ? $"{layer.Name}, current layer" : $"Make {layer.Name} current");
+            ToolTipService.SetToolTip(pick, current ? $"{layer.Name} is the current layer" : $"Make {layer.Name} current");
             pick.Click += (_, _) => session.Change(d =>
             {
                 d.CurrentLayer = layer.Name;

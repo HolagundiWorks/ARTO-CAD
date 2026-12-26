@@ -386,7 +386,7 @@ internal sealed partial class MainWindow : Window
         {
             var box = new ContentDialog
             {
-                Title = title, PrimaryButtonText = primary, SecondaryButtonText = secondary ?? "", CloseButtonText = "Cancel",
+                Title = TextSizes.TitleText(title), PrimaryButtonText = primary, SecondaryButtonText = secondary ?? "", CloseButtonText = "Cancel",
                 DefaultButton = ContentDialogButton.Close, XamlRoot = root.XamlRoot, RequestedTheme = ElementTheme.Light,
                 Content = new ScrollViewer
                 {

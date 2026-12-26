@@ -94,7 +94,8 @@ internal sealed partial class MainWindow
             steps[^1].Page.Children.Add(Row("Logo", block));
             await Preview();
 
-            var heading = new TextBlock { FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            var heading = TextSizes.SectionText("");
+            heading.VerticalAlignment = VerticalAlignment.Center;
             var previous = new Button { Content = "Previous" };
             var next = new Button { Content = "Next" };
             var move = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
@@ -125,10 +126,10 @@ internal sealed partial class MainWindow
             content.Children.Add(pages);
             var window = new ContentDialog
             {
-                Title = "Project details", PrimaryButtonText = editing ? "Save" : "Edit",
+                Title = TextSizes.TitleText("Project details"), PrimaryButtonText = editing ? "Save" : "Edit",
                 CloseButtonText = editing ? "Cancel" : "Close", DefaultButton = ContentDialogButton.Primary,
                 XamlRoot = root.XamlRoot, RequestedTheme = ElementTheme.Light,
-                Content = new ScrollViewer { Content = content, FontSize = 13 }
+                Content = new ScrollViewer { Content = content, FontSize = TextSizes.Body }
             };
             window.PrimaryButtonClick += (_, args) =>
             {

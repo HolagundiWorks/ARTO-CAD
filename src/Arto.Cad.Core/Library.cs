@@ -14,7 +14,8 @@ public static class Library
     {
         ["FURN"] = ("Furniture", "A-FURN"), ["INTR"] = ("Interior", "A-FURN"), ["PLMB"] = ("Plumbing", "P-FIXT"),
         ["ELEC"] = ("Electrical", "E-LITE"), ["HVAC"] = ("Air conditioning and ventilation", "M-HVAC"),
-        ["VEHC"] = ("Vehicles", "A-FURN"), ["LAND"] = ("Landscape", "L-SITE")
+        ["VEHC"] = ("Vehicles", "A-FURN"), ["LAND"] = ("Landscape", "L-SITE"),
+        ["DOOR"] = ("Doors", "A-DOOR"), ["WIND"] = ("Windows", "A-GLAZ")
     };
 
     public static string Group(string name) => name.Split('-')[0];

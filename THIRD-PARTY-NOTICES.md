@@ -15,6 +15,8 @@ Exact versions, including transitive packages, are in each project's `packages.l
 
 ## Symbol library
 
-The symbols in `src/Arto.Cad.Core/Library` are CC0 1.0 models from the Innerscene Drawing Library, except the vehicle
-(`VEHC-`) and landscape (`LAND-`) symbols, which were drawn for ARTO CAD and are under its licence.
+The symbols in `src/Arto.Cad.Core/Library` are CC0 1.0. The doors (`DOOR-`), windows (`WIND-`) and the bathroom fixtures
+named in inches or `US` come from dxfBlocks (https://github.com/GSStnb/dxfBlocks); the others are models from the
+Innerscene Drawing Library, except the vehicle (`VEHC-`) and landscape (`LAND-`) symbols, which were drawn for ARTO CAD
+and are under its licence.
 [ATTRIBUTION.md](ATTRIBUTION.md) lists each third-party file and its source.

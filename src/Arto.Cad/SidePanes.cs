@@ -23,9 +23,15 @@ internal static partial class Pane
 
     public static Expander Section(string icon, string title, UIElement content, bool open)
     {
+        var header = Icons.Label(icon, title);
+        foreach (var text in header.Children.OfType<TextBlock>())
+        {
+            text.FontSize = TextSizes.Section;
+            text.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+        }
         var section = new Expander
         {
-            Header = Icons.Label(icon, title), Content = content, IsExpanded = open,
+            Header = header, Content = content, IsExpanded = open,
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch
         };
         AutomationProperties.SetName(section, title);
@@ -79,7 +85,7 @@ internal sealed partial class LeftPane : UserControl
     public LeftPane(Session session, Action<string[]> command)
     {
         this.session = session;
-        FontSize = 13;
+        FontSize = TextSizes.Body;
         // In the order of HatchEntity.Patterns.
         var hatches = new (string Icon, string Text)[]
         {
@@ -119,9 +125,9 @@ internal sealed partial class LeftPane : UserControl
         shown = state;
         update.Clear();
         properties.Children.Clear();
-        properties.Children.Add(new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap });
+        properties.Children.Add(new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         if (items.Count == 0)
-            properties.Children.Add(new TextBlock { Text = "Pick an object to see and change its sizes.", TextWrapping = TextWrapping.Wrap });
+            properties.Children.Add(TextSizes.LabelText("Pick an object to see and change its sizes."));
         foreach (var item in items) properties.Children.Add(Row(item));
     }
 
@@ -201,13 +207,14 @@ internal sealed partial class RightPane : UserControl
 
     public RightPane(Session session, Action<string[]> command)
     {
-        FontSize = 13;
+        FontSize = TextSizes.Body;
         layers = new(session, command);
         var stack = new StackPanel { Spacing = 4, Padding = new(4) };
         sections.Add(new("layers", "Layers", Pane.Section("layers", "Layers", layers, true)));
         // Vehicles sit with the furniture.
         foreach (var (icon, title, groups) in new (string, string, string[])[]
         {
+            ("door", "Doors", ["DOOR"]), ("window", "Windows", ["WIND"]),
             ("electrical", "Electrical", ["ELEC"]), ("plumbing", "Plumbing", ["PLMB"]),
             ("furniture", "Furniture and vehicles", ["FURN", "VEHC"]), ("landscape", "Landscape", ["LAND"]),
             ("air", "Air conditioning", ["HVAC"]), ("interior", "Interior", ["INTR"])
@@ -221,7 +228,7 @@ internal sealed partial class RightPane : UserControl
                 if (!section.IsExpanded || list.Children.Count > 0) return;
                 foreach (var group in groups)
                 {
-                    if (groups.Length > 1) list.Children.Add(new TextBlock { Text = Library.Groups[group].Title, Margin = new(0, 4, 0, 4) });
+                    if (groups.Length > 1) list.Children.Add(new TextBlock { Text = Library.Groups[group].Title, Margin = new(0, 4, 0, 4), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
                     list.Children.Add(Symbols(Library.Names.Where(n => Library.Group(n) == group), command));
                 }
             });

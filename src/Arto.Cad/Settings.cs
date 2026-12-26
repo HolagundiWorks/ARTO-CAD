@@ -20,7 +20,7 @@ internal sealed partial class Settings : UserControl
     public Settings(Session session, Action changed)
     {
         this.session = session;
-        FontSize = 13;
+        FontSize = TextSizes.Body;
         ortho.Click += (_, _) => { session.Ortho = ortho.IsChecked == true; changed(); };
         snap.Click += (_, _) => { session.OSnap = snap.IsChecked == true; changed(); };
         weights.Click += (_, _) => { session.ShowWeights = weights.IsChecked == true; changed(); };
