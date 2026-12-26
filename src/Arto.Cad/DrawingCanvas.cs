@@ -162,7 +162,8 @@ internal sealed partial class DrawingCanvas : UserControl
             try { if (inside && prompt?.Preview is { } show) preview = show(cursor).ToList(); }
             // A preview of an impossible shape shows nothing.
             catch (Exception exception) when (exception is InvalidOperationException or ArgumentException) { }
-            Renderer.Draw(canvas, session.Drawing, view, font, session.Selection, preview);
+            Renderer.Draw(canvas, session.Drawing, view, font, session.Selection, preview,
+                RenderStyle.Screen with { Weights = session.ShowWeights });
 
             using var paint = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1, Color = Renderer.Color(7) };
             SKPoint Screen(Pt p)

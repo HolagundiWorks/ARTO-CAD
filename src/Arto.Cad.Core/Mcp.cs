@@ -29,7 +29,7 @@ public sealed class Mcp(Func<Session> session, SkiaSharp.SKTypeface? font = null
           DIMLINEAR 0,0 6000,0 3000,-600
           HATCH BRICK 75 3000,2000   (pattern, spacing, a point inside a closed region)
           HATCH CONCRETE 100 Select #12
-          -LAYER is not needed in a script: LAYER Set, New, ON, OFF, Color, Ltype, LOck, Unlock.
+          -LAYER is not needed in a script: LAYER Set, New, ON, OFF, Color, Ltype, LWeight, LOck, Unlock.
           ROOMTAG #12 Bedroom
           TAKEOFF Length Brickwork 3000 230 #12     (height, thickness in drawing units)
           TAKEOFF Count Doors #30,#31  (Count has no sizes to skip)
@@ -119,7 +119,7 @@ public sealed class Mcp(Func<Session> session, SkiaSharp.SKTypeface? font = null
                 return Content(JsonSerializer.Serialize(new
                 {
                     units = drawing.Units, textHeight = drawing.TextHeight, currentLayer = drawing.CurrentLayer,
-                    layers = drawing.Layers.Select(l => new { l.Name, l.Color, l.Visible, l.Locked, l.LineType, objects = drawing.Entities.Count(e => e.Layer == l.Name) }),
+                    layers = drawing.Layers.Select(l => new { l.Name, l.Color, l.Visible, l.Locked, l.LineType, lineWeightMm = l.Weight, objects = drawing.Entities.Count(e => e.Layer == l.Name) }),
                     blocks = drawing.Blocks.Keys.Where(n => !n.StartsWith('*')),
                     objects = drawing.Entities.Count,
                     extents = points.Count == 0 ? null : new[] { points.Min(p => p.X), points.Min(p => p.Y), points.Max(p => p.X), points.Max(p => p.Y) },

@@ -3,7 +3,7 @@ using SkiaSharp;
 namespace Arto.Cad;
 
 /// <summary>How the model is painted: on the dark screen, or on a sheet with real line widths.</summary>
-public sealed record RenderStyle(bool Paper, bool Monochrome)
+public sealed record RenderStyle(bool Paper, bool Monochrome, bool Weights = false)
 {
     public static readonly RenderStyle Screen = new(false, false);
     public static readonly RenderStyle Mono = new(true, true);
@@ -13,9 +13,16 @@ public sealed record RenderStyle(bool Paper, bool Monochrome)
         // White on the screen is black on paper.
         : Monochrome || layer.Color == 7 || layer.Color >= 254 ? SKColors.Black : Renderer.Color(layer.Color);
 
-    /// <summary>Line width: one pixel on screen; on paper walls and columns are heavy, hatching fine.</summary>
-    public float Width(Entity entity) => !Paper ? 1
-        : (entity is HatchEntity ? 0.13f : entity.Layer is "A-WALL" or "A-COLS" ? 0.5f : 0.25f) * 72 / 25.4f;
+    /// <summary>
+    /// Line width. On paper, the layer's weight, or else walls and columns heavy and hatching fine. The screen shows one
+    /// pixel unless weights are turned on.
+    /// </summary>
+    public float Width(Entity entity, Layer layer)
+    {
+        var mm = layer.Weight > 0 ? (float)layer.Weight
+            : entity is HatchEntity ? 0.13f : entity.Layer is "A-WALL" or "A-COLS" ? 0.5f : 0.25f;
+        return Paper ? mm * 72 / 25.4f : Weights ? Math.Max(1, mm * 96 / 25.4f) : 1;
+    }
 }
 
 /// <summary>
@@ -63,7 +70,7 @@ public static class Renderer
             var color = style.Ink(layer);
             if (layer.Locked && !style.Paper) color = color.WithAlpha(0x77);
             line.Color = ghost ? color.WithAlpha(0x99) : color;
-            line.StrokeWidth = selected ? 2.5f : style.Width(entity);
+            line.StrokeWidth = selected ? 2.5f : style.Width(entity, layer);
             line.PathEffect = selected || ghost ? dash : Dashes(layer.LineType);
             fill.Color = line.Color;
             switch (entity)

@@ -55,6 +55,7 @@ public sealed partial class Session
     public Pt Cursor { get; set; }
     public bool Ortho { get; set; }
     public bool OSnap { get; set; } = true;
+    public bool ShowWeights { get; set; }
     public event Action? Updated;
     /// <summary>File and view commands the window carries out: NEW, OPEN, SAVE, SAVEAS, EXPORT, ZOOM, AGENT, HISTORY.</summary>
     public event Action<string, string>? HostRequested;

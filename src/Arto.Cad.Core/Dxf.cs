@@ -63,6 +63,8 @@ public static class Dxf
         {
             Pair(0, "LAYER"); Pair(2, layer.Name); Pair(70, layer.Locked ? 4 : 0);
             Pair(62, layer.Visible ? layer.Color : -layer.Color); Pair(6, layer.LineType);
+            // R12 has no line weight of its own, so it travels as extended data.
+            if (layer.Weight > 0) { Pair(1001, App); Pair(1000, string.Create(Invariant, $"LINEWEIGHT|{layer.Weight:R}")); }
         }
         Pair(0, "ENDTAB");
         Table("STYLE", 1);
@@ -238,7 +240,10 @@ public static class Dxf
             if (section == "TABLES" && record.Kind == "LAYER")
             {
                 var color = (int)record.Number(62, 7);
-                drawing.SetLayer(new(Unescape(record.Text(2)), Math.Clamp(Math.Abs(color), 1, 255), color >= 0, ((int)record.Number(70) & 4) != 0, LineTypes.Known(record.Text(6).Trim())));
+                // Later DXF forms give the weight in hundredths of a millimetre.
+                var weight = record.Text(1000).Split('|') is ["LINEWEIGHT", var own] ? Parse(own) : record.Number(370) / 100;
+                drawing.SetLayer(new(Unescape(record.Text(2)), Math.Clamp(Math.Abs(color), 1, 255), color >= 0, ((int)record.Number(70) & 4) != 0,
+                    LineTypes.Known(record.Text(6).Trim()), LineWeights.Known(weight)));
                 continue;
             }
             if (section is not ("BLOCKS" or "ENTITIES")) continue;

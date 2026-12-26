@@ -6,3 +6,4 @@
 - A copy of unsaved work is kept every 30 seconds, and `RECOVER` opens it after a crash.
 - Each save keeps a dated backup of the earlier version.
 - Layers have line types (dashed, hidden, centre, phantom, dot), with `LTSCALE`.
+- Layers have line weights, used in plots and on screen with `LWDISPLAY`. The layer panel sets line type and weight.

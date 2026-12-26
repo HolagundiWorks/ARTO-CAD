@@ -24,7 +24,7 @@ dotnet build ArtoCad.slnx
 | Change | ERASE `E`, MOVE `M`, COPY `CO`, ROTATE `RO`, SCALE `SC`, MIRROR `MI`, OFFSET `O`, TRIM `TR`, EXTEND `EX`, FILLET `F`, CHAMFER `CHA`, STRETCH `S`, ARRAY `AR`, JOIN `J`, EXPLODE `X`, MATCHPROP `MA` |
 | Blocks | BLOCK `B`, INSERT `I` |
 | Measure | DIMLINEAR `DLI`, DIMALIGNED `DAL`, DIST `DI`, AREA `AA`, ROOMTAG `RT`, TAKEOFF `TO` |
-| Layers | LAYER `LA`, -LAYER, LTSCALE, LAYISO, LAYUNISO, LAYOFF, LAYON, CHLAYER |
+| Layers | LAYER `LA`, -LAYER, LTSCALE, LWDISPLAY `LWT`, LAYISO, LAYUNISO, LAYOFF, LAYON, CHLAYER |
 | Other | UNITS `UN`, TEXTSIZE, U, REDO, ZOOM `Z`, PLOT, NEW, OPEN, SAVE, SAVEAS, IMPORT, RECOVER, AGENT `AI` |
 
 ## Hatch
@@ -47,6 +47,8 @@ reads.
   DWG is saved as DXF.
 - Layers can be CONTINUOUS, DASHED, HIDDEN, CENTER, PHANTOM or DOT: `-LAYER Ltype name type`. `LTSCALE` makes the dashes
   longer or shorter.
+- Give a layer a line weight with `-LAYER LWeight name 0.5`; without one, walls and columns plot heavy and the rest thin.
+  `LWDISPLAY` shows weights on screen. The colour button in the layer panel also sets line type and weight.
 - **Plot** makes a PDF at a chosen paper size and scale, in black or colour. Print the PDF to get paper.
 
 ## AI

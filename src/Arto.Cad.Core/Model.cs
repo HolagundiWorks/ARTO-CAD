@@ -24,7 +24,19 @@ public static class LineTypes
     public static string Known(string name) => Patterns.Keys.FirstOrDefault(k => k.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? Continuous;
 }
 
-public sealed record Layer(string Name, int Color, bool Visible = true, bool Locked = false, string LineType = LineTypes.Continuous);
+/// <summary>Plotted line widths in millimetres: the standard set CAD programs offer.</summary>
+public static class LineWeights
+{
+    public static readonly double[] Standard =
+        [0.05, 0.09, 0.13, 0.15, 0.18, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50, 0.53, 0.60, 0.70, 0.80, 0.90, 1.00, 1.06, 1.20, 1.40, 1.58, 2.00, 2.11];
+
+    /// <summary>The standard width nearest to the one asked for. Zero is the default.</summary>
+    public static double Known(double mm) => double.IsFinite(mm) && mm > 0 ? Standard.MinBy(w => Math.Abs(w - mm)) : 0;
+}
+
+/// <param name="Weight">Line width in millimetres; zero for the usual width of that layer.</param>
+public sealed record Layer(string Name, int Color, bool Visible = true, bool Locked = false, string LineType = LineTypes.Continuous,
+    double Weight = 0);
 
 public abstract record Entity
 {

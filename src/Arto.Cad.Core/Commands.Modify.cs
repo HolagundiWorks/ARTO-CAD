@@ -354,14 +354,14 @@ public static partial class Commands
         while (true)
         {
             var option = new Prompt(Ask.Word, $"Layer option (current {s.Drawing.CurrentLayer})",
-                "Set", "New", "ON", "OFF", "Color", "Ltype", "LOck", "Unlock", "?");
+                "Set", "New", "ON", "OFF", "Color", "Ltype", "LWeight", "LOck", "Unlock", "?");
             yield return option;
             if (option.Entered) yield break;
             if (option.Keyword == "?")
             {
                 foreach (var layer in s.Drawing.Layers)
                     s.Say($"{(layer.Name == s.Drawing.CurrentLayer ? "*" : " ")} {layer.Name}  color {layer.Color}" +
-                        $"{(layer.Visible ? "" : "  off")}{(layer.Locked ? "  locked" : "")}{(layer.LineType == LineTypes.Continuous ? "" : $"  {layer.LineType}")}  ({s.Drawing.Entities.Count(e => e.Layer == layer.Name)} objects)");
+                        $"{(layer.Visible ? "" : "  off")}{(layer.Locked ? "  locked" : "")}{(layer.LineType == LineTypes.Continuous ? "" : $"  {layer.LineType}")}{(layer.Weight > 0 ? FormattableString.Invariant($"  {layer.Weight:0.00} mm") : "")}  ({s.Drawing.Entities.Count(e => e.Layer == layer.Name)} objects)");
                 s.Request("HISTORY", "show");
                 continue;
             }
@@ -395,6 +395,13 @@ public static partial class Commands
                     yield return type;
                     if (type.Entered) break;
                     s.Drawing.SetLayer(existing with { LineType = LineTypes.Known(type.Keyword) });
+                    break;
+                case "LWeight":
+                    var weight = new Prompt(Ask.Distance, "Line weight in mm", "Default");
+                    yield return weight;
+                    if (weight.Entered) break;
+                    if (weight.Keyword != "Default" && weight.Value is < 0 or > 2.11) throw new ArgumentException("Use a line weight from 0 to 2.11 mm.");
+                    s.Drawing.SetLayer(existing with { Weight = weight.Keyword == "Default" ? 0 : LineWeights.Known(weight.Value) });
                     break;
                 case "Color":
                     var color = new Prompt(Ask.Distance, "Colour number (1-255)");

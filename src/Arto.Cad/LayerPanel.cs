@@ -139,7 +139,7 @@ internal sealed partial class LayerPanel : UserControl
                     Stroke = (Brush)Microsoft.UI.Xaml.Application.Current.Resources["TextFillColorPrimaryBrush"], StrokeThickness = 1
                 }
             };
-            Named(swatch, $"Colour of {layer.Name}");
+            Named(swatch, $"Colour, line type and weight of {layer.Name}");
             var menu = new MenuFlyout();
             foreach (var (index, colour) in Colours)
             {
@@ -147,6 +147,24 @@ internal sealed partial class LayerPanel : UserControl
                 item.Click += (_, _) => session.Change(d => d.SetLayer(d.LayerOf(layer.Name) with { Color = index }));
                 menu.Items.Add(item);
             }
+            var types = new MenuFlyoutSubItem { Text = "Line type" };
+            foreach (var type in LineTypes.Patterns.Keys.Prepend(LineTypes.Continuous))
+            {
+                var item = new ToggleMenuFlyoutItem { Text = type, IsChecked = layer.LineType == type };
+                item.Click += (_, _) => session.Change(d => d.SetLayer(d.LayerOf(layer.Name) with { LineType = type }));
+                types.Items.Add(item);
+            }
+            var weights = new MenuFlyoutSubItem { Text = "Line weight" };
+            foreach (var weight in LineWeights.Standard.Prepend(0))
+            {
+                var label = weight == 0 ? "Default" : FormattableString.Invariant($"{weight:0.00} mm");
+                var item = new ToggleMenuFlyoutItem { Text = label, IsChecked = layer.Weight == weight };
+                item.Click += (_, _) => session.Change(d => d.SetLayer(d.LayerOf(layer.Name) with { Weight = weight }));
+                weights.Items.Add(item);
+            }
+            menu.Items.Add(new MenuFlyoutSeparator());
+            menu.Items.Add(types);
+            menu.Items.Add(weights);
             swatch.Flyout = menu;
             Place(line, swatch, 1);
             var on = new CheckBox { IsChecked = layer.Visible, MinWidth = 0 };
