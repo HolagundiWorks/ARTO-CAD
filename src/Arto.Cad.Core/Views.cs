@@ -80,7 +80,12 @@ public static class Disciplines
     public static void Open(Drawing drawing, DisciplineTab tab)
     {
         drawing.Tab = tab.Name;
-        if (tab.Layer.Length == 0) return;
+        if (tab.Layer.Length == 0)
+        {
+            // The sketch layer is left behind with its tab, or the next line drawn would be a sketch.
+            if (Sketch(drawing.CurrentLayer)) drawing.CurrentLayer = "0";
+            return;
+        }
         // Looking at a tab is not a change to be saved.
         foreach (var name in Own[tab.Name])
             if (drawing.Layers.All(l => !l.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))

@@ -51,5 +51,7 @@ public sealed class VersionsTests : IDisposable
         Assert.All(drawing.Entities, e => Assert.True(drawing.Visible(e)));
         drawing.Tab = "Working";
         Assert.All(drawing.Entities, e => Assert.False(drawing.Visible(e)));
+        Assert.True(session.Script(["TAB All"]).Ok);
+        Assert.False(Disciplines.Sketch(drawing.CurrentLayer));
     }
 }
