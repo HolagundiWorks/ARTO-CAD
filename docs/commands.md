@@ -276,3 +276,5 @@ selector at the bottom (or `UNITS`) sets what a typed number means: with `ft` ch
 what is already drawn.
 
 `AUTODIM` (`ADIM`) adds dimension chains outside the walls of the current floor: openings, walls, then overall.
+
+`SHEETS` opens [ARTO Sheets](sheets.md) on the folder of the saved drawing.

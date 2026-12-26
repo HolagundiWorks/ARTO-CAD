@@ -117,6 +117,7 @@ public sealed class SharedSync(string file)
 {
     private static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true };
     private static readonly string[] Sets = ["wall", "type", "spec"];
+    private static readonly string[] Shared = ["project", "level", "height", "wall", "type", "spec"];
     private Dictionary<string, string> agreed = new(StringComparer.Ordinal);
     private bool met;
 
@@ -184,7 +185,8 @@ public sealed class SharedSync(string file)
         // Taken for writing at once, so that nothing changes between reading and writing.
         using var transaction = db.BeginTransaction(deferred: false);
         var rows = SharedDatabase.Read(db, transaction);
-        var theirs = rows.Where(r => Section(r.Key) != "takeoff").ToDictionary(r => r.Key, r => Canonical(r.Key, r.Value), StringComparer.Ordinal);
+        // Sheets, issues and anything a newer app adds are left exactly as they are.
+        var theirs = rows.Where(r => Shared.Contains(Section(r.Key))).ToDictionary(r => r.Key, r => Canonical(r.Key, r.Value), StringComparer.Ordinal);
         var mine = Rows(drawing);
         // On first meeting the database's lists of types and specifications are taken whole, not added to.
         if (!met)

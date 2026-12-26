@@ -3,7 +3,7 @@ using SkiaSharp;
 namespace Arto.Cad;
 
 /// <summary>The title plate: a ruled column down the right of a plotted sheet.</summary>
-internal static class TitleBlock
+public static class TitleBlock
 {
     private const float Mm = 72 / 25.4f;
 
@@ -120,7 +120,7 @@ internal static class TitleBlock
     }
 
     /// <summary>Breaks text at spaces to fit a width; a word longer than the line is broken where it fills it.</summary>
-    private static IEnumerable<string> Wrap(string text, SKFont font, float width)
+    public static IEnumerable<string> Wrap(string text, SKFont font, float width)
     {
         var line = "";
         foreach (var word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))

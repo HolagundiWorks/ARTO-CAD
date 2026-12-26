@@ -146,6 +146,12 @@
           "SkiaSharp": "[4.150.1, )"
         }
       },
+      "arto.sheets.core": {
+        "type": "Project",
+        "dependencies": {
+          "Arto.Cad.Core": "[0.1.0, )"
+        }
+      },
       "ACadSharp": {
         "type": "CentralTransitive",
         "requested": "[3.8.67, )",
