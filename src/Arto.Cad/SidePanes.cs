@@ -284,8 +284,8 @@ internal sealed partial class RightPane : UserControl
             {
                 var offered = groups.Any(g => Disciplines.Offers(session.Drawing.Tab, g));
                 // The layers take the place of an open section that goes.
-                if (!offered && section.IsExpanded) { section.IsExpanded = false; sections[0].Body.IsExpanded = true; }
-                section.Visibility = offered ? Visibility.Visible : Visibility.Collapsed;
+                if (!offered && section.IsExpanded) { sections[0].Body.IsExpanded = true; section.IsExpanded = false; }
+                section.IsEnabled = offered;
                 list.Children.Clear();
                 Fill();
             });

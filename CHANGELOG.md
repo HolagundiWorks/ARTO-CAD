@@ -49,3 +49,4 @@
 - Buttons, tabs and section headings in use are bold and blue with no blue fill; Trace is in the bottom bar.
 - The Layers tab sets current, visibility and lock; Edit layers opens a window for name, colour, line type, weight, adding and deleting.
 - Annotation symbols have pictures, are placed by picking points alone, and their text is changed in Properties.
+- A side pane shows only the section chosen on its strip.

@@ -42,15 +42,27 @@ internal sealed partial class AutoPane : UserControl
             ToolTipService.SetToolTip(button, section.Title);
             // A press on the open tab leaves it open.
             button.Click += (_, _) => { button.IsChecked = true; Open(section); };
+            // Only the section in use is in the pane; the strip is the way to the others.
+            void Show() => section.Body.Visibility = section.Body.IsExpanded ? Visibility.Visible : Visibility.Collapsed;
             section.Body.RegisterPropertyChangedCallback(Expander.IsExpandedProperty, (_, _) =>
             {
                 button.IsChecked = section.Body.IsExpanded;
-                if (!section.Body.IsExpanded) return;
-                foreach (var other in sections)
-                    if (other != section) other.Body.IsExpanded = false;
+                Show();
+                if (section.Body.IsExpanded)
+                {
+                    foreach (var other in sections)
+                        if (other != section) other.Body.IsExpanded = false;
+                }
+                // A press on its heading does not empty the pane.
+                else DispatcherQueue.TryEnqueue(() =>
+                {
+                    if (section.Body.IsEnabled && sections.All(x => !x.Body.IsExpanded)) section.Body.IsExpanded = true;
+                });
             });
-            // A section that is hidden has no tab.
-            section.Body.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => button.Visibility = section.Body.Visibility);
+            Show();
+            // A section that is not on offer has no tab.
+            section.Body.RegisterPropertyChangedCallback(Control.IsEnabledProperty, (_, _) =>
+                button.Visibility = section.Body.IsEnabled ? Visibility.Visible : Visibility.Collapsed);
             strip.Children.Add(button);
         }
         // The strip floats just inside the drawing's side.
