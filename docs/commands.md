@@ -28,7 +28,7 @@ dotnet build ArtoCad.slnx
 | Change | ERASE `E`, MOVE `M`, COPY `CO`, ROTATE `RO`, SCALE `SC`, MIRROR `MI`, OFFSET `O`, TRIM `TR`, EXTEND `EX`, FILLET `F`, CHAMFER `CHA`, STRETCH `S`, ARRAY `AR`, JOIN `J`, EXPLODE `X`, MATCHPROP `MA` |
 | Blocks | BLOCK `B`, INSERT `I` |
 | Notes | LEADER `LE` |
-| Measure | DIMLINEAR `DLI`, DIMALIGNED `DAL`, DIMRADIUS `DRA`, DIMDIAMETER `DDI`, DIMANGULAR `DAN`, DIST `DI`, AREA `AA`, ROOMTAG `RT`, TAKEOFF `TO` |
+| Measure | DIMLINEAR `DLI`, DIMALIGNED `DAL`, DIMRADIUS `DRA`, DIMDIAMETER `DDI`, DIMANGULAR `DAN`, DIST `DI`, AREA `AA`, ROOMTAG `RT`, ROOMDIM `RDIM`, TAKEOFF `TO` |
 | Layers | LAYER `LA`, LAYMAP, -LAYER, LTSCALE, LWDISPLAY `LWT`, LAYISO, LAYUNISO, LAYOFF, LAYON, CHLAYER |
 | Other | UNITS `UN`, TEXTSIZE, U, REDO, ZOOM `Z`, PLOT, NEW, OPEN, SAVE, SAVEAS, IMPORT, RECOVER, AGENT `AI` |
 
@@ -223,7 +223,7 @@ what was copied at the point picked, and works between ARTO Draft windows.
 ## More drafting commands
 
 `POLYGON`, `SPLINE` (a smooth curve kept as a fine polyline), `DONUT`, `REVCLOUD`, `BREAK`, `LENGTHEN`, `ALIGN`,
-`PEDIT`, `DIVIDE` (marks across the object), `GROUP` and `UNGROUP`, `QSELECT`, `FIND` (and replace), `PURGE`,
+`PEDIT`, `DIVIDE` (marks across the object), `GROUP` and `UNGROUP`, `QSELECT`, `FIND` (and replace), `PURGE`, `OVERKILL` `OV`, `WIPEOUT` `WO`,
 `DIMCONTINUE`, `DIMBASELINE`, `DIMSTYLE` (tick, arrow or dot ends and text height, for all dimensions), and `BEDIT`
 with `BCLOSE` to change a block's own objects.
 

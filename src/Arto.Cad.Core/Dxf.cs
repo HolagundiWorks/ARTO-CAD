@@ -139,6 +139,13 @@ public static partial class Dxf
                     Pair(0, "INSERT"); Pair(8, insert.Layer); Pair(2, insert.Block); Point(insert.At);
                     Pair(41, insert.ScaleX); Pair(42, insert.ScaleY); Pair(50, Degrees(insert.Rotation));
                     break;
+                case WipeoutEntity wipe:
+                    // R12 has no wipeout: other programs see its outline.
+                    Pair(0, "POLYLINE"); Pair(8, wipe.Layer); Pair(66, 1); Point(default); Pair(70, 1);
+                    Data(wipe);
+                    foreach (var corner in wipe.Outline) { Pair(0, "VERTEX"); Pair(8, wipe.Layer); Point(corner); }
+                    Pair(0, "SEQEND"); Pair(8, wipe.Layer);
+                    return;
                 case IComposite composite:
                     // Kept whole in blocks as well as on the drawing.
                     if (standing.TryGetValue(entity, out var stand)) { Pair(0, "INSERT"); Pair(8, entity.Layer); Pair(2, stand); Point(default); break; }
@@ -190,6 +197,11 @@ public static partial class Dxf
                 lines.Add("RFLOOR|" + room.FloorFinish);
                 lines.Add("RWALL|" + room.WallFinish);
                 lines.Add("RCEIL|" + room.CeilingFinish);
+            }
+            if (entity is WipeoutEntity blank)
+            {
+                lines.Add("WIPEOUT");
+                lines.AddRange(blank.Outline.Select(p => string.Create(Invariant, $"P|{p.X:R}|{p.Y:R}")));
             }
             if (entity is ElementEntity part)
             {
@@ -424,6 +436,10 @@ public static partial class Dxf
             {
                 if (Points() is { Length: > 1 } shape)
                     entity = new ElementEntity(element[1], shape, Parse(element[2]), Parse(element[3])) { Angle = Parse(element[4]), Note = Value("NOTE") };
+            }
+            else if (own.Contains("WIPEOUT"))
+            {
+                if (Points() is { Length: > 2 } blank) entity = new WipeoutEntity(blank);
             }
             else if (wall is not null)
             {

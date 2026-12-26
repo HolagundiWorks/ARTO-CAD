@@ -160,6 +160,15 @@ public static class Renderer
                         canvas.DrawPath(edge, line);
                     }
                     break;
+                case WipeoutEntity wipe:
+                    using (var blank = Path(wipe.Outline, true))
+                    {
+                        fill.Color = Background;
+                        canvas.DrawPath(blank, fill);
+                        // The frame is for working, and is not plotted.
+                        if (!style.Paper) canvas.DrawPath(blank, line);
+                    }
+                    break;
                 // After the hatch, which is painted in its own way.
                 case IComposite composite:
                     foreach (var part in composite.Parts(drawing).ToList()) Draw(part with { Layer = entity.Layer }, selected, ghost);

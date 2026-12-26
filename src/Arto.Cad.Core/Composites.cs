@@ -252,3 +252,12 @@ public sealed record MTextEntity(Pt At, double Height, double Rotation, double W
     public override IEnumerable<(string Kind, Pt Point)> Snaps(Drawing drawing) => [("insert", At)];
     public override string Kind => "MTEXT";
 }
+
+/// <summary>A blank patch that hides whatever was drawn before it.</summary>
+public sealed record WipeoutEntity(IReadOnlyList<Pt> Outline) : Entity
+{
+    public override string Kind => "WIPEOUT";
+    public override IEnumerable<Curve> Curves(Drawing drawing) => Outline.Select((p, i) => (Curve)new Seg(p, Outline[(i + 1) % Outline.Count]));
+    public override Entity Apply(Xf xf) => this with { Outline = Outline.Select(xf.Apply).ToArray() };
+    public override Entity Stretch(Func<Pt, bool> inside, Pt by) => this with { Outline = Outline.Select(p => inside(p) ? p + by : p).ToArray() };
+}

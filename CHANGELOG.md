@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- OVERKILL removes duplicates and overlapping lines, WIPEOUT blanks what is beneath it, and ROOMDIM dimensions a room clear inside.
 - Floor hatches stop at furniture and fixtures, and the MCP link opens a window only when a tool is used.
 - A line starting with / goes to the AI, which also works with only the Claude desktop app installed. LIBRARY ?, PROJECT ? and VISIBILITY ? list their names again, and MCP exports work on an opened drawing.
 - First ARTO CAD repository: the C# app moved out of the ARTO source tree. MynaCAD features will be brought over one at a time.
