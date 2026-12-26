@@ -8,3 +8,8 @@
 - **xunit** (Apache-2.0) and **Microsoft.NET.Test.Sdk** (MIT), for tests only.
 
 Exact versions, including transitive packages, are in each project's `packages.lock.json`.
+
+## Symbol library
+
+The symbols in `src/Arto.Cad.Core/Library` are CC0 1.0 models from the Innerscene Drawing Library. [ATTRIBUTION.md](ATTRIBUTION.md)
+lists each file and its source.
