@@ -41,6 +41,7 @@ internal sealed partial class MainWindow
         Item(file, "Save", () => Command("SAVE"), "Ctrl+S", icon: "save");
         Item(file, "Save as…", () => Command("SAVEAS"), "Ctrl+Shift+S", icon: "save");
         file.Items.Add(new MenuFlyoutSeparator());
+        Item(file, "Project details…", () => Command("PROJECT"), "PJ", icon: "floorplan");
         Item(file, "Plot to PDF…", () => Command("PLOT"), "Ctrl+P", icon: "document--pdf");
         Item(file, "Export takeoff CSV…", () => Command("TAKEOFF", "Export"), icon: "download");
         file.Items.Add(new MenuFlyoutSeparator());

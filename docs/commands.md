@@ -43,7 +43,16 @@ dotnet build ArtoCad.slnx
 - The bottom bar has Ortho, Snap and its points, line weights and the drawing units.
 - Each pane has a strip with its sections' icons stacked on it. The sections work as tabs, one open at a time. The pane
   opens over the drawing while the pointer is on it, or from an icon at that section, and collapses by itself. `LAYER`
-  opens the layers.
+  opens the layers. Selecting an object opens its properties, which stay until the selection is cleared.
+
+## Project details and title plate
+
+- The **Project** tab of the left pane (File, Project details, or `PROJECT`) holds the project, client and site, the
+  drawing's title, number, revision, stage and signatures, and your firm's name, address, contacts and registration.
+- They are saved in the drawing. The firm's details are also kept on this PC and filled into new drawings.
+- When a drawing has any of them, the PDF plot gets a frame and a title plate down the right. Otherwise it has one title
+  line at the foot. A logo is not placed on the plate yet.
+- In a script or from an agent, `PROJECT client.name Asha Rao` sets one field and `PROJECT ?` lists them.
 
 ## Walls, doors and windows
 

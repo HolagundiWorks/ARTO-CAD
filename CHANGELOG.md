@@ -24,3 +24,4 @@
 - The side panes collapse to a strip, open over the drawing on hover and can be pinned open.
 - Each side pane stacks its sections with their icons on a strip; blocks are sections under the layers, and the pins are gone.
 - The sections of a side pane work as tabs, one open at a time, with the open one marked on the strip.
+- Project, client, sheet and firm details are kept with the drawing and plotted as a title plate; the firm's details carry to new drawings. Selecting an object opens its properties.

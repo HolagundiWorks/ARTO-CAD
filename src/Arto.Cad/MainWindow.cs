@@ -22,6 +22,7 @@ internal sealed partial class MainWindow : Window
     private readonly Settings settingsBar;
     private readonly RightPane rightPane;
     private AutoPane leftHost = null!, rightHost = null!;
+    private string selected = "";
     private readonly Grid root = new();
     private readonly TextBlock history = new() { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
     private readonly ScrollViewer historyScroll = new();
@@ -41,6 +42,7 @@ internal sealed partial class MainWindow : Window
     private readonly Recovery recovery = new(Path.Combine(AgentSettings.Folder, "recovery"));
     private long keptVersion;
     private static readonly string SnapFile = Path.Combine(AgentSettings.Folder, "snaps.txt");
+    private static readonly string FirmFile = Path.Combine(AgentSettings.Folder, "firm.txt");
     private IReadOnlyList<string> keptSnaps = [];
 
     public MainWindow(string? open)
@@ -53,6 +55,8 @@ internal sealed partial class MainWindow : Window
         agent = new(mcp, DispatcherQueue);
         plotFont = font;
         leftPane = new(session, Run);
+        leftPane.FirmChanged += KeepFirm;
+        LoadFirm(session.Drawing);
         rightPane = new(session, Run);
         settingsBar = new(session, () => { Refresh(); input.Focus(FocusState.Programmatic); });
         session.Snaps = keptSnaps = SnapModes.Load(SnapFile);
@@ -279,6 +283,25 @@ internal sealed partial class MainWindow : Window
         args.Handled = handled;
     }
 
+    private void LoadFirm(Drawing drawing)
+    {
+        try { Project.LoadFirm(FirmFile, drawing); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            session.Say($"Could not read the firm details. {exception.Message}");
+        }
+    }
+
+    private void KeepFirm()
+    {
+        try { Project.SaveFirm(FirmFile, session.Drawing); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            session.Say($"Could not keep the firm details. {exception.Message}");
+            Refresh();
+        }
+    }
+
     private void KeepSnaps()
     {
         if (ReferenceEquals(session.Snaps, keptSnaps)) return;
@@ -301,11 +324,23 @@ internal sealed partial class MainWindow : Window
         prompt.Text = asking ? "Ask AI:" : session.PromptText;
         input.PlaceholderText = asking ? "Say what to draw or change" : "Command, or a sentence for the AI";
         leftPane.Refresh();
+        ShowProperties();
         settingsBar.Refresh();
         rightPane.Refresh();
         Title = $"{(session.Drawing.Version != savedVersion ? "• " : "")}{(path is null ? "Untitled" : Path.GetFileName(path))} - ARTO CAD";
         Status();
         canvas.Invalidate();
+    }
+
+    /// <summary>Selecting objects opens their properties; they stay while the selection does.</summary>
+    private void ShowProperties()
+    {
+        // Objects picked for a running command are its business, not a selection to look at.
+        var now = session.Busy ? "" : string.Join(',', session.Selection);
+        if (now == selected) return;
+        selected = now;
+        // Not when the pane has been switched off in the View menu.
+        if (leftHost.Visibility == Visibility.Visible) leftHost.Hold(now.Length > 0 ? leftPane.Sections[0] : null);
     }
 
     private void Status()
@@ -325,6 +360,7 @@ internal sealed partial class MainWindow : Window
         if (command == "HISTORY") { expanded = argument == "show" || !expanded; return; }
         if (command == "ZOOM") { canvas.Zoom(argument); return; }
         if (command == "LAYERS") { rightHost.Open(rightPane.Sections[0]); return; }
+        if (command == "PROJECT") { leftHost.Open(leftPane.Sections[^1]); return; }
         // After the command has ended, so that a dialog or picker does not open inside it.
         DispatcherQueue.TryEnqueue(async () =>
         {
@@ -432,7 +468,9 @@ internal sealed partial class MainWindow : Window
     private async Task NewDrawing()
     {
         if (!await Discard()) return;
-        session.Load(Drawing.New());
+        var fresh = Drawing.New();
+        LoadFirm(fresh);
+        session.Load(fresh);
         (path, skipped, savedVersion) = (null, 0, session.Drawing.Version);
         suggested = "Drawing";
         canvas.Fit();

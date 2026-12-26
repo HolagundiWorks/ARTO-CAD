@@ -19,7 +19,7 @@ internal sealed partial class AutoPane : UserControl
     public const double Strip = 32;
     private readonly FrameworkElement body;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer timer;
-    private bool inside;
+    private bool inside, held;
 
     /// <param name="left">On the left of the window, so the strip is the outer edge.</param>
     public AutoPane(FrameworkElement pane, IReadOnlyList<PaneSection> sections, bool left)
@@ -80,9 +80,24 @@ internal sealed partial class AutoPane : UserControl
         DispatcherQueue.TryEnqueue(() => section.Body.StartBringIntoView());
     }
 
+    /// <summary>Opens at a section and stays open until released with null, wherever the pointer is.</summary>
+    public void Hold(PaneSection? section)
+    {
+        if (section is not null)
+        {
+            held = true;
+            Open(section);
+        }
+        else if (held)
+        {
+            held = false;
+            if (!inside) timer.Start();
+        }
+    }
+
     private void Collapse()
     {
-        if (inside || XamlRoot is null) return;
+        if (inside || held || XamlRoot is null) return;
         // It waits while a list it opened is up, a size or name is being typed in it, or the keyboard is working in it.
         if (VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot).Count > 0 || InUse())
         {

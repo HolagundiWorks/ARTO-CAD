@@ -359,6 +359,8 @@ public sealed class Drawing
     public Dictionary<string, Block> Blocks { get; private set; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>The floors, if the drawing has any. All share the layers and the origin.</summary>
     public List<Storey> Levels { get; private set; } = [];
+    /// <summary>What the title plate says, by the keys of <see cref="Project.Fields"/>.</summary>
+    public Dictionary<string, string> Info { get; private set; } = new(StringComparer.Ordinal);
     public string CurrentLevel { get; set; } = "";
     /// <summary>A level shown faded under the current one, or empty.</summary>
     public string TraceLevel { get; set; } = "";
@@ -477,7 +479,7 @@ public sealed class Drawing
     {
         Entities = [.. Entities], Layers = [.. Layers], Blocks = new(Blocks, StringComparer.OrdinalIgnoreCase),
         CurrentLayer = CurrentLayer, Units = Units, TextHeight = TextHeight, LineTypeScale = LineTypeScale, Version = Version, nextId = nextId,
-        Levels = [.. Levels], CurrentLevel = CurrentLevel, TraceLevel = TraceLevel
+        Levels = [.. Levels], CurrentLevel = CurrentLevel, TraceLevel = TraceLevel, Info = new(Info, StringComparer.Ordinal)
     };
 
     public void Restore(Drawing from)
@@ -487,6 +489,7 @@ public sealed class Drawing
         Blocks = new(from.Blocks, StringComparer.OrdinalIgnoreCase);
         (CurrentLayer, Units, TextHeight, LineTypeScale) = (from.CurrentLayer, from.Units, from.TextHeight, from.LineTypeScale);
         Levels = [.. from.Levels];
+        Info = new(from.Info, StringComparer.Ordinal);
         (CurrentLevel, TraceLevel) = (from.CurrentLevel, from.TraceLevel);
         // Ids are never reused, so that an agent's earlier ids cannot come to mean another object.
         nextId = Math.Max(nextId, from.nextId);

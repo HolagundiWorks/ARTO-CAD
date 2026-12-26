@@ -29,8 +29,11 @@ public static class Plot
         var (width, height) = (Math.Max(right - left, 1e-9), Math.Max(top - bottom, 1e-9));
         var landscape = width >= height;
         var page = new SKSize((landscape ? paper.Long : paper.Short) * PointsPerMm, (landscape ? paper.Short : paper.Long) * PointsPerMm);
-        // A strip at the foot holds the title line.
-        var room = new SKRect(Margin, Margin, page.Width - Margin, page.Height - Margin - 6 * PointsPerMm);
+        // With project details there is a title plate down the right; without them, a title line at the foot.
+        var plate = drawing.Info.Count > 0 ? TitleBlock.Width(paper.Short) : 0;
+        var frame = new SKRect(Margin, Margin, page.Width - Margin, page.Height - Margin);
+        var room = plate > 0 ? new SKRect(Margin + 2, Margin + 2, page.Width - Margin - plate - 2, page.Height - Margin - 2)
+            : new SKRect(Margin, Margin, page.Width - Margin, page.Height - Margin - 6 * PointsPerMm);
         var fit = Math.Min(room.Width / width, room.Height / height);
         var scale = settings.Scale > 0 ? drawing.MetresPerUnit * 1000 / settings.Scale * PointsPerMm : fit;
         var used = settings.Scale > 0 ? settings.Scale : drawing.MetresPerUnit * 1000 * PointsPerMm / scale;
@@ -45,7 +48,8 @@ public static class Plot
         using var paint = new SKPaint { IsAntialias = true, Color = SKColors.Black };
         using var face = new SKFont(font ?? SKTypeface.Default, 8);
         var note = settings.Scale > 0 ? $"1:{settings.Scale:0.##}" : $"Fit (about 1:{used:0})";
-        canvas.DrawText($"{title}    {note}    {settings.Paper}    {DateTime.Now:dd MMM yyyy}", page.Width - Margin, page.Height - Margin,
+        if (plate > 0) TitleBlock.Draw(canvas, drawing, frame, plate, font, note, settings.Paper);
+        else canvas.DrawText($"{title}    {note}    {settings.Paper}    {DateTime.Now:dd MMM yyyy}", page.Width - Margin, page.Height - Margin,
             SKTextAlign.Right, face, paint);
         document.EndPage();
         document.Close();

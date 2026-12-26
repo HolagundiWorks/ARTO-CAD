@@ -64,8 +64,13 @@ public static partial class Dxf
             if (layer.Weight > 0) extra.Add(string.Create(Invariant, $"LINEWEIGHT|{layer.Weight:R}"));
             // R12 has nowhere for the list of levels, so the first layer carries it.
             if (layer == layers[0])
+            {
+                // The title plate's words, cut into pieces as extended data strings are short.
+                extra.AddRange(drawing.Info.OrderBy(i => i.Key, StringComparer.Ordinal)
+                    .SelectMany(i => i.Value.Chunk(30).Select(piece => $"INFO|{i.Key}|{new string(piece)}")));
                 extra.AddRange(drawing.Levels.Select(l => string.Create(Invariant,
                     $"LEVEL|{l.Name}|{l.Elevation:R}|{(l.Name == drawing.CurrentLevel ? "C" : l.Name == drawing.TraceLevel ? "T" : "")}")));
+            }
             if (extra.Count > 0) Pair(1001, App);
             foreach (var line in extra) Pair(1000, line);
         }
@@ -294,6 +299,9 @@ public static partial class Dxf
                 // Later DXF forms give the weight in hundredths of a millimetre.
                 var extra = record.Values.Where(v => v.Code == 1000).Select(v => Unescape(v.Value).Split('|')).ToList();
                 var weight = extra.FirstOrDefault(f => f is ["LINEWEIGHT", _]) is [_, var own] ? Parse(own) : record.Number(370) / 100;
+                foreach (var info in extra.Where(f => f is ["INFO", _, _]))
+                    if (Project.Field(info[1]) is { } field)
+                        drawing.Info[field.Key] = drawing.Info.GetValueOrDefault(field.Key, "") + info[2];
                 foreach (var level in extra.Where(f => f is ["LEVEL", _, _, _]))
                 {
                     drawing.Levels.Add(new(level[1], Parse(level[2])));
