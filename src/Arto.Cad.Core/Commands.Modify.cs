@@ -459,6 +459,49 @@ public static partial class Commands
         foreach (var entity in Chosen(s, objects)) s.Drawing.Replace(entity with { Layer = layer.Name });
     }
 
+    private static IEnumerable<Prompt> LayerMapping(Session s)
+    {
+        var option = new Prompt(Ask.Word, "Layer map <Suggest>", "Suggest", "Auto", "Map", "?");
+        yield return option;
+        if (option.Keyword == "?")
+        {
+            s.Say("Standard layers: " + string.Join(", ", LayerMap.Standard.Select(l => l.Name)));
+            s.Request("HISTORY", "show");
+            yield break;
+        }
+        if (option.Keyword == "Map")
+        {
+            var source = new Prompt(Ask.Text, "Layer to move");
+            yield return source;
+            if (source.Entered) yield break;
+            var target = new Prompt(Ask.Text, "Standard layer");
+            yield return target;
+            if (target.Entered) yield break;
+            Apply(new Dictionary<string, string> { [source.Text] = target.Text });
+            yield break;
+        }
+        var foreign = LayerMap.Foreign(s.Drawing);
+        if (foreign.Count == 0) { s.Say("Every object is on a standard layer."); yield break; }
+        var map = foreign.Where(f => f.Suggested is not null).ToDictionary(f => f.Name, f => f.Suggested!);
+        if (option.Keyword != "Auto")
+        {
+            foreach (var (name, count, suggested) in foreign) s.Say($"{name} ({count}) → {suggested ?? "no suggestion"}");
+            s.Request("HISTORY", "show");
+            if (map.Count == 0) yield break;
+            var confirm = new Prompt(Ask.Word, "Apply these suggestions? <No>", "Yes", "No");
+            yield return confirm;
+            if (confirm.Keyword != "Yes") yield break;
+        }
+        if (map.Count == 0) { s.Say("No layer name suggests a standard one. Use LAYMAP Map."); yield break; }
+        Apply(map);
+
+        void Apply(IReadOnlyDictionary<string, string> chosen)
+        {
+            var (moved, held) = LayerMap.Apply(s.Drawing, chosen);
+            s.Say($"{moved} objects moved{(held > 0 ? $", {held} on locked layers left" : "")}.");
+        }
+    }
+
     private static IEnumerable<Prompt> Units(Session s)
     {
         var units = new Prompt(Ask.Word, $"Drawing units <{s.Drawing.Units}>", Drawing.UnitNames);

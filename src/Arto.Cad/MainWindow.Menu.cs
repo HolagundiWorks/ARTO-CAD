@@ -48,6 +48,7 @@ internal sealed partial class MainWindow
         Item(layers, "Isolate layers of objects", () => Command("LAYISO"));
         Item(layers, "Restore isolated layers", () => Command("LAYUNISO"));
         Item(layers, "Turn all layers on", () => Command("LAYON"));
+        Item(layers, "Map to standard layers…", () => Command("LAYMAP", "Suggest"));
 
         var hatch = Add("Hatch");
         string[] names = ["Diagonal (ANSI31)", "Cross (ANSI37)", "Tiles or grid", "Brickwork", "Sand", "Concrete", "Solid"];

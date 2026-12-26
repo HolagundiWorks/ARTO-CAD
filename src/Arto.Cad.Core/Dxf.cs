@@ -170,6 +170,8 @@ public static partial class Dxf
             }
             lines.AddRange(entity.Tags.Select(t => string.Join('|', "TAKEOFF", t.Item, t.Mode,
                 string.Join(' ', t.Factors.Select(f => f.ToString("R", Invariant))), t.Deduct ? "1" : "0")));
+            if (entity.Source.Length > 0)
+                foreach (var piece in entity.Source.Chunk(30)) lines.Add("SOURCE|" + new string(piece));
             if (lines.Count == 0) return;
             Pair(1001, App);
             foreach (var line in lines) Pair(1000, line);
@@ -411,7 +413,8 @@ public static partial class Dxf
                         break;
                 }
             if (entity is null) { skipped++; return null; }
-            entity = entity with { Layer = layer, Tags = tags };
+            var source = string.Concat(own.Where(l => l.StartsWith("SOURCE|", StringComparison.Ordinal)).Select(l => l[7..]));
+            entity = entity with { Layer = layer, Tags = tags, Source = source };
             // A downward extrusion stores the object mirrored in X.
             if (flipped && entity is CircleEntity or ArcEntity or PolyEntity or TextEntity or InsertEntity)
                 entity = entity.Apply(Xf.Mirror(default, new(0, 1)));

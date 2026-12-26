@@ -28,7 +28,7 @@ public static class Edit
             if (!closed) vertices.Add(new(curves[^1].End));
             built = new PolyEntity(vertices, closed);
         }
-        return built with { Id = like.Id, Layer = like.Layer, Tags = like.Tags };
+        return built with { Id = like.Id, Layer = like.Layer, Tags = like.Tags, Source = like.Source };
     }
 
     /// <summary>A position along a run of curves: the curve's index plus its parameter.</summary>

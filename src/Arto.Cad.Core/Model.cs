@@ -43,6 +43,8 @@ public abstract record Entity
     public int Id { get; init; }
     public string Layer { get; init; } = "0";
     public IReadOnlyList<TakeTag> Tags { get; init; } = [];
+    /// <summary>The layer the object was on before the layer mapper moved it, or empty.</summary>
+    public string Source { get; init; } = "";
     public abstract IEnumerable<Curve> Curves(Drawing drawing);
     public abstract Entity Apply(Xf xf);
     /// <summary>Points moved by a stretch that takes in <paramref name="inside"/>.</summary>

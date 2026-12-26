@@ -27,7 +27,7 @@ dotnet build ArtoCad.slnx
 | Blocks | BLOCK `B`, INSERT `I` |
 | Notes | LEADER `LE` |
 | Measure | DIMLINEAR `DLI`, DIMALIGNED `DAL`, DIMRADIUS `DRA`, DIMDIAMETER `DDI`, DIMANGULAR `DAN`, DIST `DI`, AREA `AA`, ROOMTAG `RT`, TAKEOFF `TO` |
-| Layers | LAYER `LA`, -LAYER, LTSCALE, LWDISPLAY `LWT`, LAYISO, LAYUNISO, LAYOFF, LAYON, CHLAYER |
+| Layers | LAYER `LA`, LAYMAP, -LAYER, LTSCALE, LWDISPLAY `LWT`, LAYISO, LAYUNISO, LAYOFF, LAYON, CHLAYER |
 | Other | UNITS `UN`, TEXTSIZE, U, REDO, ZOOM `Z`, PLOT, NEW, OPEN, SAVE, SAVEAS, IMPORT, RECOVER, AGENT `AI` |
 
 ## Hatch
@@ -48,6 +48,9 @@ reads.
   days except the newest. Open one with `OPEN`.
 - ARTO CAD saves DXF. The **File** menu also opens or imports a DWG. ARTO CAD does not write DWG, so a drawing opened from
   DWG is saved as DXF.
+- `LAYMAP` puts the layers of a drawing from elsewhere onto ARTO CAD's standard set. It lists its suggestions and moves
+  nothing until you answer Yes; `LAYMAP Map` moves one layer by hand. The name an object came from is kept in the DXF.
+  `LAYMAP ?` lists the standard layers.
 - Layers can be CONTINUOUS, DASHED, HIDDEN, CENTER, PHANTOM or DOT: `-LAYER Ltype name type`. `LTSCALE` makes the dashes
   longer or shorter.
 - Give a layer a line weight with `-LAYER LWeight name 0.5`; without one, walls and columns plot heavy and the rest thin.

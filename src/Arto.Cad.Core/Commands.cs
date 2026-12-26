@@ -64,6 +64,7 @@ public static partial class Commands
         new("LAYOFF", [], "pick objects", LayerOff),
         new("LAYON", [], "", LayerOn),
         new("CHLAYER", [], "layer objects ⏎", ChangeLayer),
+        new("LAYMAP", ["LAYTRANS"], "[Suggest/Auto/Map source standard] puts other layers on the standard set", LayerMapping),
         new("UNITS", ["UN"], "mm|cm|m|in|ft", Units),
         new("TEXTSIZE", [], "height", TextSize),
         new("LTSCALE", ["LTS"], "factor for dashes and gaps", LineTypeScale),

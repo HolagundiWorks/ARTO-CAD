@@ -434,6 +434,7 @@ internal sealed partial class MainWindow : Window
             suggested = Path.GetFileNameWithoutExtension(file);
             session.Say($"Opened {Path.GetFileName(file)}: {loaded.Drawing.Entities.Count} objects.");
             if (IsDwg(file)) session.Say("Saving writes a DXF; the DWG is not changed.");
+            SuggestLayerMap();
             if (skipped > 0) session.Say($"{skipped} objects of kinds ARTO CAD does not read are left out. " +
                 "Saving asks for a new name, so the original keeps them.");
             canvas.Fit();
@@ -443,6 +444,12 @@ internal sealed partial class MainWindow : Window
             session.Say($"Could not open {Path.GetFileName(file)}. {exception.Message}");
         }
         Refresh();
+    }
+
+    private void SuggestLayerMap()
+    {
+        if (LayerMap.Foreign(session.Drawing).Count is var count and > 0)
+            session.Say($"{count} {(count == 1 ? "layer is" : "layers are")} not in the standard set. LAYMAP suggests where they go.");
     }
 
     private async Task Import()
@@ -456,6 +463,7 @@ internal sealed partial class MainWindow : Window
             var loaded = Read(file.Path);
             var count = 0;
             session.Change(drawing => count = drawing.Import(loaded.Drawing));
+            SuggestLayerMap();
             session.Say($"Imported {count} objects from {file.Name}." +
                 (loaded.Skipped > 0 ? $" {loaded.Skipped} of kinds ARTO CAD does not read are left out." : ""));
             canvas.Fit();

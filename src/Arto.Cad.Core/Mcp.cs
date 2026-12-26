@@ -35,6 +35,7 @@ public sealed class Mcp(Func<Session> session, SkiaSharp.SKTypeface? font = null
           HATCH CONCRETE 100 Select #12
           -LAYER is not needed in a script: LAYER Set, New, ON, OFF, Color, Ltype, LWeight, LOck, Unlock.
           ROOMTAG #12 Bedroom
+          LAYMAP S                 (lists where other drawings' layers would go; LAYMAP A moves them, LAYMAP M "OLD NAME" A-WALL moves one)
           TAKEOFF Length Brickwork 3000 230 #12     (height, thickness in drawing units)
           TAKEOFF Count Doors #30,#31  (Count has no sizes to skip)
           TAKEOFF Area "Vitrified tiles"  #12 (quote a name with spaces)
