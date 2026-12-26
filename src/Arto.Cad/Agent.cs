@@ -64,6 +64,25 @@ public sealed record AgentSettings(bool Enabled, string Command, IReadOnlyList<s
             .Append(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin"));
         return folders.Where(Path.IsPathRooted)
             .SelectMany(f => new[] { ".exe", ".cmd" }.Select(x => Path.Combine(f, Command + x)))
+            .FirstOrDefault(System.IO.File.Exists)
+            ?? (Command == "claude" ? Bundled(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)) : null);
+    }
+
+    /// <summary>
+    /// The Claude Code that the Claude desktop app keeps for itself, for a PC with no claude of its own. Its folders are
+    /// the app's business and may move; then this finds nothing and the user is told to install Claude Code.
+    /// </summary>
+    public static string? Bundled(string localData)
+    {
+        var root = Path.Combine(localData, "Claude-Data");
+        if (!Directory.Exists(root)) return null;
+        // <install>\claude-code\<version>\<build>\claude.exe, the newest version first.
+        return Directory.GetDirectories(root)
+            .Select(install => Path.Combine(install, "claude-code")).Where(Directory.Exists)
+            .SelectMany(Directory.GetDirectories)
+            .OrderByDescending(v => Version.TryParse(Path.GetFileName(v), out var version) ? version : new Version())
+            .SelectMany(Directory.GetDirectories)
+            .Select(build => Path.Combine(build, "claude.exe"))
             .FirstOrDefault(System.IO.File.Exists);
     }
 }

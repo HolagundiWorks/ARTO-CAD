@@ -209,7 +209,8 @@ public sealed partial class Session
         Log.Add($"{PromptText} {text}");
         var keyword = prompt.Keywords.FirstOrDefault(k => k.Equals(text, StringComparison.OrdinalIgnoreCase)
             || Abbreviation(k).Equals(text, StringComparison.OrdinalIgnoreCase));
-        if (keyword is not null && prompt.Kind != Ask.Text)
+        // A name is taken as typed, except ? which asks for the list.
+        if (keyword is not null && (prompt.Kind != Ask.Text || keyword == "?"))
         {
             prompt.Keyword = keyword;
             Advance();

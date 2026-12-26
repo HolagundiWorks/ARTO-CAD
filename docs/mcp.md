@@ -3,7 +3,8 @@
 ARTO Draft is an MCP server. Claude, or another MCP client, drafts, details and presents on the drawing open in the
 window. You see every change and undo it with `U`. If no window is open, one is opened.
 
-The program to point the client at is `ArtoDraft.exe --mcp`; type `AGENT` in ARTO Draft for its full path.
+The program to point the client at is `ArtoDraft.exe --mcp`; type `AGENT` in ARTO Draft for its full path. The command
+bar uses the `claude` on the PC, or the one inside the Claude desktop app when there is none.
 
 ## Claude Code
 

@@ -50,7 +50,7 @@ internal sealed partial class MainWindow : Window
         var fontFile = Path.Combine(AppContext.BaseDirectory, "Assets", "NotoSans-Regular.ttf");
         var font = File.Exists(fontFile) ? SKTypeface.FromFile(fontFile) : null;
         canvas = new(session, font);
-        var mcp = new Mcp(() => session, font);
+        var mcp = new Mcp(() => session, font, () => path);
         mcp.Started += () => canvas.Fit();
         agent = new(mcp, DispatcherQueue);
         plotFont = font;
@@ -79,7 +79,7 @@ internal sealed partial class MainWindow : Window
         AppWindow.TitleBar.PreferredTheme = Microsoft.UI.Windowing.TitleBarTheme.Light;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "arto.ico"));
 
-        session.Say("ARTO Draft. Type a command (HELP lists them) or a sentence for the AI. Tab asks the AI.");
+        session.Say("ARTO Draft. Type a command (HELP lists them). Start with / to ask the AI.");
         if (!agent.Listen()) session.Say("Another ARTO Draft window holds the agent connection.");
         if (open is not null && File.Exists(open)) Load(open);
         if (recovery.Left() is { } left)
@@ -228,8 +228,8 @@ internal sealed partial class MainWindow : Window
             ? string.Join("   ", Commands.Matching(text).Take(6).Select(c => c.Aliases.Length > 0 ? $"{c.Name} ({c.Aliases[0]})" : c.Name))
             : "";
         Status();
-        // A sentence that starts with ? keeps its spaces.
-        if (asking || text.StartsWith('?') || !text.EndsWith(' ') || session.Current?.Kind == Ask.Text) return;
+        // A sentence for the AI keeps its spaces.
+        if (asking || ForAgent(text) || !text.EndsWith(' ') || session.Current?.Kind == Ask.Text) return;
         var word = text[..^1];
         if (session.Busy ? !word.Contains(' ') : word.Length == 0 || !word.Contains(' ') && Session.IsCommand(word)) Enter();
     }
@@ -242,7 +242,7 @@ internal sealed partial class MainWindow : Window
         recall = typed.Count;
         canvas.CancelWindow();
         if (session.Current?.Kind == Ask.Text) session.Submit(text);
-        else if (text.StartsWith('?') && text.Length > 1) AskAgent(text[1..].Trim());
+        else if (ForAgent(text) && text.Length > 1) AskAgent(text[1..].Trim());
         else if (asking && text.Length > 0) AskAgent(text);
         else if (!text.Contains(' ')) session.Submit(text);
         // Several words that do not begin with a command are a request to the AI.
@@ -251,6 +251,9 @@ internal sealed partial class MainWindow : Window
             foreach (var token in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
                 if (!session.Submit(token)) break;
     }
+
+    // A line that begins with / or ? is for the AI, whatever words follow.
+    private static bool ForAgent(string text) => text.StartsWith('/') || text.StartsWith('?');
 
     private async void AskAgent(string sentence)
     {
@@ -375,7 +378,7 @@ internal sealed partial class MainWindow : Window
         historyScroll.UpdateLayout();
         historyScroll.ChangeView(null, historyScroll.ScrollableHeight, null, true);
         prompt.Text = asking ? "Ask AI:" : session.PromptText;
-        input.PlaceholderText = asking ? "Say what to draw or change" : "Command, or a sentence for the AI";
+        input.PlaceholderText = asking ? "Say what to draw or change" : "Command, or / and a request for the AI";
         leftPane.Refresh();
         ShowProperties();
         settingsBar.Refresh();

@@ -174,8 +174,9 @@ which keeps them in an estimate.
 
 ## AI
 
-Type a sentence in the command line and press Tab, or start it with `?`. This needs
-[Claude Code](https://claude.com/claude-code) installed and signed in. Turn the AI on once with `AGENT`. The agent's online
+Start a line with `/` to give it to the AI. A sentence that does not begin with a command goes to it too, as does
+anything typed after Tab on an empty line. This needs
+[Claude Code](https://claude.com/claude-code), or the Claude desktop app, installed and signed in. Turn the AI on once with `AGENT`. The agent's online
 service receives what it reads from your drawing. Undo with `U`.
 
 Claude Desktop, Claude Code or another MCP client can draw too: see [Drawing with Claude](mcp.md).
