@@ -61,6 +61,8 @@ dotnet build ArtoCad.slnx
 - Under a discipline tab the right pane offers only that discipline's blocks and layers: Working drawing has doors,
   windows, furniture, interior, sanitary, people and elevation blocks; Electrical has electrical and air conditioning;
   Plumbing has plumbing; Site plan has landscape and vehicles; Structural has none, since the frame is drawn.
+- The Layers tab of the right pane sets the current layer and each layer's visibility and lock. **Edit layers…** opens all
+  their properties: name, colour, line type and weight, and adds or deletes layers.
 - The command bar and its history float, half clear, over the foot of the drawing. `F2` opens more history.
 - `XLINE` (`XL`) draws construction lines through a point, horizontal, vertical or at an angle. They can be snapped to
   and offset, and do not count towards the drawing's extents.

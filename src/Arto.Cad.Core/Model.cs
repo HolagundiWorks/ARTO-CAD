@@ -352,7 +352,7 @@ public sealed record HatchEntity(IReadOnlyList<Pt> Outline, string Pattern, doub
 
 public sealed record Block(Pt Base, IReadOnlyList<Entity> Entities);
 
-public sealed class Drawing
+public sealed partial class Drawing
 {
     public List<Entity> Entities { get; private set; } = [];
     public List<Layer> Layers { get; private set; } = [];

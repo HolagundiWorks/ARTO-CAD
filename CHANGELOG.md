@@ -47,3 +47,4 @@
 - The command bar and its history float, half clear, over the foot of the drawing.
 - The side panes float on the drawing like the command bar, and the app icon is Carbon blue.
 - Buttons, tabs and section headings in use are bold and blue with no blue fill; Trace is in the bottom bar.
+- The Layers tab sets current, visibility and lock; Edit layers opens a window for name, colour, line type, weight, adding and deleting.
