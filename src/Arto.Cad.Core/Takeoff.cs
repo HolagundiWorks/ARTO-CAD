@@ -47,7 +47,7 @@ public static class Takeoff
         if (mode == "Count") return (1, 0);
         if (mode == "Length")
         {
-            if (entity is DimEntity or HatchEntity or TextEntity or InsertEntity)
+            if (entity is IAnnotation or HatchEntity or TextEntity or InsertEntity)
                 throw new ArgumentException("Length takes lines, polylines, arcs and circles.");
             return (entity.Curves(drawing).Sum(c => c.Length), 1);
         }

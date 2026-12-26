@@ -52,8 +52,8 @@ public static class Plot
         return scale > fit * 1.0001 ? $"{note} on {settings.Paper}. The drawing is larger than the sheet and is cut off." : $"{note} on {settings.Paper}";
     }
 
-    private static IEnumerable<Pt> Extent(Drawing drawing, Entity entity) => entity is DimEntity dimension
-        // Dimension text counts too.
-        ? dimension.Parts(drawing).SelectMany(part => Geo.Flatten(part.Curves(drawing)))
+    private static IEnumerable<Pt> Extent(Drawing drawing, Entity entity) => entity is IAnnotation annotation
+        // Dimension and note text counts too.
+        ? annotation.Parts(drawing).SelectMany(part => Geo.Flatten(part.Curves(drawing)))
         : Geo.Flatten(entity.Curves(drawing));
 }

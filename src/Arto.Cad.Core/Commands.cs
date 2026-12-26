@@ -21,7 +21,8 @@ public static partial class Commands
         new("RECTANG", ["REC", "RECTANGLE"], "corner corner (@width,height)", Rectangle),
         new("CIRCLE", ["C"], "centre radius [Diameter]", CircleCommand),
         new("ARC", ["A"], "start point-on-arc end", Arc),
-        new("TEXT", ["T", "DT", "DTEXT", "MTEXT", "MT"], "point height angle text", Text),
+        new("TEXT", ["T", "DT", "DTEXT"], "point height angle text", Text),
+        new("MTEXT", ["MT"], "corner width text… (\\P breaks a line)", MText),
         // Modify
         new("ERASE", ["E"], "objects ⏎", Erase),
         new("MOVE", ["M"], "objects ⏎ base second", Move),

@@ -101,8 +101,13 @@ public static class DwgImport
                         text.Value ?? "", centred ? 1 : 0));
                     break;
                 case MText paragraph when paragraph.Height > 0:
-                    made.Add(new Arto.Cad.TextEntity(P(paragraph.InsertPoint), paragraph.Height, paragraph.Rotation,
-                        (paragraph.PlainText ?? "").ReplaceLineEndings(" ")));
+                    var block = new MTextEntity(P(paragraph.InsertPoint), paragraph.Height, paragraph.Rotation,
+                        Math.Max(paragraph.RectangleWidth, 0), (paragraph.PlainText ?? "").ReplaceLineEndings("\n"));
+                    // Placed from whichever of the nine attachment points the drawing used.
+                    var attached = Math.Clamp((int)paragraph.AttachmentPoint, 1, 9) - 1;
+                    var (wide, tall) = block.Size();
+                    var along = Pt.Polar(block.Rotation, 1);
+                    made.Add(block with { At = block.At - along * (wide * (attached % 3) / 2) + along.Left * (tall * (attached / 3) / 2) });
                     break;
                 case Insert insert when insert.Block is not null:
                     var name = insert.Block.Name;

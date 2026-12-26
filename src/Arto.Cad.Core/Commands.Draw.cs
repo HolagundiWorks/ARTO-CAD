@@ -186,6 +186,34 @@ public static partial class Commands
         }
     }
 
+    /// <summary>The usual layer for a kind of writing, or the current one when the drawing has no such layer.</summary>
+    private static string LayerFor(Session s, string name) => s.Drawing.Layers.Any(l => l.Name == name) ? name : s.Drawing.CurrentLayer;
+
+    private static IEnumerable<Prompt> MText(Session s)
+    {
+        var corner = new Prompt(Ask.Point, "Specify first corner");
+        yield return corner;
+        if (corner.Entered) yield break;
+        var size = new Prompt(Ask.Distance, "Specify width or opposite corner <no wrap>") { From = corner.Point, Preview = p => [Box(corner.Point, p)] };
+        yield return size;
+        var width = size.Entered ? 0 : size.Point != default ? Math.Abs(size.Point.X - corner.Point.X) : Math.Max(0, size.Value);
+        // A box dragged the other way still starts at its top left corner.
+        var at = size.Point != default ? new Pt(Math.Min(corner.Point.X, size.Point.X), Math.Max(corner.Point.Y, size.Point.Y)) : corner.Point;
+        var typed = new List<string>();
+        Entity? drawn = null;
+        while (true)
+        {
+            var line = new Prompt(Ask.Text, "Enter text (Enter on an empty line ends)") { Rest = true };
+            yield return line;
+            if (line.Entered) yield break;
+            typed.Add(line.Text.Replace(@"\P", "\n"));
+            var text = new MTextEntity(at, s.Drawing.TextHeight, 0, width, string.Join('\n', typed));
+            // Each line shows as it is entered.
+            if (drawn is null) drawn = s.Drawing.Add(text with { Layer = LayerFor(s, "A-ANNO-TEXT") });
+            else s.Drawing.Replace(drawn = text with { Id = drawn.Id, Layer = drawn.Layer });
+        }
+    }
+
     private static IEnumerable<Prompt> Dimension(Session s, bool aligned)
     {
         var a = new Prompt(Ask.Point, "Specify first extension line origin");

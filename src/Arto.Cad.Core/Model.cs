@@ -199,7 +199,7 @@ public sealed record InsertEntity(string Block, Pt At, double ScaleX = 1, double
 }
 
 /// <summary>A linear dimension. <see cref="Mode"/> is H, V or A (aligned); <see cref="Line"/> is a point on the dimension line.</summary>
-public sealed record DimEntity(Pt A, Pt B, Pt Line, string Mode, double Height) : Entity
+public sealed record DimEntity(Pt A, Pt B, Pt Line, string Mode, double Height) : Entity, IAnnotation
 {
     public (Pt From, Pt To, Pt Along) Frame()
     {
@@ -248,8 +248,10 @@ public sealed record DimEntity(Pt A, Pt B, Pt Line, string Mode, double Height) 
     public override IEnumerable<(string Kind, Pt Point)> Snaps(Drawing drawing) => [("end", A), ("end", B)];
 }
 
-public sealed record HatchEntity(IReadOnlyList<Pt> Outline, string Pattern, double Spacing, double Angle) : Entity
+public sealed record HatchEntity(IReadOnlyList<Pt> Outline, string Pattern, double Spacing, double Angle) : Entity, IComposite
 {
+    public IEnumerable<Entity> Parts(Drawing drawing) =>
+        Lines(Pattern == "SOLID" ? Spacing / 8 : Spacing).Select(l => (Entity)new LineEntity(l.A, l.B) { Layer = Layer });
     public static readonly string[] Patterns = ["ANSI31", "ANSI37", "NET", "BRICK", "SAND", "CONCRETE", "SOLID"];
 
     /// <summary>Pattern strokes clipped to the outline. A solid fill is painted; its strokes are used only when saved.</summary>

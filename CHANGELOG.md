@@ -7,3 +7,4 @@
 - Each save keeps a dated backup of the earlier version.
 - Layers have line types (dashed, hidden, centre, phantom, dot), with `LTSCALE`.
 - Layers have line weights, used in plots and on screen with `LWDISPLAY`. The layer panel sets line type and weight.
+- Multi-line text with `MTEXT`, wrapped to a width. Paragraphs from DXF and DWG keep their lines.

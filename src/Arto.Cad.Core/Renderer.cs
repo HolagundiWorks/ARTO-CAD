@@ -78,9 +78,6 @@ public static class Renderer
                 case InsertEntity insert:
                     foreach (var child in insert.Contents(drawing)) Draw(child, selected, ghost);
                     break;
-                case DimEntity dim:
-                    foreach (var part in dim.Parts(drawing).ToList()) Draw(part with { Layer = entity.Layer }, selected, ghost);
-                    break;
                 case TextEntity text:
                     face.Size = (float)(text.Height * view.Scale * 1.35);
                     if (face.Size < 2 && !style.Paper) break;
@@ -111,6 +108,10 @@ public static class Renderer
                         using var edge = Path(hatch.Outline, true);
                         canvas.DrawPath(edge, line);
                     }
+                    break;
+                // After the hatch, which is painted in its own way.
+                case IComposite composite:
+                    foreach (var part in composite.Parts(drawing).ToList()) Draw(part with { Layer = entity.Layer }, selected, ghost);
                     break;
                 default:
                     var points = Geo.Flatten(entity.Curves(drawing));

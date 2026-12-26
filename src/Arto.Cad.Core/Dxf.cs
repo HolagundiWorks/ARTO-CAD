@@ -10,7 +10,7 @@ public sealed record DxfLoad(Drawing Drawing, int Skipped);
 /// ASCII DXF, ARTO CAD's only drawing file. It writes the R12 form, which other CAD programs read. Dimensions and
 /// hatches are written as blocks with extended data, so they show elsewhere and come back here as they were.
 /// </summary>
-public static class Dxf
+public static partial class Dxf
 {
     private const string App = "ARTOCAD";
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
@@ -28,14 +28,10 @@ public static class Dxf
         void Section(string name) { Pair(0, "SECTION"); Pair(2, name); }
         void Table(string name, int count) { Pair(0, "TABLE"); Pair(2, name); Pair(70, count); }
 
-        // Blocks that stand for dimensions and hatches.
+        // Blocks that stand for the objects R12 has no record for.
         var made = new List<(string Name, Entity Source, List<Entity> Parts)>();
-        foreach (var entity in drawing.Entities.Where(e => e is DimEntity or HatchEntity))
-        {
-            var parts = entity is DimEntity dim ? dim.Parts(drawing).ToList()
-                : HatchParts((HatchEntity)entity);
-            made.Add(($"ARTO_{(entity is DimEntity ? "DIM" : "HATCH")}_{made.Count + 1}", entity, parts));
-        }
+        foreach (var entity in drawing.Entities.Where(e => e is IComposite))
+            made.Add(($"ARTO_{entity.Kind}_{made.Count + 1}", entity, ((IComposite)entity).Parts(drawing).ToList()));
         var layers = drawing.Layers.ToList();
         foreach (var name in drawing.Entities.Select(e => e.Layer).Concat(drawing.Blocks.Values.SelectMany(b => b.Entities.Select(e => e.Layer))).Distinct())
             if (!layers.Any(l => l.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) layers.Add(new(name, 7));
@@ -88,7 +84,7 @@ public static class Dxf
         var next = 0;
         foreach (var entity in drawing.Entities)
         {
-            if (entity is DimEntity or HatchEntity)
+            if (entity is IComposite)
             {
                 var (name, source, _) = made[next++];
                 Pair(0, "INSERT"); Pair(8, entity.Layer); Pair(2, name); Point(default);
@@ -133,11 +129,8 @@ public static class Dxf
                     Pair(0, "INSERT"); Pair(8, insert.Layer); Pair(2, insert.Block); Point(insert.At);
                     Pair(41, insert.ScaleX); Pair(42, insert.ScaleY); Pair(50, Degrees(insert.Rotation));
                     break;
-                case DimEntity dim:
-                    foreach (var part in dim.Parts(drawing)) Write(part);
-                    return;
-                case HatchEntity hatch:
-                    foreach (var part in HatchParts(hatch)) Write(part);
+                case IComposite composite:
+                    foreach (var part in composite.Parts(drawing)) Write(part);
                     return;
             }
             Data(entity);
@@ -153,6 +146,16 @@ public static class Dxf
                 lines.Add(string.Create(Invariant, $"HATCH|{h.Pattern}|{h.Spacing:R}|{h.Angle:R}"));
                 lines.AddRange(h.Outline.Select(p => string.Create(Invariant, $"P|{p.X:R}|{p.Y:R}")));
             }
+            if (entity is MTextEntity m)
+            {
+                lines.Add(string.Create(Invariant, $"MTEXT|{m.Height:R}|{m.Rotation:R}|{m.Width:R}|{m.At.X:R}|{m.At.Y:R}"));
+                Words(m.Text);
+            }
+            // Extended data strings are short, so writing is cut into pieces. A line break is written as AutoCAD writes it.
+            void Words(string value)
+            {
+                foreach (var piece in value.Replace("\n", @"\P").Chunk(30)) lines.Add("T|" + new string(piece));
+            }
             lines.AddRange(entity.Tags.Select(t => string.Join('|', "TAKEOFF", t.Item, t.Mode,
                 string.Join(' ', t.Factors.Select(f => f.ToString("R", Invariant))), t.Deduct ? "1" : "0")));
             if (lines.Count == 0) return;
@@ -161,9 +164,21 @@ public static class Dxf
         }
     }
 
-    private static List<Entity> HatchParts(HatchEntity hatch) => hatch
-        .Lines(hatch.Pattern == "SOLID" ? hatch.Spacing / 8 : hatch.Spacing)
-        .Select(l => (Entity)new LineEntity(l.A, l.B) { Layer = hatch.Layer }).ToList();
+    [GeneratedRegex(@"^ARTO_(DIMENSION|DIM|HATCH|MTEXT)_\d+$", RegexOptions.IgnoreCase)]
+    private static partial Regex Made();
+
+    /// <summary>Another program's paragraph, placed from whichever of its nine attachment points it uses.</summary>
+    private static MTextEntity Paragraph(Raw record)
+    {
+        var raw = string.Concat(record.Values.Where(v => v.Code == 3).Select(v => v.Value)) + record.Text(1);
+        var plain = Regex.Replace(Unescape(raw).Replace(@"\P", "\n"), @"\\[A-Za-z][^;\\{}]*;|[{}]", "");
+        var angle = record.Values.Any(v => v.Code == 11) ? record.Point(11).Angle : record.Number(50) * Math.PI / 180;
+        var text = new MTextEntity(record.Point(), Math.Max(record.Number(40), 1e-6), angle, Math.Max(record.Number(41), 0), plain);
+        var attached = Math.Clamp((int)record.Number(71, 1), 1, 9) - 1;
+        var (width, height) = text.Size();
+        var along = Pt.Polar(angle, 1);
+        return text with { At = text.At - along * (width * (attached % 3) / 2) + along.Left * (height * (attached / 3) / 2) };
+    }
 
     private static double Degrees(double radians) => Geo.Positive(radians) * 180 / Math.PI;
 
@@ -262,7 +277,7 @@ public static class Dxf
 
         foreach (var (name, content) in blocks)
         {
-            if (name.StartsWith("ARTO_DIM_", StringComparison.OrdinalIgnoreCase) || name.StartsWith("ARTO_HATCH_", StringComparison.OrdinalIgnoreCase)
+            if (Made().IsMatch(name)
                 || name.StartsWith("*Model_Space", StringComparison.OrdinalIgnoreCase) || name.StartsWith("*Paper_Space", StringComparison.OrdinalIgnoreCase))
                 continue;
             var list = new List<Entity>();
@@ -294,12 +309,16 @@ public static class Dxf
                 .ToArray();
             var dim = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["DIM", _, _, _, _, _, _, _, _]);
             var hatch = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["HATCH", _, _, _]);
+            var mtext = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["MTEXT", _, _, _, _, _]);
+            string Words() => string.Concat(own.Where(l => l.StartsWith("T|", StringComparison.Ordinal)).Select(l => l[2..])).Replace(@"\P", "\n");
             var flipped = record.Number(230, 1) < 0;
             if (Math.Abs(record.Number(210)) > 1e-9 || Math.Abs(record.Number(220)) > 1e-9) { skipped++; return null; }
             Entity? entity = null;
             if (dim is not null)
                 entity = new DimEntity(new(Parse(dim[3]), Parse(dim[4])), new(Parse(dim[5]), Parse(dim[6])),
                     new(Parse(dim[7]), Parse(dim[8])), dim[1], Parse(dim[2]));
+            else if (mtext is not null)
+                entity = new MTextEntity(new(Parse(mtext[4]), Parse(mtext[5])), Parse(mtext[1]), Parse(mtext[2]), Parse(mtext[3]), Words());
             else if (hatch is not null)
             {
                 var outline = own.Select(l => l.Split('|')).Where(f => f is ["P", _, _]).Select(f => new Pt(Parse(f[1]), Parse(f[2]))).ToArray();
@@ -334,9 +353,7 @@ public static class Dxf
                             record.Number(50) * Math.PI / 180, Unescape(record.Text(1)), align);
                         break;
                     case "MTEXT":
-                        var raw = string.Concat(record.Values.Where(v => v.Code == 3).Select(v => v.Value)) + record.Text(1);
-                        var plain = Regex.Replace(Unescape(raw).Replace(@"\P", " "), @"\\[A-Za-z][^;\\{}]*;|[{}]", "");
-                        entity = new TextEntity(record.Point(), Math.Max(record.Number(40), 1e-6), record.Number(50) * Math.PI / 180, plain);
+                        entity = Paragraph(record);
                         break;
                     case "INSERT" when blocks.ContainsKey(Unescape(record.Text(2))):
                         entity = new InsertEntity(Unescape(record.Text(2)), record.Point(), record.Number(41, 1), record.Number(42, 1),

@@ -285,8 +285,7 @@ public static partial class Commands
             {
                 InsertEntity insert => insert.Contents(s.Drawing).ToList(),
                 PolyEntity poly => poly.Edges().Select(c => Edit.Build([c], false, poly with { Tags = [] })!).ToList(),
-                DimEntity dim => dim.Parts(s.Drawing).ToList(),
-                HatchEntity hatch => hatch.Lines(hatch.Spacing).Select(l => new LineEntity(l.A, l.B) { Layer = hatch.Layer }).ToList(),
+                IComposite composite => composite.Parts(s.Drawing).ToList(),
                 _ => []
             };
             if (!parts.Any()) continue;
