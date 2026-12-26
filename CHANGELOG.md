@@ -32,3 +32,4 @@
 - Tabs show one discipline's layers, the bottom tabs switch floors, sections and elevations set in Project details, and sections and elevations carry the floor lines.
 - Symbols of one kind are one block to choose from and change later, and there are 84 more drawn for ARTO CAD, including people and elevation blocks.
 - A Structural tab, LINTEL over doors and windows, and a Trace button that shows another floor or discipline faded underneath.
+- Ultra-compact 24 px controls and 12 px text (docs/sizing.md). Ground, Section and Elevation tabs show from the start, and Edit levels opens ready for naming.

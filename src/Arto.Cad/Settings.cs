@@ -12,7 +12,7 @@ internal sealed partial class Settings : UserControl
     private readonly ToggleButton ortho = Toggle("ortho", "Ortho", "Ortho (F8)");
     private readonly ToggleButton snap = Toggle("snap", "Snap", "Object snap (F3)");
     private readonly ToggleButton weights = Toggle("weights", "Weights", "Show line weights");
-    private readonly DropDownButton units = new() { Height = 28, MinWidth = 0 };
+    private readonly DropDownButton units = new() { Height = 24, MinWidth = 0, Padding = new(8, 0, 8, 0) };
     private readonly List<(ToggleMenuFlyoutItem Item, string Mode)> points = [];
     private readonly List<(ToggleMenuFlyoutItem Item, string Unit)> unitItems = [];
 
@@ -39,7 +39,7 @@ internal sealed partial class Settings : UserControl
             snaps.Items.Add(item);
             points.Add((item, mode));
         }
-        var choose = new DropDownButton { Content = Icons.Get("settings"), Height = 28, MinWidth = 0, Flyout = snaps };
+        var choose = new DropDownButton { Content = Icons.Get("settings"), Height = 24, MinWidth = 0, Padding = new(8, 0, 8, 0), Flyout = snaps };
         Named(choose, "Object snap points");
 
         var chosen = new MenuFlyout { Placement = FlyoutPlacementMode.Top };
@@ -83,7 +83,7 @@ internal sealed partial class Settings : UserControl
 
     private static ToggleButton Toggle(string icon, string text, string name)
     {
-        var button = new ToggleButton { Content = Icons.Label(icon, text), Height = 28, MinWidth = 0 };
+        var button = new ToggleButton { Content = Icons.Label(icon, text), Height = 24, MinWidth = 0, Padding = new(8, 0, 8, 0) };
         Named(button, name);
         return button;
     }

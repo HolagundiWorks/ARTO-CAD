@@ -21,7 +21,7 @@ internal sealed partial class LayerPanel : UserControl
     {
         this.session = session;
         FontSize = TextSizes.Body;
-        var add = new Button { Content = Icons.Label("add", "Add layer"), Height = 28 };
+        var add = new Button { Content = Icons.Label("add", "Add layer"), Height = 24, Padding = new(8, 0, 8, 0) };
         AutomationProperties.SetName(add, "Add layer");
         add.Click += (_, _) => Add();
         name.KeyDown += (_, args) => { if (args.Key == Windows.System.VirtualKey.Enter) { args.Handled = true; Add(); } };
@@ -37,7 +37,7 @@ internal sealed partial class LayerPanel : UserControl
             item.Click += (_, _) => command(words);
             actions.Items.Add(item);
         }
-        var more = new DropDownButton { Content = Icons.Label("tools", "Layer actions"), Height = 28, Flyout = actions };
+        var more = new DropDownButton { Content = Icons.Label("tools", "Layer actions"), Height = 24, Padding = new(8, 0, 8, 0), Flyout = actions };
         AutomationProperties.SetName(more, "Layer actions");
 
         var header = Line();
@@ -71,7 +71,7 @@ internal sealed partial class LayerPanel : UserControl
     {
         var button = new Button
         {
-            Content = Icons.Get(icon), Width = 24, Height = 28, MinWidth = 0, Padding = new(0),
+            Content = Icons.Get(icon), Width = 24, Height = 24, MinWidth = 0, Padding = new(0),
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new(0)
         };
         Named(button, label);
@@ -80,7 +80,7 @@ internal sealed partial class LayerPanel : UserControl
 
     private static Grid Line()
     {
-        var grid = new Grid { ColumnSpacing = 2, MinHeight = 28 };
+        var grid = new Grid { ColumnSpacing = 2, MinHeight = 24 };
         foreach (var width in Widths.Split(','))
             grid.ColumnDefinitions.Add(new() { Width = width == "*" ? new(1, GridUnitType.Star) : new(double.Parse(width, System.Globalization.CultureInfo.InvariantCulture)) });
         return grid;
@@ -134,7 +134,7 @@ internal sealed partial class LayerPanel : UserControl
             var pick = new Button
             {
                 Content = new TextBlock { Text = layer.Name, TextTrimming = TextTrimming.CharacterEllipsis },
-                MinWidth = 0, Height = 28, Padding = new(4, 0, 0, 0), FontSize = TextSizes.Body,
+                MinWidth = 0, Height = 24, Padding = new(4, 0, 0, 0), FontSize = TextSizes.Body,
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
                 Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new(0)
             };

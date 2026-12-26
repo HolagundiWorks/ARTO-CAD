@@ -11,7 +11,7 @@ internal sealed partial class MainWindow
     private readonly StackPanel levelTabs = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
     private string levelsShown = "-";
 
-    private readonly DropDownButton trace = new() { Height = 28, MinHeight = 28, Padding = new(8, 0, 8, 0), Margin = new(8, 0, 0, 0) };
+    private readonly DropDownButton trace = new() { Height = 24, MinHeight = 24, Padding = new(8, 0, 8, 0), Margin = new(8, 0, 0, 0) };
 
     /// <summary>The button that chooses the floor and the discipline shown faded underneath.</summary>
     private DropDownButton Tracer()
@@ -26,7 +26,7 @@ internal sealed partial class MainWindow
             menu.Items.Clear();
             void Choice(string group, string text, bool chosen, string[] command)
             {
-                var item = new RadioMenuFlyoutItem { Text = text, GroupName = group, IsChecked = chosen, MinHeight = 28 };
+                var item = new RadioMenuFlyoutItem { Text = text, GroupName = group, IsChecked = chosen, MinHeight = 24 };
                 item.Click += (_, _) => { Run(command); Refresh(); };
                 menu.Items.Add(item);
             }
@@ -71,23 +71,33 @@ internal sealed partial class MainWindow
         // Floors from the lowest up, then the sections and elevations in the order they were made.
         var levels = drawing.Levels.Where(l => !Levels.IsView(l.Name)).OrderBy(l => l.Elevation)
             .Concat(drawing.Levels.Where(l => Levels.IsView(l.Name))).ToList();
-        var state = string.Join('|', levels.Select(l => l.Name));
+        // Before any level is defined, the usual ones are offered; choosing one defines it.
+        var names = levels.Count > 0 ? levels.Select(l => l.Name).ToArray() : ["Ground", "Section-A", "North-Elevation"];
+        var state = $"{levels.Count > 0}|{string.Join('|', names)}";
         if (state != levelsShown)
         {
             levelsShown = state;
             levelTabs.Children.Clear();
-            foreach (var level in levels)
-                levelTabs.Children.Add(ViewTab(level.Name, level.Name, () => ShowLevel(level.Name)));
-            var define = new Button { Content = levels.Count == 0 ? "Add levels…" : "Levels…", Height = 28, MinHeight = 28, Padding = new(8, 0, 8, 0), FontSize = TextSizes.Body };
+            foreach (var name in names)
+                levelTabs.Children.Add(ViewTab(name, name, () => ShowLevel(name)));
+            var define = new Button { Content = "Edit levels…", Height = 24, MinHeight = 24, Padding = new(8, 0, 8, 0), FontSize = TextSizes.Body };
             define.Click += (_, _) => ProjectDetails("Levels");
             levelTabs.Children.Add(define);
         }
+        // A drawing without levels is its ground floor.
+        var current = drawing.Levels.Count > 0 ? drawing.CurrentLevel : "Ground";
         foreach (var tab in levelTabs.Children.OfType<ToggleButton>())
-            tab.IsChecked = ((string)tab.Tag).Equals(drawing.CurrentLevel, StringComparison.OrdinalIgnoreCase);
+            tab.IsChecked = ((string)tab.Tag).Equals(current, StringComparison.OrdinalIgnoreCase);
     }
 
     private void ShowLevel(string name)
     {
+        if (session.Drawing.Levels.Count == 0 && name != "Ground")
+        {
+            session.Cancel();
+            session.Change(drawing => Levels.Define(drawing, [new(null, "Ground", 0), new(null, name, 0)]));
+        }
+        if (session.Drawing.Levels.Count == 0) { Refresh(); return; }
         var from = session.Drawing.CurrentLevel;
         if (!name.Equals(from, StringComparison.OrdinalIgnoreCase))
         {

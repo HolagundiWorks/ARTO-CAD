@@ -21,7 +21,8 @@ internal sealed partial class MainWindow
         try
         {
             // The firm's details fill in by themselves, so they alone do not make the window read only.
-            var editing = session.Drawing.Levels.Count == 0
+            // Opened from the level tabs, it is to name or add levels.
+            var editing = start == "Levels" || session.Drawing.Levels.Count == 0
                 && !Project.Fields.Any(f => f.Group != "Firm" && Project.Get(session.Drawing, f.Key).Length > 0);
             var boxes = new List<(TextBox Box, ProjectField Field)>();
             var steps = new List<(string Title, StackPanel Page)>();
@@ -189,7 +190,7 @@ internal sealed partial class MainWindow
 
         static Grid Row(string label, FrameworkElement value)
         {
-            var row = new Grid { ColumnSpacing = 12, MinHeight = 28 };
+            var row = new Grid { ColumnSpacing = 12, MinHeight = 24 };
             row.ColumnDefinitions.Add(new() { Width = new(112) });
             row.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
             row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });

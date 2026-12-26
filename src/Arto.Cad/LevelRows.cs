@@ -23,7 +23,7 @@ internal sealed class LevelRows
         this.session = session;
         this.editing = editing;
         var head = Columns();
-        Put(head, new TextBlock { Text = "Level (one word)", FontSize = TextSizes.Label }, 0);
+        Put(head, new TextBlock { Text = "Name (one word)", FontSize = TextSizes.Label }, 0);
         Put(head, new TextBlock { Text = "Floor height", FontSize = TextSizes.Label }, 1);
         Page.Children.Add(head);
         Page.Children.Add(new ScrollViewer { Content = list, MaxHeight = 216 });
@@ -100,7 +100,7 @@ internal sealed class LevelRows
         var view = Levels.IsView(name);
         var named = new TextBox { Text = name, IsReadOnly = !editing, IsSpellCheckEnabled = false, MaxLength = 24 };
         var floor = new TextBox { Text = view ? "" : height, IsReadOnly = !editing || view, IsSpellCheckEnabled = false };
-        var remove = new Button { Content = "✕", IsEnabled = editing };
+        var remove = new Button { Content = "✕", IsEnabled = editing, Height = 24, Padding = new(8, 0, 8, 0) };
         AutomationProperties.SetName(named, "Level name");
         AutomationProperties.SetName(floor, $"Floor height of {name}");
         AutomationProperties.SetName(remove, $"Remove {name}");
@@ -120,7 +120,7 @@ internal sealed class LevelRows
 
     private static Grid Columns()
     {
-        var grid = new Grid { ColumnSpacing = 8, MinHeight = 28 };
+        var grid = new Grid { ColumnSpacing = 8, MinHeight = 24 };
         grid.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new() { Width = new(112) });
         grid.ColumnDefinitions.Add(new() { Width = new(32) });

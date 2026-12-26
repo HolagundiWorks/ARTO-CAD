@@ -42,7 +42,7 @@ internal static partial class Pane
     {
         var button = new Button
         {
-            Content = Icons.Label(icon, text), Height = 28,
+            Content = Icons.Label(icon, text), Height = 24, Padding = new(8, 0, 8, 0),
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left
         };
         AutomationProperties.SetName(button, text);
@@ -133,7 +133,7 @@ internal sealed partial class LeftPane : UserControl
 
     private Grid Row(Property item)
     {
-        var row = new Grid { ColumnSpacing = 8, MinHeight = 28 };
+        var row = new Grid { ColumnSpacing = 8, MinHeight = 24 };
         row.ColumnDefinitions.Add(new() { Width = new(96) });
         row.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
         row.Children.Add(new TextBlock { Text = item.Label, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
@@ -141,7 +141,7 @@ internal sealed partial class LeftPane : UserControl
         FrameworkElement control;
         if (item.Choices is { } choices && item.Set is not null)
         {
-            var box = new ComboBox { ItemsSource = choices, MinHeight = 28, Height = 28, MinWidth = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
+            var box = new ComboBox { ItemsSource = choices, MinHeight = 24, Height = 24, MinWidth = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
             box.SelectedItem = choices.FirstOrDefault(c => c == item.Value);
             box.SelectionChanged += (_, _) =>
             {
