@@ -8,7 +8,7 @@ public class SnapTests
     {
         var session = new Session(Drawing.New());
         Assert.True(session.Script(["LINE 0,0 1000,0", "CIRCLE 3000,0 500"]).Ok);
-        Assert.True(session.Submit("OSNAP"));
+        Assert.True(session.Submit("-OSNAP"));
         Assert.True(session.Submit(modes));
         return session;
     }
@@ -28,7 +28,7 @@ public class SnapTests
         Assert.Equal((new Pt(500, 0), "mid"), Next(session, new(0, 900), new(510, 10)));
         Assert.Equal("", Next(session, new(0, 900), new(3010, 10)).Item2);
         session.Cancel();
-        session.Submit("OSNAP");
+        session.Submit("-OSNAP");
         session.Submit("centre");
         Assert.Equal((new Pt(3000, 0), "center"), Next(session, new(0, 900), new(3010, 10)));
         Assert.Equal("", Next(session, new(0, 900), new(510, 10)).Item2);
@@ -40,7 +40,7 @@ public class SnapTests
         var session = Drawn("per");
         Assert.Equal((new Pt(300, 0), "perpendicular"), Next(session, new(300, 900), new(320, 20)));
         session.Cancel();
-        session.Submit("OSNAP");
+        session.Submit("-OSNAP");
         session.Submit("nea");
         Assert.Equal((new Pt(320, 0), "nearest"), Next(session, new(300, 900), new(320, 20)));
     }

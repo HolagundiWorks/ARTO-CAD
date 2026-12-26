@@ -39,6 +39,10 @@ internal sealed partial class Settings : UserControl
             snaps.Items.Add(item);
             points.Add((item, mode));
         }
+        var more = new MenuFlyoutItem { Text = "Snap settings…" };
+        more.Click += (_, _) => { session.Submit("OSNAP"); changed(); };
+        snaps.Items.Add(new MenuFlyoutSeparator());
+        snaps.Items.Add(more);
         var choose = new DropDownButton { Content = Icons.Get("settings"), Height = 24, MinWidth = 0, Padding = new(8, 0, 8, 0), Flyout = snaps };
         Named(choose, "Object snap points");
 

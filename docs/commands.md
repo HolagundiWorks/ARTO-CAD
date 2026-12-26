@@ -16,8 +16,9 @@ dotnet build ArtoCad.slnx
 - Space or Enter runs a command and accepts a value. Enter on an empty line repeats the last command. Esc cancels.
 - Points are `x,y`, `@dx,dy` or `@length<angle`. You can also point with the mouse and type a distance.
 - F8 turns ortho on and off. F3 turns object snap on and off. The wheel zooms and the middle button pans.
-- `OSNAP` chooses what snaps: END, MID, CEN, QUA, INT, INS, PER (perpendicular) and NEA (nearest), such as
-  `OSNAP end,mid,per`. The choice is kept for next time.
+- `OSNAP` (or **Snap settings…** by the Snap button) opens the object snap window. `-OSNAP` types the modes instead:
+  END, MID, CEN, QUA, INT, INS, PER (perpendicular) and NEA (nearest), such as
+  `-OSNAP end,mid,per`. The choice is kept for next time.
 - `HELP` lists every command.
 
 | Work | Commands and short forms |

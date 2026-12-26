@@ -417,6 +417,7 @@ internal sealed partial class MainWindow : Window
                 case "SAVEAS": await Save(true); break;
                 case "EXPORT": await Export(); break;
                 case "IMPORT": await Import(); break;
+                case "OSNAP": await SnapDialog.Show(session, root.XamlRoot); Refresh(); break;
                 case "RECOVER": await Recover(); break;
                 case "PLOT": await PlotSheet(argument); break;
                 case "AGENT": await SetUpAgent(); break;
