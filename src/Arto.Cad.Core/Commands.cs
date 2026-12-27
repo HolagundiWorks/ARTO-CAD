@@ -142,6 +142,7 @@ public static partial class Commands
         new("LAYOFF", [], "pick objects", LayerOff),
         new("LAYON", [], "", LayerOn),
         new("CHLAYER", [], "layer objects ⏎", ChangeLayer),
+        new("TRACEWALLS", ["TW"], "objects: makes walls of parallel face lines", TraceWalls),
         new("TOLEVEL", ["PLACE"], "objects base level place: moves part of an import onto a floor and the standard layers", ToLevel),
         new("NOTE", [], "title text: keeps a note for the sheets; ? lists them", NoteCommand),
         new("NOTES", [], "the notes and legends in a window", s => s.Scripting ? NoteCommand(s) : Do(() => s.Request("NOTES", ""))),

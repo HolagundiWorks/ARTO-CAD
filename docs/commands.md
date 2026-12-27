@@ -154,7 +154,10 @@ make a region. Shapes standing inside it stay empty, so a pick between the two f
 Cut walls are hatched by their wall type's material and columns as concrete, at real sizes (brick and concrete 75 mm,
 block 100 mm, stone 150 mm apart), and follow the walls as they change. `MATHATCH Off` turns this off; a hatch drawn by
 hand over a wall or column takes its place. SECTION hatches walls by material, and floors, roof, columns and beams as
-concrete. Walls imported as loose lines are not hatched unless they are closed outlines: trace them with WALL or HATCH.
+concrete.
+
+`TRACEWALLS` (`TW`) makes walls of picked face lines: two parallel lines 60 to 450 mm apart become one wall, pieces run
+on across junctions, and door and window gaps stay. TOLEVEL does this for the wall lines it places.
 
 ## Notes and legends
 

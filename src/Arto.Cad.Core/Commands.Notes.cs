@@ -143,10 +143,25 @@ public static partial class Commands
                 };
         var used = s.Drawing.Entities.Concat(s.Drawing.Blocks.Values.SelectMany(b => b.Entities)).Select(e => e.Layer).ToHashSet(StringComparer.OrdinalIgnoreCase);
         s.Drawing.Layers.RemoveAll(l => targets.ContainsKey(l.Name) && !used.Contains(l.Name) && !LayerMap.IsStandard(l.Name) && l.Name != s.Drawing.CurrentLayer);
+        // Wall faces brought in as lines become walls, so that they are hatched and take doors and windows.
+        var faces = s.Drawing.Entities.Where(e => ids.Contains(e.Id) && e.Level == floor && e.Layer == "A-WALL" && e is LineEntity or PolyEntity)
+            .Select(e => e.Id).ToHashSet();
+        var traced = WallTrace.Trace(s.Drawing, faces).Walls;
         (s.Drawing.CurrentLevel, s.Drawing.Tab) = (floor, "Working");
         if (s.Drawing.CurrentLayer.StartsWith("SK-", StringComparison.OrdinalIgnoreCase)) s.Drawing.CurrentLayer = Take("A-WALL");
         s.Drawing.Changed();
         Materials.Sync(s.Drawing);
-        s.Say($"{placed} objects placed on {floor}{(kept > 0 ? $"; {kept} left in the concept" : "")}.");
+        s.Say($"{placed} objects placed on {floor}{(kept > 0 ? $"; {kept} left in the concept" : "")}." +
+            (traced > 0 ? $" {traced} walls traced from its wall lines." : ""));
+    }
+
+    private static IEnumerable<Prompt> TraceWalls(Session s)
+    {
+        var objects = Objects();
+        yield return objects;
+        var (walls, lines) = WallTrace.Trace(s.Drawing, Chosen(s, objects).Select(e => e.Id).ToHashSet());
+        if (walls == 0) throw new InvalidOperationException("No two parallel lines a wall's thickness apart (60 to 450 mm) were picked.");
+        Materials.Sync(s.Drawing);
+        s.Say($"{walls} walls traced from {lines} lines.");
     }
 }
