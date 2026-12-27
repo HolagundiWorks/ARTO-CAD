@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Imports come onto the Concept tab, and TOLEVEL places a chosen part on a floor and the standard layers. Cut walls,
+  columns and beams are hatched by material. Notes and legends are kept with the drawing and dragged onto sheets in
+  ARTO Sheets.
 - Faster: hatching round furniture, moving the pointer and autosave no longer slow down large drawings.
 - A damaged DWG no longer freezes the app, and sizes too large to save are refused.
 - Concept tab for rough design, and VERSION: save tabs as versions, compare with now, and restore or keep current.

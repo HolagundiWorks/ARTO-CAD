@@ -172,7 +172,11 @@ public sealed partial class Session
         // A grip edit leaves its object selected.
         if (keptSelection is not null) Selection.AddRange(keptSelection.Where(id => Drawing.Find(id) is not null));
         keptSelection = null;
-        if (before is { } snapshot && snapshot.Version != Drawing.Version) Remember(snapshot);
+        if (before is { } snapshot && snapshot.Version != Drawing.Version)
+        {
+            if (MaterialHatch) Materials.Sync(Drawing);
+            Remember(snapshot);
+        }
         before = null;
     }
 
@@ -560,12 +564,19 @@ public sealed partial class Session
     }
 
     /// <summary>A change made from a panel or menu, undone like a command.</summary>
+    /// <summary>Whether cut walls and columns are hatched by material as they are drawn.</summary>
+    public bool MaterialHatch { get; set; }
+
     public void Change(Action<Drawing> change)
     {
         Cancel();
         var snapshot = Drawing.Snapshot();
         change(Drawing);
-        if (snapshot.Version != Drawing.Version) Remember(snapshot);
+        if (snapshot.Version != Drawing.Version)
+        {
+            if (MaterialHatch) Materials.Sync(Drawing);
+            Remember(snapshot);
+        }
         Updated?.Invoke();
     }
 

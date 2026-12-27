@@ -37,7 +37,7 @@ public static class Program
 
         // A client starts this with every session. Only a call to a tool needs a window, so until one comes the
         // greeting and the lists are answered here.
-        var idle = new Mcp(() => new Session(Drawing.New()));
+        var idle = new Mcp(() => new Session(Drawing.New()) { MaterialHatch = true });
         string? first = null;
         while (first is null && await input.ReadLineAsync() is { } asked)
         {

@@ -76,6 +76,11 @@ internal sealed partial class MainWindow
         {
             foreach (var tab in Disciplines.Tabs)
                 disciplineTabs.Children.Add(ViewTab(tab.Title, tab.Name, true, () => { Run(["TAB", tab.Name]); Refresh(); }));
+            // Not a view of the drawing: it opens the notes and legends.
+            var notes = Shaped(new Button { Content = "Notes", Height = 24, MinHeight = 24, Padding = new(8, 0, 8, 0), Margin = new(Flare, 0, 0, 0) }, true);
+            AutomationProperties.SetName(notes, "Notes");
+            notes.Click += (_, _) => { Run(["NOTES"]); Refresh(); };
+            disciplineTabs.Children.Add(notes);
             trace.FontSize = TextSizes.Body;
             trace.VerticalAlignment = VerticalAlignment.Center;
             AutomationProperties.SetName(trace, "Trace");

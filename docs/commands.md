@@ -33,6 +33,9 @@ dotnet build ArtoCad.slnx
 | Other | UNITS `UN`, TEXTSIZE, U, REDO, ZOOM `Z`, PLOT, NEW, OPEN, SAVE, SAVEAS, IMPORT, RECOVER, AGENT `AI` |
 
 IMPORT asks for the units the file is drawn in, shows its size in them, and can bring the file in as one block.
+What is imported comes in on the Concept tab, each object remembering the layer it was on. `TOLEVEL` (`PLACE`) then
+moves a chosen part onto a floor: pick the objects and a base point that is the same on every floor, name the level,
+and give where the base point goes (0,0 by default). Layers go to the standard set; it asks about names it cannot place.
 
 ## Side panes and bottom bar
 
@@ -147,6 +150,18 @@ Levels are the floors of one drawing, sharing its layers and origin. Only the cu
 Type `HATCH`, choose a pattern and spacing, then pick a point inside a region. Lines that only meet or cross are enough to
 make a region. Shapes standing inside it stay empty, so a pick between the two faces of a wall hatches the wall. Choose
 **Select** to hatch closed objects instead.
+
+Cut walls are hatched by their wall type's material and columns as concrete, at real sizes (brick and concrete 75 mm,
+block 100 mm, stone 150 mm apart), and follow the walls as they change. `MATHATCH Off` turns this off; a hatch drawn by
+hand over a wall or column takes its place. SECTION hatches walls by material, and floors, roof, columns and beams as
+concrete. Walls imported as loose lines are not hatched unless they are closed outlines: trace them with WALL or HATCH.
+
+## Notes and legends
+
+`NOTES`, or the Notes tab, opens the drawing's notes: a title and text each. A row beginning `[BLOCK]` shows that symbol
+before its words. `LEGEND` makes a legend of the electrical, plumbing or air conditioning symbols placed, `NOTE` writes
+one from the command line, and `TONOTE` moves writing and symbols drawn beside a plan into a note. Notes are placed on
+sheets in ARTO Sheets.
 
 ## Takeoff
 

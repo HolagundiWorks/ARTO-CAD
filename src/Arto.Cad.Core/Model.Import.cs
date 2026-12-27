@@ -11,6 +11,18 @@ public sealed partial class Drawing
     }
 
     /// <summary>
+    /// Brings another drawing in as a concept: its objects onto the sketch layer, each keeping the name of the layer it
+    /// came on, for TOLEVEL to map to the standard layers.
+    /// </summary>
+    public int ImportAsConcept(Drawing other)
+    {
+        if (!Layers.Any(l => l.Name == Disciplines.SketchLayer)) SetLayer(new(Disciplines.SketchLayer, 8));
+        foreach (var entity in Incoming(other))
+            Add(entity with { Layer = Disciplines.SketchLayer, Source = entity.Source.Length > 0 ? entity.Source : entity.Layer });
+        return other.Entities.Count;
+    }
+
+    /// <summary>
     /// Brings another drawing in as one block, placed where it was drawn, with its lower left corner as the grip.
     /// Returns the name the block was given.
     /// </summary>

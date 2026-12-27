@@ -25,12 +25,18 @@ internal sealed partial class MainWindow
             var block = "";
             session.Change(drawing =>
             {
-                if (choice.Block is null) drawing.Import(loaded.Drawing);
-                else block = drawing.ImportAsBlock(loaded.Drawing, choice.Block);
+                if (choice.Block is null) drawing.ImportAsConcept(loaded.Drawing);
+                else
+                {
+                    block = drawing.ImportAsBlock(loaded.Drawing, choice.Block);
+                    if (!drawing.Layers.Any(l => l.Name == Disciplines.SketchLayer)) drawing.SetLayer(new(Disciplines.SketchLayer, 8));
+                    drawing.Replace(drawing.Entities[^1] with { Layer = Disciplines.SketchLayer, Source = drawing.Entities[^1].Layer });
+                }
+                drawing.Tab = "Concept";
             });
-            SuggestLayerMap();
             session.Say($"Imported {count} objects from {file.Name}{(block.Length > 0 ? $" as block {block}" : "")}." +
-                (loaded.Skipped > 0 ? $" {loaded.Skipped} of kinds ARTO Draft does not read are left out." : ""));
+                (loaded.Skipped > 0 ? $" {loaded.Skipped} of kinds ARTO Draft does not read are left out." : "") +
+                " It is on the Concept tab: TOLEVEL places a part of it on a floor.");
             canvas.Fit();
         }
         catch (Exception exception) when (Unreadable(exception) || exception is InvalidOperationException)

@@ -15,7 +15,7 @@ namespace Arto.Cad;
 /// <summary>The whole app: a menu bar, model space with the history and command bar floating on it, and one line of status. No tool bars.</summary>
 internal sealed partial class MainWindow : Window
 {
-    private readonly Session session = new(Drawing.New());
+    private readonly Session session = new(Drawing.New()) { MaterialHatch = true };
     private readonly DrawingCanvas canvas;
     private readonly Agent agent;
     private readonly LeftPane leftPane;
@@ -436,6 +436,7 @@ internal sealed partial class MainWindow : Window
                 case "STANDARDS": await StandardsDialog.Show(session, root.XamlRoot); Refresh(); break;
                 case "SYNC": SyncProject(); break;
                 case "VERSIONS": await VersionHistory(); break;
+                case "NOTES": await NotesWindow(); break;
                 case "OSNAP": await SnapDialog.Show(session, root.XamlRoot); Refresh(); break;
                 case "RECOVER": await Recover(); break;
                 case "PLOT": await PlotSheet(argument); break;

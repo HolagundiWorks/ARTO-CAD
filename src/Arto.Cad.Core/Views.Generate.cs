@@ -30,12 +30,12 @@ public static class Elevator
 
         void Line(double a, double z, double b, double y, string layer) =>
             made.Add(new LineEntity(at + new Pt(a, z), at + new Pt(b, y)) { Layer = layer });
-        void Box(double a, double b, double z, double y, string layer, bool hatched)
+        void Box(double a, double b, double z, double y, string layer, (string Pattern, double Millimetres)? material)
         {
             if (b - a <= Geo.Eps || y - z <= Geo.Eps) return;
             Pt[] corners = [at + new Pt(a, z), at + new Pt(b, z), at + new Pt(b, y), at + new Pt(a, y)];
             made.Add(new PolyEntity(corners.Select(c => new Vertex(c)).ToArray(), true) { Layer = layer });
-            if (hatched) made.Add(new HatchEntity(corners, "ANSI31", Units(60), 0) { Layer = layer });
+            if (material is var (pattern, millimetres)) made.Add(new HatchEntity(corners, pattern, Units(millimetres), 0) { Layer = layer });
         }
 
         var drawn = 0;
@@ -84,11 +84,11 @@ public static class Elevator
                             var along = stretch.Param(p) * stretch.Length;
                             if (Openings(wall, stretch).FirstOrDefault(o => Math.Abs(o.Middle - along) < o.Width / 2) is { } hole)
                             {
-                                Box(a, b, floor, floor + Math.Min(hole.From, tall), cutLayer, true);
-                                Box(a, b, floor + hole.To, floor + tall, cutLayer, true);
+                                Box(a, b, floor, floor + Math.Min(hole.From, tall), cutLayer, Materials.Of(drawing, wall));
+                                Box(a, b, floor + hole.To, floor + tall, cutLayer, Materials.Of(drawing, wall));
                                 if (hole.Window) Line(station, floor + hole.From, station, floor + hole.To, seenLayer);
                             }
-                            else Box(a, b, floor, floor + tall, cutLayer, true);
+                            else Box(a, b, floor, floor + tall, cutLayer, Materials.Of(drawing, wall));
                             drawn++;
                         }
                     }
@@ -111,11 +111,11 @@ public static class Elevator
                     seen = seen.SelectMany(k => new[] { (k.A, Math.Min(k.B, a)), (Math.Max(k.A, b), k.B) }).Where(k => k.Item2 - k.Item1 > Geo.Eps).ToList();
                 foreach (var (a, b) in seen)
                 {
-                    Box(a, b, floor, floor + tall, seenLayer, false);
+                    Box(a, b, floor, floor + tall, seenLayer, null);
                     foreach (var hole in Openings(wall, stretch))
                     {
                         var middle = s + (t >= s ? 1 : -1) * hole.Middle;
-                        Box(Math.Max(a, middle - hole.Width / 2), Math.Min(b, middle + hole.Width / 2), floor + hole.From, floor + hole.To, seenLayer, false);
+                        Box(Math.Max(a, middle - hole.Width / 2), Math.Min(b, middle + hole.Width / 2), floor + hole.From, floor + hole.To, seenLayer, null);
                     }
                     (first, last, storey) = (Math.Min(first, a), Math.Max(last, b), Math.Max(storey, tall));
                     drawn++;
@@ -123,10 +123,27 @@ public static class Elevator
                 covered.Add((from, to));
             }
 
+            // Columns the line cuts stand the height of the storey; beams it cuts hang below the slab.
+            if (cut)
+                foreach (var poly in drawing.Entities.OfType<PolyEntity>().Where(p => p.Closed && (name.Length == 0 || p.Level.Equals(name, StringComparison.OrdinalIgnoreCase))))
+                {
+                    var column = poly.Layer.EndsWith("-COLS", StringComparison.OrdinalIgnoreCase);
+                    if (!column && !poly.Layer.Equals("S-BEAM", StringComparison.OrdinalIgnoreCase)) continue;
+                    var stations = poly.Curves(drawing).SelectMany(c => c is Seg side ? Geo.Intersect(new Seg(start, end), side).Where(p => side.Param(p) is >= 0 and <= 1) : [])
+                        .Select(p => Pt.Dot(p - start, u)).Where(x => x >= 0 && x <= length).ToList();
+                    if (stations.Count < 2) continue;
+                    var (a, b) = (stations.Min(), stations.Max());
+                    var tall = storey > 0 ? storey : Units(3000) - slab;
+                    var deep = Standards.Find(drawing, Standards.Beam, poly.TypeCode) is { Height: > 0 } type ? Units(type.Height) : Units(Standards.Height(drawing, "beam"));
+                    Box(a, b, column ? floor : floor + Math.Max(0, tall - deep), floor + tall, cutLayer, Materials.Concrete);
+                    (first, last, storey) = (Math.Min(first, a), Math.Max(last, b), tall);
+                    drawn++;
+                }
+
             if (first > last) continue;
             // The floor below the storey, and the roof over the topmost.
-            Box(first, last, floor - slab, floor, cutLayer, cut);
-            if (i == storeys.Count - 1) Box(first, last, floor + storey, floor + storey + slab, cutLayer, cut);
+            Box(first, last, floor - slab, floor, cutLayer, cut ? Materials.Concrete : null);
+            if (i == storeys.Count - 1) Box(first, last, floor + storey, floor + storey + slab, cutLayer, cut ? Materials.Concrete : null);
             (low, high, top) = (Math.Min(low, first), Math.Max(high, last), Math.Max(top, floor + storey + slab));
             made.Add(new TextEntity(at + new Pt(-Units(1500), floor + Units(50)), drawing.TextHeight, 0,
                 $"{(name.Length > 0 ? name.ToUpperInvariant() + " " : "")}{drawing.Format(floor)}") { Layer = seenLayer });

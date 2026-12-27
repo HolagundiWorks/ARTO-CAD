@@ -20,7 +20,9 @@ public sealed partial class Mcp
                plot, planting and vehicles with tab "Site". get_guide "layers" lists where each thing belongs.
             6. ROOM and a point inside each room, with its name. Furniture and fittings from LIBRARY ?.
                Keep each section and elevation on its own level named Section-... or Elevation-..., never on a floor, and
-               put the symbols of a legend on a layer with ANNO in its name, so they are not counted.
+               never draw legends or notes beside the plan: keep them with LEGEND Electrical|Plumbing|Air, or NOTE (title, then
+               the text with \n between rows); ARTO Sheets places them on the sheets. Walls and columns are hatched by material
+               by themselves (MATHATCH), so do not HATCH them.
             7. view_drawing to look, check_drawing to find gaps, fix, and tell the user what you assumed.
             Think in real sizes: rooms people can use, 900 (3') clear passages or wider, doors that do not clash.
             """),
