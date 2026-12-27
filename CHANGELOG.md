@@ -4,6 +4,7 @@
 
 - ARTO Sheets lists every floor plan, layout, section and elevation to drag on, zooms and pans, and has cut, copy,
   paste, duplicate, delete and undo. TOLEVEL and TRACEWALLS make walls of imported face lines.
+- Sheets can be landscape or portrait.
 - Imports come onto the Concept tab, and TOLEVEL places a chosen part on a floor and the standard layers. Cut walls,
   columns and beams are hatched by material. Notes and legends are kept with the drawing and dragged onto sheets in
   ARTO Sheets.
