@@ -7,7 +7,9 @@
 - Sheets can be landscape or portrait.
 - ARTO Sheets has a title block designer for a strip at the right or foot, or free boxes; its layouts are saved as
   templates for any project.
-- ARTO Sheets has a menu bar, a tab for each open sheet and for the designer, and side panels that fold away.
+- ARTO Sheets has a menu bar, a tab for each open sheet and for the designer, and a command bar.
+- ARTO Draft and ARTO Sheets fold their side panels with a button at each end of the menu row (Ctrl+B, Ctrl+Alt+B);
+  Ctrl+K goes to the command bar.
 - Imports come onto the Concept tab, and TOLEVEL places a chosen part on a floor and the standard layers. Cut walls,
   columns and beams are hatched by material. Notes and legends are kept with the drawing and dragged onto sheets in
   ARTO Sheets.

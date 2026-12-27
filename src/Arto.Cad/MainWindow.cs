@@ -150,7 +150,8 @@ internal sealed partial class MainWindow : Window
             """);
         leftHost = new(leftPane, leftPane.Sections, true);
         rightHost = new(rightPane, rightPane.Sections, false);
-        root.Children.Add(Menu());
+        var menu = Menu();
+        root.Children.Add(Shell.Top(menu, Shell.PanelButton(true, () => Flip(leftShown, leftHost)), Shell.PanelButton(false, () => Flip(rightShown, rightHost))));
         var tabs = new ScrollViewer
         {
             Content = disciplineTabs, HorizontalScrollMode = ScrollMode.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -336,6 +337,9 @@ internal sealed partial class MainWindow : Window
             case VirtualKey.O when control: _ = Open(); break;
             case VirtualKey.N when control: _ = NewDrawing(); break;
             case VirtualKey.P when control: session.Cancel(); session.Submit("PLOT"); break;
+            case VirtualKey.B when control && Down(VirtualKey.Menu): Flip(rightShown, rightHost); break;
+            case VirtualKey.B when control: Flip(leftShown, leftHost); break;
+            case VirtualKey.K when control: input.Focus(FocusState.Programmatic); break;
             default: handled = false; break;
         }
         args.Handled = handled;
