@@ -292,15 +292,53 @@ public sealed record HatchEntity(IReadOnlyList<Pt> Outline, string Pattern, doub
     /// </summary>
     public IEnumerable<Seg> Lines(Drawing drawing, double spacing)
     {
-        var lines = Lines(spacing);
-        if (Pattern is "SOLID" or "FILL" || Layer is not ("A-ANNO-PATT" or "A-FLOR")) return lines;
-        var standing = drawing.Entities.OfType<InsertEntity>()
+        if (Pattern is "SOLID" or "FILL" || Layer is not ("A-ANNO-PATT" or "A-FLOR")) return Lines(spacing);
+        // Worked out once after each change: it is asked for at every redraw and every save.
+        var cut = drawing.Cut;
+        if (cut.Clipped.TryGetValue((this, spacing), out var done)) return done;
+        var (min, max) = Box(Outline);
+        // Only what stands on this floor, is shown and is near enough to reach into the hatch.
+        var near = cut.Standing(drawing).Where(s => (s.Level == Level || s.Level == "" || s.Level == Drawing.EveryLevel)
+            && s.Min.X <= max.X && s.Max.X >= min.X && s.Min.Y <= max.Y && s.Max.Y >= min.Y).ToList();
+        var strokes = new List<Seg>();
+        var pieces = new List<Seg>();
+        foreach (var line in Lines(spacing))
+        {
+            pieces.Clear();
+            pieces.Add(line);
+            var (low, high) = Box([line.A, line.B]);
+            foreach (var s in near)
+            {
+                if (s.Min.X > high.X || s.Max.X < low.X || s.Min.Y > high.Y || s.Max.Y < low.Y) continue;
+                var left = pieces.SelectMany(p => Outside(p, s.Shape)).ToList();
+                pieces.Clear();
+                pieces.AddRange(left);
+            }
+            strokes.AddRange(pieces);
+        }
+        cut.Clipped[(this, spacing)] = strokes;
+        return strokes;
+    }
+
+    private static (Pt Min, Pt Max) Box(IReadOnlyList<Pt> points)
+    {
+        var (x0, y0, x1, y1) = (double.MaxValue, double.MaxValue, double.MinValue, double.MinValue);
+        foreach (var p in points) (x0, y0, x1, y1) = (Math.Min(x0, p.X), Math.Min(y0, p.Y), Math.Max(x1, p.X), Math.Max(y1, p.Y));
+        return (new(x0, y0), new(x1, y1));
+    }
+
+    /// <summary>The shapes of the furniture and fixtures shown, and the hatch strokes already cut round them.</summary>
+    internal sealed class Cutting
+    {
+        private List<(string Level, List<Pt> Shape, Pt Min, Pt Max)>? standing;
+        public Dictionary<(HatchEntity, double), IReadOnlyList<Seg>> Clipped { get; } = [];
+
+        public List<(string Level, List<Pt> Shape, Pt Min, Pt Max)> Standing(Drawing drawing) => standing ??= drawing.Entities.OfType<InsertEntity>()
             .Where(i => i.Layer is "A-FURN" or "A-CASE" or "P-FIXT" or "L-SITE")
-            // Only what stands on this floor and is shown, so nothing unseen leaves a gap.
-            .Where(i => (i.Level == Level || i.Level == "" || i.Level == Drawing.EveryLevel)
-                && drawing.InTab(i.Layer) && drawing.LayerOf(i.Layer).Visible)
-            .Select(i => Footprint(i, drawing)).Where(f => f.Count > 2).ToList();
-        return standing.Aggregate(lines, (strokes, shape) => strokes.SelectMany(s => Outside(s, shape)));
+            // Nothing unseen leaves a gap.
+            .Where(i => drawing.InTab(i.Layer) && drawing.LayerOf(i.Layer).Visible)
+            .Select(i => (i.Level, Shape: Footprint(i, drawing))).Where(f => f.Shape.Count > 2)
+            .Select(f => (f.Level, f.Shape, Box(f.Shape).Min, Box(f.Shape).Max)).ToList();
     }
 
     // Anticlockwise.
@@ -575,6 +613,19 @@ public sealed partial class Drawing
 
     // Worked out once after each change: a wall's lines depend on the walls and openings round it.
     internal Dictionary<WallEntity, IReadOnlyList<(Seg Line, bool Outer)>> WallLines { get; } = new(ReferenceEqualityComparer.Instance);
+
+    private (long, string, int) cutFor;
+    private HatchEntity.Cutting? cutting;
+    // The tab decides what is shown, and is changed without a change to the drawing.
+    internal HatchEntity.Cutting Cut
+    {
+        get
+        {
+            var now = (Version, Tab, Entities.Count);
+            if (cutting is null || cutFor != now) (cutting, cutFor) = (new(), now);
+            return cutting;
+        }
+    }
 
     public Drawing Snapshot() => new()
     {

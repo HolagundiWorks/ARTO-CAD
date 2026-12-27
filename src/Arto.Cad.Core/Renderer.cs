@@ -74,10 +74,11 @@ public static class Renderer
     }
 
     public static void Draw(SKCanvas canvas, Drawing drawing, DrawingView view, SKTypeface? font,
-        IReadOnlyCollection<int> selection, IEnumerable<Entity> preview, RenderStyle? style = null, bool roomTints = false)
+        IReadOnlyCollection<int> selection, IEnumerable<Entity> preview, RenderStyle? style = null, bool roomTints = false, bool over = false)
     {
         style ??= RenderStyle.Screen;
-        canvas.Clear(Background);
+        // Over a picture of the drawing already painted, only the preview is added.
+        if (!over) canvas.Clear(Background);
         // Presentation only: each room is washed with a pale colour for what it is used for. Nothing is added to the drawing.
         if (roomTints)
         {
@@ -102,13 +103,13 @@ public static class Renderer
         var patterns = new Dictionary<string, SKPathEffect?>();
         var faded = false;
         // The traced level lies underneath, and is not plotted.
-        if (!style.Paper)
+        if (!style.Paper && !over)
         {
             faded = true;
             foreach (var entity in drawing.Entities.Where(drawing.Traced)) Draw(entity, false, false);
             faded = false;
         }
-        foreach (var entity in drawing.Entities.Where(drawing.Visible)) Draw(entity, chosen.Contains(entity.Id), false);
+        if (!over) foreach (var entity in drawing.Entities.Where(drawing.Visible)) Draw(entity, chosen.Contains(entity.Id), false);
         foreach (var entity in preview) Draw(entity, false, true);
         foreach (var effect in patterns.Values) effect?.Dispose();
 

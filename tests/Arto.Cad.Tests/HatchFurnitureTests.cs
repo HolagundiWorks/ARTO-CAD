@@ -44,4 +44,18 @@ public class HatchFurnitureTests
 
     [Fact]
     public void A_fan_or_a_door_does_not_cut_the_floor() => Assert.NotEqual(0, Covered(Room("E-LITE")));
+
+    [Fact]
+    public void The_gap_follows_the_furniture_and_its_layer()
+    {
+        var drawing = Room("A-FURN");
+        Assert.Equal(0, Covered(drawing));
+        var block = drawing.Entities.OfType<InsertEntity>().Single();
+        drawing.Replace(block with { At = new(9000, 9000) });
+        Assert.NotEqual(0, Covered(drawing));
+        drawing.Replace(block);
+        Assert.Equal(0, Covered(drawing));
+        drawing.SetLayer(drawing.LayerOf("A-FURN") with { Visible = false });
+        Assert.NotEqual(0, Covered(drawing));
+    }
 }

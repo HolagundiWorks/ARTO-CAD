@@ -389,7 +389,7 @@ internal sealed partial class MainWindow : Window
         RefreshViews();
         Title = $"{(session.Drawing.Version != savedVersion ? "• " : "")}{(path is null ? "Untitled" : Path.GetFileName(path))} - ARTO Draft";
         Status();
-        canvas.Invalidate();
+        canvas.Redraw();
     }
 
     /// <summary>Selecting objects opens their properties; they stay while the selection does.</summary>
@@ -485,13 +485,17 @@ internal sealed partial class MainWindow : Window
         Close();
     }
 
-    private void Keep()
+    private bool keeping;
+
+    private async void Keep()
     {
+        if (keeping) return;
+        keeping = true;
         var version = session.Drawing.Version;
         try
         {
             if (version == savedVersion) recovery.Clear();
-            else if (version != keptVersion) recovery.Keep(session.Drawing);
+            else if (version != keptVersion) await recovery.KeepLater(session.Drawing);
             keptVersion = version;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -499,6 +503,7 @@ internal sealed partial class MainWindow : Window
             session.Say($"Could not keep a recovery copy. {exception.Message}");
             Refresh();
         }
+        finally { keeping = false; }
     }
 
     private async Task Recover()

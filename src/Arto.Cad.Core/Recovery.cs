@@ -21,10 +21,39 @@ public sealed class Recovery : IDisposable
     private static FileStream Lock(string copy) =>
         new(Path.ChangeExtension(copy, ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
 
-    public void Keep(Drawing drawing) => Dxf.Save(drawing, own);
+    // One writer at a time, and a copy no longer wanted is not written after all.
+    private readonly object writing = new();
+    private int wanted;
+
+    public void Keep(Drawing drawing)
+    {
+        lock (writing) Dxf.Save(drawing, own);
+    }
+
+    /// <summary>
+    /// Keeps the drawing as it is now without holding up the window: the copy of it is taken at once and written on
+    /// another thread.
+    /// </summary>
+    public Task KeepLater(Drawing drawing)
+    {
+        var copy = drawing.Snapshot();
+        var asked = Volatile.Read(ref wanted);
+        return Task.Run(() =>
+        {
+            lock (writing)
+                if (asked == wanted) Dxf.Save(copy, own);
+        });
+    }
 
     /// <summary>The work is saved or given up, so the copy is not needed.</summary>
-    public void Clear() => Delete(own);
+    public void Clear()
+    {
+        lock (writing)
+        {
+            wanted++;
+            Delete(own);
+        }
+    }
 
     /// <summary>The newest copy left behind by a window that did not close, or null.</summary>
     public string? Left() => new DirectoryInfo(folder).GetFiles("*.dxf")

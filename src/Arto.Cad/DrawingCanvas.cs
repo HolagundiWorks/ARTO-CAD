@@ -203,6 +203,38 @@ internal sealed partial class DrawingCanvas : UserControl
         }
     }
 
+    // The drawing itself, painted once and laid under the crosshair and the other aids until something in it changes.
+    private SKBitmap? surface, still;
+    private object? stillOf;
+    private bool stale;
+
+    /// <summary>The drawing or how it is shown has changed; moving the pointer only needs Invalidate.</summary>
+    public void Redraw()
+    {
+        stale = true;
+        Invalidate();
+    }
+
+    private SKBitmap Still(int width, int height, float scale)
+    {
+        var drawing = session.Drawing;
+        var chosen = new HashCode();
+        foreach (var id in session.Selection) chosen.Add(id);
+        var now = (drawing, drawing.Version, drawing.Tab, drawing.TraceTab, drawing.TraceLevel, drawing.CurrentLevel,
+            drawing.CurrentLayer, view, chosen.ToHashCode(), session.Selection.Count, session.ShowWeights, width, height);
+        if (still is not null && !stale && now.Equals(stillOf)) return still;
+        if (still is null || still.Width != width || still.Height != height)
+        {
+            still?.Dispose();
+            still = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul));
+        }
+        using var canvas = new SKCanvas(still);
+        canvas.Scale(scale);
+        Renderer.Draw(canvas, drawing, view, font, session.Selection, [], RenderStyle.Screen with { Weights = session.ShowWeights });
+        (stillOf, stale) = (now, false);
+        return still;
+    }
+
     public void Invalidate()
     {
         if (queued) return;
@@ -217,9 +249,14 @@ internal sealed partial class DrawingCanvas : UserControl
         if (width < 1 || height < 1) return;
         if (bitmap is null || bitmap.PixelWidth != width || bitmap.PixelHeight != height)
             image.Source = bitmap = new WriteableBitmap(width, height);
-        using var surface = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul));
+        if (surface is null || surface.Width != width || surface.Height != height)
+        {
+            surface?.Dispose();
+            surface = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul));
+        }
         using (var canvas = new SKCanvas(surface))
         {
+            canvas.DrawBitmap(Still(width, height, (float)scale), 0, 0, SKSamplingOptions.Default);
             canvas.Scale((float)scale);
             var prompt = session.Current;
             IReadOnlyList<Entity> preview = [];
@@ -227,7 +264,7 @@ internal sealed partial class DrawingCanvas : UserControl
             // A preview of an impossible shape shows nothing.
             catch (Exception exception) when (exception is InvalidOperationException or ArgumentException) { }
             Renderer.Draw(canvas, session.Drawing, view, font, session.Selection, preview,
-                RenderStyle.Screen with { Weights = session.ShowWeights });
+                RenderStyle.Screen with { Weights = session.ShowWeights }, over: true);
 
             using var paint = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1, Color = Renderer.Color(7) };
             SKPoint Screen(Pt p)

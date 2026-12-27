@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Faster: hatching round furniture, moving the pointer and autosave no longer slow down large drawings.
 - A damaged DWG no longer freezes the app, and sizes too large to save are refused.
 - Concept tab for rough design, and VERSION: save tabs as versions, compare with now, and restore or keep current.
 - ARTO receives counts of openings and fixtures and room floor areas; ARTO Sheets makes a full sheet set in one step.
