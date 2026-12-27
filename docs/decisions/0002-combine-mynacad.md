@@ -10,7 +10,7 @@ The owner had two CAD programs: MynaCAD, a Rust 2D CAD app (a fork of cadcraft),
 - This repository is the one ARTO CAD. ARTO CAD moved here out of the ARTO source tree, with its own copy of the drawing
   view types, theme file, fonts and icon.
 - MynaCAD's features are brought over one at a time, rewritten in C#. MynaCAD's code is not included here.
-- MynaCAD stays as it is, as the reference. Its `docs/` describe the behaviour to match.
+- MynaCAD stays as it is, as the reference. Its `docs/` describe the behaviour to match. Its repository was removed on 2026-12-27; the owner keeps a copy of the source outside this repository.
 - MynaCAD's suite links (MynaHub, MynaOps, `.osp` project files) are not carried over. ARTO takes quantities through the
   takeoff CSV.
 

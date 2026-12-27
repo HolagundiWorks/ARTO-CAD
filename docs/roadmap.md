@@ -13,7 +13,7 @@ accessibility, display scaling.
 
 ## From MynaCAD, in order
 
-The order is a proposal. MynaCAD's `docs/status.md` says what it had and how far each part was tested.
+The order is a proposal. The MynaCAD source is kept outside this repository; its `docs/status.md` says what it had and how far each part was tested.
 
 1. **Do not lose work:** done (autosave, recovery, dated backups).
 2. **Drawing basics:** done except splines and polar tracking.
