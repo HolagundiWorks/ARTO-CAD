@@ -296,4 +296,4 @@ what is already drawn.
 
 `AUTODIM` (`ADIM`) adds dimension chains outside the walls of the current floor: openings, walls, then overall.
 
-`SHEETS` opens [ARTO Sheets](sheets.md) on the folder of the saved drawing.
+`SHEETS` opens [ARTO Sheets](https://github.com/HolagundiWorks/ARTO-Sheets) on the folder of the saved drawing.

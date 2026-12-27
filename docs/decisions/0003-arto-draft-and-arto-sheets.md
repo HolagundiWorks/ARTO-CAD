@@ -15,3 +15,8 @@ Date: 2026-12-26. Status: accepted.
 - The three meet in the project folder, through the live `.artodb` database.
 
 Internal namespaces keep `Arto.Cad`.
+
+## Later
+
+On 2026-12-27 ARTO Sheets moved to its own repository, [ARTO-Sheets](https://github.com/HolagundiWorks/ARTO-Sheets). It links this one for the
+drawing engine.

@@ -37,4 +37,5 @@ dotnet test ArtoCad.slnx
 
 ## ARTO Sheets
 
-Sheet sets, name plates, revisions and PDF issues for ARTO Draft drawings: see [docs/sheets.md](docs/sheets.md).
+Sheet sets, title blocks, revisions and PDF issues for ARTO Draft drawings are a separate app in
+[ARTO-Sheets](https://github.com/HolagundiWorks/ARTO-Sheets).

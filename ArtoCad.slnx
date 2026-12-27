@@ -1,8 +1,6 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Arto.Cad.Core/Arto.Cad.Core.csproj" />
-    <Project Path="src/Arto.Sheets/Arto.Sheets.csproj" />
-    <Project Path="src/Arto.Sheets.Core/Arto.Sheets.Core.csproj" />
     <Project Path="src/Arto.Cad/Arto.Cad.csproj" />
   </Folder>
   <Folder Name="/tests/">

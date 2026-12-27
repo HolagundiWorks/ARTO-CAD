@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- ARTO Sheets moved to its own repository, ARTO-Sheets.
+
 - ARTO Sheets lists every floor plan, layout, section and elevation to drag on, zooms and pans, and has cut, copy,
   paste, duplicate, delete and undo. TOLEVEL and TRACEWALLS make walls of imported face lines.
 - Sheets can be landscape or portrait.
