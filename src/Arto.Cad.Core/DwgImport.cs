@@ -115,7 +115,7 @@ public static class DwgImport
             if (renamed.Count == 0) return;
             Entity Point(Entity entity) =>
                 entity is InsertEntity insert && renamed.TryGetValue(insert.Block, out var name) ? insert with { Block = name } : entity;
-            for (var i = 0; i < drawing.Entities.Count; i++) drawing.Entities[i] = Point(drawing.Entities[i]);
+            for (var i = 0; i < drawing.Entities.Count; i++) { drawing.Entities[i] = Point(drawing.Entities[i]); Limits.Check(drawing.Entities[i]); }
             foreach (var (name, block) in drawing.Blocks.ToArray()) drawing.Blocks[name] = block with { Entities = block.Entities.Select(Point).ToArray() };
             foreach (var name in renamed.Keys) drawing.Blocks.Remove(name);
         }

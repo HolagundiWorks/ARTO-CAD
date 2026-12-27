@@ -558,7 +558,8 @@ internal sealed partial class MainWindow : Window
     }
 
     private static bool IsDwg(string file) => Path.GetExtension(file).Equals(".dwg", StringComparison.OrdinalIgnoreCase);
-    private static DxfLoad Read(string file) => IsDwg(file) ? DwgImport.Read(file) : Dxf.Read(File.ReadAllBytes(file));
+    private static DxfLoad Read(string file) =>
+        IsDwg(file) ? DwgHelper.Read(file, Environment.ProcessPath!, TimeSpan.FromSeconds(60)) : Dxf.Read(File.ReadAllBytes(file));
     private static bool Unreadable(Exception exception) =>
         exception is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException;
 

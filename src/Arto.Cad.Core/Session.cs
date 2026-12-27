@@ -154,6 +154,9 @@ public sealed partial class Session
         }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or InvalidDataException)
         {
+            // Not half a copy or half an array.
+            if (exception is TooLargeException && before is { } whole && whole.Version != Drawing.Version) Drawing.Restore(whole);
+            if (exception is TooLargeException) before = null;
             Fail(exception.Message);
             Finish();
         }

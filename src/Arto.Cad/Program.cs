@@ -13,6 +13,12 @@ public static class Program
     {
         // "ArtoDraft.exe --mcp" is the stdio server an agent starts; it passes messages to the window that is open.
         if (args is ["--mcp"]) return Bridge().GetAwaiter().GetResult();
+        // The second process that reads a DWG, so that a damaged one cannot freeze the window.
+        if (args is [DwgHelper.Argument, var dwg, var dxf])
+        {
+            using var said = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };
+            return DwgHelper.Convert(dwg, dxf, said);
+        }
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Microsoft.UI.Xaml.Application.Start(_ =>
         {

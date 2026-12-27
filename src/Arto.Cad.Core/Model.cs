@@ -545,6 +545,7 @@ public sealed partial class Drawing
             added = added with { Layer = Disciplines.SketchLayer };
         }
         if (added is InsertEntity insert) added = Openings.Marked(this, insert);
+        Limits.Check(added);
         Entities.Add(added);
         Changed();
         return added;
@@ -555,6 +556,7 @@ public sealed partial class Drawing
         var at = Entities.FindIndex(e => e.Id == entity.Id);
         if (at < 0) return;
         if (entity is InsertEntity insert) entity = Openings.Marked(this, insert);
+        Limits.Check(entity);
         Entities[at] = entity;
         Changed();
     }
