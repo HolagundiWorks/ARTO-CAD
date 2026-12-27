@@ -5,11 +5,9 @@
 - ARTO Sheets lists every floor plan, layout, section and elevation to drag on, zooms and pans, and has cut, copy,
   paste, duplicate, delete and undo. TOLEVEL and TRACEWALLS make walls of imported face lines.
 - Sheets can be landscape or portrait.
-- ARTO Sheets has a title block designer for a strip at the right or foot, or free boxes; its layouts are saved as
-  templates for any project.
-- ARTO Sheets has a menu bar, a tab for each open sheet and for the designer, and a command bar.
-- ARTO Draft and ARTO Sheets fold their side panels with a button at each end of the menu row (Ctrl+B, Ctrl+Alt+B);
-  Ctrl+K goes to the command bar.
+- ARTO Sheets has a title block designer for a strip at the right or foot, or free boxes, with rulers, reference lines,
+  shapes, multiple selection, ordering, alignment, distribution, nudging and undo. Its layouts are saved as templates.
+- ARTO Sheets has a menu bar, a tab for each open sheet and for the designer, and floating side panes as in ARTO Draft.
 - Imports come onto the Concept tab, and TOLEVEL places a chosen part on a floor and the standard layers. Cut walls,
   columns and beams are hatched by material. Notes and legends are kept with the drawing and dragged onto sheets in
   ARTO Sheets.

@@ -4,16 +4,6 @@ namespace Arto.Cad;
 
 internal sealed partial class MainWindow
 {
-    private ToggleMenuFlyoutItem leftShown = null!, rightShown = null!;
-
-    // Folds a side pane away, or brings it back; the menu's tick says which.
-    private void Flip(ToggleMenuFlyoutItem item, Microsoft.UI.Xaml.FrameworkElement pane)
-    {
-        item.IsChecked = !item.IsChecked;
-        pane.Visibility = item.IsChecked ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
-        input.Focus(Microsoft.UI.Xaml.FocusState.Programmatic);
-    }
-
     private MenuBar Menu()
     {
         var bar = new MenuBar();
@@ -35,14 +25,6 @@ internal sealed partial class MainWindow
             menu.Items.Add(item);
         }
         void Command(params string[] words) => Run(words);
-        // Layers, building elements, blocks and hatches are in the side panes.
-        ToggleMenuFlyoutItem Side(MenuBarItem menu, string text, Microsoft.UI.Xaml.FrameworkElement pane, string keys)
-        {
-            var item = new ToggleMenuFlyoutItem { Text = text, IsChecked = true, KeyboardAcceleratorTextOverride = keys };
-            item.Click += (_, _) => pane.Visibility = item.IsChecked ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
-            menu.Items.Add(item);
-            return item;
-        }
 
         var file = Add("File");
         Item(file, "New", () => Command("NEW"), "Ctrl+N", icon: "document--add");
@@ -84,9 +66,6 @@ internal sealed partial class MainWindow
         Item(edit, "Select all", session.SelectAll, "Ctrl+A");
 
         var view = Add("View");
-        leftShown = Side(view, "Properties pane", leftHost, "Ctrl+B");
-        rightShown = Side(view, "Layers and blocks pane", rightHost, "Ctrl+Alt+B");
-        view.Items.Add(new MenuFlyoutSeparator());
         Item(view, "Zoom extents", () => canvas.Zoom("Extents"), "Z E", icon: "view");
         Item(view, "Object snap settings…", () => Command("OSNAP"), icon: "snap");
         Item(view, "Command history", () => { expanded = !expanded; Refresh(); }, "F2", icon: "list");
