@@ -16,15 +16,15 @@ accessibility, display scaling.
 The order is a proposal. The MynaCAD source is kept outside this repository; its `docs/status.md` says what it had and how far each part was tested.
 
 1. **Do not lose work:** done (autosave, recovery, dated backups).
-2. **Drawing basics:** done except splines and polar tracking.
+2. **Drawing basics:** done.
 3. **Layer set and layer mapper** for drawings from others: done.
-4. **Architecture:** walls, doors, windows, wall junctions and column grid, levels and stairs: done. Still to come: rooms, section and elevation views.
+4. **Architecture:** walls, doors, windows, wall junctions and column grid, levels, stairs, rooms, sections and elevations: done.
 5. **Block libraries:** furniture, interior, electrical, plumbing and HVAC symbols: done with `LIBRARY`. Structural detail
    drawings are left for item 7.
-6. **Schedules** (door, window, room) and takeoff by phase.
+6. **Schedules:** done. Still to come: takeoff by phase.
 7. **Structural details:** RCC column, beam, footing and slab details with IS 456 checks. They need an engineer's review
    before use.
-8. **Version history and revision register**, floor files (Xref).
+8. **Version history** and referenced drawings (Xref): done. The revision register is in ARTO Sheets.
 9. **Installer.**
 
 ## Left out
