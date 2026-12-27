@@ -259,7 +259,7 @@ public static partial class Commands
         var copies = kind.Keyword == "Polar" ? numbers[0] : numbers[0] * numbers[1];
         if (copies is < 1 or > 10000 || numbers[0] != Math.Floor(numbers[0]) || kind.Keyword != "Polar" && numbers[1] != Math.Floor(numbers[1])
             || copies * chosen.Count > 20000)
-            throw new ArgumentException("Use whole counts, up to 20,000 objects in all.");
+            throw new ArgumentException("Use whole counts: up to 10,000 copies, and 20,000 objects in all.");
         if (kind.Keyword == "Polar")
         {
             var full = Math.Abs(numbers[1]) >= 360;

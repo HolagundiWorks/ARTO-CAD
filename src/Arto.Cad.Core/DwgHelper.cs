@@ -43,8 +43,15 @@ public static class DwgHelper
             var watch = Stopwatch.StartNew();
             while (!helper.WaitForExit(100))
             {
-                helper.Refresh();
-                if (watch.Elapsed <= limit && helper.WorkingSet64 <= MostMemory) continue;
+                long memory;
+                // It may end between being asked whether it has and being asked how much it holds.
+                try
+                {
+                    helper.Refresh();
+                    memory = helper.WorkingSet64;
+                }
+                catch (InvalidOperationException) { continue; }
+                if (watch.Elapsed <= limit && memory <= MostMemory) continue;
                 helper.Kill();
                 helper.WaitForExit();
                 throw new InvalidDataException("This DWG cannot be read. It may be damaged: reading it did not finish.");
