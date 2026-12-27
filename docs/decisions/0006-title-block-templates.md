@@ -7,4 +7,5 @@ A title block template is a name, a width and an ordered list of rows. It is kep
 project's `.artodb` when a sheet uses it, so that the project draws the same on another computer. Where both have the
 name, the project's copy is used. A sheet holds only the name; without one it draws the usual block.
 
-The block is a strip down the right of the sheet in either orientation. Free placement of boxes is not offered.
+The layout is a strip at the right, a strip along the foot or free boxes, in either orientation. A free box is placed
+from the frame's right and foot, so that it keeps its place on any paper. Content is not kept clear of free boxes.
