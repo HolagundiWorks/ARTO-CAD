@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- ARTO receives one line for each wall type, the face area less openings, so a wall is not priced twice. The running
+  length is no longer sent; mark it with TAKEOFF Length where it is wanted. A length line already in an ARTO estimate
+  is removed at the next sync.
+
 - ARTO Sheets moved to its own repository, ARTO-Sheets.
 
 - ARTO Sheets lists every floor plan, layout, section and elevation to drag on, zooms and pans, and has cut, copy,

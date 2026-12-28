@@ -155,9 +155,10 @@ public class CadTests
 
         var rows = Takeoff.Sheet(s.Drawing, "plan.dxf").Rows.Where(r => r.Mark.StartsWith("Wall ", StringComparison.Ordinal)).ToList();
 
-        Assert.Equal(14m, rows.Single(r => r.Unit == "m").Quantity);
-        var area = rows.Single(r => r.Unit == "m2").Quantity;
-        Assert.Equal(14m * 2.55m - 1.2m * 1.2m, area);
+        // One line for each wall type, so a wall cannot be priced by length and again by area.
+        var wall = Assert.Single(rows);
+        Assert.Equal("m2", wall.Unit);
+        Assert.Equal(14m * 2.55m - 1.2m * 1.2m, wall.Quantity);
     }
 
     [Fact]

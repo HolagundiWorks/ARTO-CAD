@@ -285,9 +285,10 @@ A drawing opened or first saved in a folder that has a database (`.artodb`) join
 ARTO Launcher needs no setting up. The launcher gives Draft the project's folder: its latest drawing opens, or a first
 one is made and saved.
 
-Walls, doors, windows, fixtures and room floor areas reach ARTO without being marked. Each wall type gives its running
-length and the area of one face less its openings, using the type's height, or lintel plus beam for a wall with no type.
-These are face areas in one estimate across all floors; volumes are not worked out.
+Walls, doors, windows, fixtures and room floor areas reach ARTO without being marked. Each wall type gives one line, the
+area of one face less its openings, using the type's height, or lintel plus beam for a wall with no type. These are face
+areas in one estimate across all floors; volumes are not worked out. For a running length, such as a damp proof course,
+mark the walls with `TAKEOFF Length`.
 
 For a drawing of your own, `SYNC` (File > Sync with ARTO) makes a database (`.artodb`) beside the saved drawing and keeps it current as you work.
 In ARTO, link that file under Project details > Files and backups. Project details, levels, heights, wall and

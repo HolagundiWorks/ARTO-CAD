@@ -150,7 +150,7 @@ public static class Takeoff
             yield return Row($"{group.Key.Trade}: {group.Key.Name}", "nr", group.Count(), group.Select(i => i.At),
                 string.Join(", ", group.Select(i => i.Layer).Distinct().Order()), "Count");
         var metres = drawing.MetresPerUnit;
-        // Walls by type: the length along the centre line, and the area of one face with its openings taken out.
+        // Walls by type: the area of one face with its openings taken out. A length line for the same wall would be priced twice.
         var types = WallTypes.All(drawing);
         foreach (var group in entities.OfType<WallEntity>().GroupBy(w => (w.Type, w.Thickness)).OrderBy(g => g.Key.Type, StringComparer.Ordinal))
         {
@@ -161,8 +161,6 @@ public static class Takeoff
             var layers = string.Join(", ", group.Select(w => w.Layer).Distinct().Order());
             var length = group.Sum(w => w.Length) * metres;
             if (length <= 0) continue;
-            yield return Row(name + ", length", "m", (decimal)Math.Round(length, 4), path, layers, "Length");
-
             var height = type is { Height: > 0 } ? type.Height : Standards.Height(drawing, "lintel") + Standards.Height(drawing, "beam");
             var area = length * height / 1000;
             foreach (var opening in group.SelectMany(w => w.Openings(drawing)))
