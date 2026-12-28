@@ -90,11 +90,38 @@ internal sealed partial class MainWindow
         return took;
     }
 
-    /// <summary>Said on opening or first saving a drawing that has a database beside it but is not yet connected.</summary>
+    /// <summary>A drawing opened or first saved in a project folder joins the database there, without being asked.</summary>
     private void NoticeProject()
     {
-        if (LinkedDatabase() is null && ProjectFile.Beside(path, "") is { } found)
-            session.Say($"{System.IO.Path.GetFileName(found)} is beside this drawing. SYNC connects it to ARTO.");
+        if (LinkedDatabase() is null && ProjectFile.Beside(path, "") is not null) SyncProject();
+    }
+
+    /// <summary>A project's folder, as ARTO Launcher gives it: its latest drawing, or a first one.</summary>
+    private async Task OpenFolder(string folder)
+    {
+        try
+        {
+            folder = System.IO.Path.GetFullPath(folder);
+            var latest = Directory.GetFiles(folder, "*.dxf").OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+            if (latest is not null)
+            {
+                Load(latest);
+                return;
+            }
+            // Named after the project's database, since the folder itself may only be called Drawings.
+            var name = Directory.GetFiles(folder, "*" + SharedDatabase.Extension).Select(System.IO.Path.GetFileNameWithoutExtension)
+                .FirstOrDefault() ?? new DirectoryInfo(folder).Name;
+            (path, suggested) = (System.IO.Path.Combine(folder, name + ".dxf"), name);
+            NoticeProject();
+            // Saved at once, so that the drawing is in the folder for ARTO Sheets to find.
+            await Save(false);
+            Refresh();
+        }
+        catch (Exception exception) when (SyncFailure(exception))
+        {
+            session.Say($"Could not open the project folder. {exception.Message}");
+            Refresh();
+        }
     }
 
     private async Task Underlay(string action)

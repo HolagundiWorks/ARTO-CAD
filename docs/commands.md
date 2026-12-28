@@ -281,7 +281,15 @@ slope), `RAILING`, `COUNTER`, `CABINET` (a run of base, wall or tall units by wi
 
 ## Live sync with ARTO
 
-`SYNC` (File > Sync with ARTO) makes a database (`.artodb`) beside the saved drawing and keeps it current as you work.
+A drawing opened or first saved in a folder that has a database (`.artodb`) joins it by itself, so a project made in
+ARTO Launcher needs no setting up. The launcher gives Draft the project's folder: its latest drawing opens, or a first
+one is made and saved.
+
+Walls, doors, windows, fixtures and room floor areas reach ARTO without being marked. Each wall type gives its running
+length and the area of one face less its openings, using the type's height, or lintel plus beam for a wall with no type.
+These are face areas in one estimate across all floors; volumes are not worked out.
+
+For a drawing of your own, `SYNC` (File > Sync with ARTO) makes a database (`.artodb`) beside the saved drawing and keeps it current as you work.
 In ARTO, link that file under Project details > Files and backups. Project details, levels, heights, wall and
 component types and specifications then go both ways, and the drawing's `TAKEOFF` items go into an estimate in ARTO.
 Both applications can be open at once. Keep the folder on a local disk: the database does not work reliably on a

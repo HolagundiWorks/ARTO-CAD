@@ -20,8 +20,8 @@ public static class SharedDatabase
     {
         if (File.Exists(path)) throw new InvalidOperationException($"{Path.GetFileName(path)} is there already.");
         using var db = Open(path, SqliteOpenMode.ReadWriteCreate);
-        // Write-ahead logging lets one application read while the other writes.
-        Run(db, null, "PRAGMA journal_mode = WAL");
+        // SQLite's default rollback journal stays: write-ahead logging does not work when other PCs reach the file
+        // through a shared folder.
         using var transaction = db.BeginTransaction();
         Run(db, transaction, $"""
             PRAGMA application_id = {ApplicationId};

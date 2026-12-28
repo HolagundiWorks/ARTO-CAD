@@ -148,6 +148,19 @@ public class CadTests
     }
 
     [Fact]
+    public void Walls_reach_ARTO_without_being_marked()
+    {
+        // 14 m of 230 wall with no type, so as high as lintel and beam (2.55 m), and one 1.2 m window from sill to lintel.
+        var s = Run("WALL T 230 0,0 4000,0 4000,3000 0,3000 C", "WINDOW W 1200 2000,0");
+
+        var rows = Takeoff.Sheet(s.Drawing, "plan.dxf").Rows.Where(r => r.Mark.StartsWith("Wall ", StringComparison.Ordinal)).ToList();
+
+        Assert.Equal(14m, rows.Single(r => r.Unit == "m").Quantity);
+        var area = rows.Single(r => r.Unit == "m2").Quantity;
+        Assert.Equal(14m * 2.55m - 1.2m * 1.2m, area);
+    }
+
+    [Fact]
     public void Takeoff_follows_the_drawing_and_exports_what_ARTO_reads()
     {
         var s = Run("RECTANG 0,0 4000,3000", "LINE 1000,0 1900,0");

@@ -150,11 +150,44 @@ public static class Takeoff
             yield return Row($"{group.Key.Trade}: {group.Key.Name}", "nr", group.Count(), group.Select(i => i.At),
                 string.Join(", ", group.Select(i => i.Layer).Distinct().Order()), "Count");
         var metres = drawing.MetresPerUnit;
+        // Walls by type: the length along the centre line, and the area of one face with its openings taken out.
+        var types = WallTypes.All(drawing);
+        foreach (var group in entities.OfType<WallEntity>().GroupBy(w => (w.Type, w.Thickness)).OrderBy(g => g.Key.Type, StringComparer.Ordinal))
+        {
+            var type = types.FirstOrDefault(t => t.Code.Equals(group.Key.Type, StringComparison.OrdinalIgnoreCase));
+            var name = string.Join(' ', new[] { "Wall", group.Key.Type, type?.Material ?? "", drawing.Format(group.Key.Thickness), "thick" }
+                .Where(word => word.Length > 0));
+            var path = group.SelectMany(w => w.Path).ToList();
+            var layers = string.Join(", ", group.Select(w => w.Layer).Distinct().Order());
+            var length = group.Sum(w => w.Length) * metres;
+            if (length <= 0) continue;
+            yield return Row(name + ", length", "m", (decimal)Math.Round(length, 4), path, layers, "Length");
+
+            var height = type is { Height: > 0 } ? type.Height : Standards.Height(drawing, "lintel") + Standards.Height(drawing, "beam");
+            var area = length * height / 1000;
+            foreach (var opening in group.SelectMany(w => w.Openings(drawing)))
+                area -= opening.Width * metres * OpeningHeight(drawing, opening.Opening) / 1000;
+            if (area > 0)
+                yield return Row($"{name} x {Standards.Show(drawing, height)} high, area less openings", "m2",
+                    (decimal)Math.Round(area, 4), path, layers, "Length x height - openings");
+        }
         foreach (var room in entities.OfType<RoomEntity>())
         {
             var area = (decimal)Math.Round(room.Area * metres * metres, 4);
             if (area > 0) yield return Row($"Floor area {room.Label} {room.Name}", "m2", area, room.Outline, room.Layer, "Area");
         }
+    }
+
+    /// <summary>An opening's height in millimetres: its own, its type's, else from the floor or the sill up to the lintel.</summary>
+    private static double OpeningHeight(Drawing drawing, InsertEntity opening)
+    {
+        if (opening.Height > 0) return opening.Height;
+        var window = opening.Block.StartsWith("WINDOW", StringComparison.Ordinal);
+        var type = opening.Code.Length == 0 ? null
+            : Standards.Find(drawing, window ? Standards.Window : Standards.Door, opening.Code);
+        if (type is not null && Placing.Fits(drawing, type, opening)) return type.Height;
+        var sill = !window ? 0 : opening.Sill > 0 ? opening.Sill : Standards.Height(drawing, "sill");
+        return Math.Max(0, Standards.Height(drawing, "lintel") - sill);
     }
 
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();

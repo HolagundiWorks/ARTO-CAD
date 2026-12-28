@@ -82,6 +82,7 @@ internal sealed partial class MainWindow : Window
         session.Say("ARTO Draft. Type a command (HELP lists them). Start with / to ask the AI.");
         if (!agent.Listen()) session.Say("Another ARTO Draft window holds the agent connection.");
         if (open is not null && File.Exists(open)) Load(open);
+        else if (open is not null && Directory.Exists(open)) root.Loaded += async (_, _) => await OpenFolder(open);
         if (recovery.Left() is { } left)
             session.Say($"Unsaved work from {File.GetLastWriteTime(left):dd MMM HH:mm} was found. Type RECOVER to open it.");
         Refresh();
