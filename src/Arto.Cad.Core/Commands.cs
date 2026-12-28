@@ -1,3 +1,4 @@
+using System.Globalization;
 namespace Arto.Cad;
 
 /// <param name="Host">The window carries it out, so a script cannot use it.</param>
@@ -170,7 +171,8 @@ public static partial class Commands
         Window("SAVEAS", [], "save DXF under a new name"),
         Window("IMPORT", [], "bring a DWG or DXF into this drawing"),
         Window("RECOVER", [], "open unsaved work left by a crash"),
-        new("PLOT", ["PRINT"], "paper scale [Window/Extents] [Mono/Color] to PDF", PlotCommand, true),
+        new("PLOT", ["PRINT"], "pick an area, or Enter for the whole drawing, to PDF [Paper/Block/Scale/Colour]", PlotCommand, true),
+        Window("TITLEBLOCK", ["TB", "NAMEPLATE"], "design the title block used when plotting"),
         new("PROJECT", ["PJ"], "project, client, sheet and firm details; in scripts field value, or ?",
             s => s.Scripting ? ProjectDetails(s) : Do(() => s.Request("PROJECT", ""))),
         new("ZOOM", ["Z"], "Extents, Window, In, Out", Zoom, true),
@@ -212,27 +214,70 @@ public static partial class Commands
 
     private static IEnumerable<Prompt> PlotCommand(Session s)
     {
-        var paper = new Prompt(Ask.Word, "Paper <A3>", [.. Cad.Plot.Papers.Keys]);
-        yield return paper;
-        var scale = new Prompt(Ask.Number, "Scale 1: <Fit>", "Fit");
-        yield return scale;
-        var denominator = scale.Entered || scale.Keyword == "Fit" ? 0 : scale.Value;
-        if (denominator < 0) throw new ArgumentException("Enter a scale such as 100 for 1:100.");
-        var area = new Prompt(Ask.Word, "Plot area <Extents>", "Extents", "Window");
-        yield return area;
-        var window = "";
-        if (area.Keyword == "Window")
+        string Kept(string key, string otherwise) => s.Drawing.Info.TryGetValue(key, out var value) && value.Length > 0 ? value : otherwise;
+        void Keep(string key, string value)
         {
-            var first = new Prompt(Ask.Point, "First corner");
-            yield return first;
-            var second = new Prompt(Ask.Point, "Opposite corner") { From = first.Point };
-            yield return second;
-            if (first.Entered || second.Entered) yield break;
-            window = FormattableString.Invariant($" {first.Point.X} {first.Point.Y} {second.Point.X} {second.Point.Y}");
+            s.Drawing.Info[key] = value;
+            s.Drawing.Changed();
         }
-        var colour = new Prompt(Ask.Word, "Colour <Mono>", "Mono", "Color");
-        yield return colour;
-        s.Request("PLOT", FormattableString.Invariant($"{(paper.Entered ? "A3" : paper.Keyword)} {denominator} {(colour.Keyword == "Color" ? "Color" : "Mono")}") + window);
+        while (true)
+        {
+            var paper = Kept(Cad.Plot.PaperKey, "A3");
+            var scale = Kept(Cad.Plot.ScaleKey, "Auto");
+            var block = Kept(Cad.Plot.BlockKey, "Usual");
+            var colour = Kept(Cad.Plot.ColourKey, "Mono");
+            var first = new Prompt(Ask.Point,
+                $"First corner of what to plot <whole drawing> ({paper}, {(scale == "Auto" ? "auto scale" : scale == "Fit" ? "fit" : "1:" + scale)}, {block} block, {colour})",
+                "Paper", "Block", "Scale", "Colour");
+            yield return first;
+            if (!first.Entered && first.Keyword == "Paper")
+            {
+                var choice = new Prompt(Ask.Word, $"Paper <{paper}>", [.. Cad.Plot.Papers.Keys]);
+                yield return choice;
+                if (!choice.Entered) Keep(Cad.Plot.PaperKey, choice.Keyword);
+            }
+            else if (!first.Entered && first.Keyword == "Block")
+            {
+                var names = new List<string> { "Usual" };
+                names.AddRange(PlateLibrary.For(s.DrawingFile?.Invoke()).Select(t => t.Name));
+                s.Say($"Title blocks: {string.Join(", ", names)}. Design them with TITLEBLOCK.");
+                var choice = new Prompt(Ask.Text, $"Title block <{block}>");
+                yield return choice;
+                if (choice.Entered) continue;
+                var found = names.FirstOrDefault(n => n.Equals(choice.Text.Trim(), StringComparison.OrdinalIgnoreCase));
+                if (found is null) s.Say($"There is no title block {choice.Text.Trim()}.");
+                else Keep(Cad.Plot.BlockKey, found);
+            }
+            else if (!first.Entered && first.Keyword == "Scale")
+            {
+                var choice = new Prompt(Ask.Number, $"Scale 1: <{scale}>", "Auto", "Fit");
+                yield return choice;
+                if (choice.Entered) continue;
+                if (choice.Keyword is "Auto" or "Fit") Keep(Cad.Plot.ScaleKey, choice.Keyword);
+                else if (choice.Value > 0) Keep(Cad.Plot.ScaleKey, choice.Value.ToString("0.##", CultureInfo.InvariantCulture));
+                else s.Say("Enter a scale such as 100 for 1:100.");
+            }
+            else if (!first.Entered && first.Keyword == "Colour")
+            {
+                var choice = new Prompt(Ask.Word, $"Colour <{colour}>", "Mono", "Color");
+                yield return choice;
+                if (!choice.Entered) Keep(Cad.Plot.ColourKey, choice.Keyword);
+            }
+            else
+            {
+                var window = "";
+                if (!first.Entered)
+                {
+                    var second = new Prompt(Ask.Point, "Opposite corner") { From = first.Point };
+                    yield return second;
+                    if (second.Entered) yield break;
+                    window = FormattableString.Invariant($" {first.Point.X} {first.Point.Y} {second.Point.X} {second.Point.Y}");
+                }
+                var denominator = scale == "Auto" ? "-1" : scale == "Fit" ? "0" : scale;
+                s.Request("PLOT", $"{paper} {denominator} {colour}{window}");
+                yield break;
+            }
+        }
     }
 
     private static IEnumerable<Prompt> Zoom(Session s)

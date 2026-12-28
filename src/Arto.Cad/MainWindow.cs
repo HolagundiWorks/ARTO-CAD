@@ -50,6 +50,7 @@ internal sealed partial class MainWindow : Window
         var fontFile = Path.Combine(AppContext.BaseDirectory, "Assets", "NotoSans-Regular.ttf");
         var font = File.Exists(fontFile) ? SKTypeface.FromFile(fontFile) : null;
         canvas = new(session, font);
+        session.DrawingFile = () => path;
         var mcp = new Mcp(() => session, font, () => path);
         mcp.Started += () => canvas.Fit();
         agent = new(mcp, DispatcherQueue);
@@ -442,6 +443,7 @@ internal sealed partial class MainWindow : Window
                 case "OSNAP": await SnapDialog.Show(session, root.XamlRoot); Refresh(); break;
                 case "RECOVER": await Recover(); break;
                 case "PLOT": await PlotSheet(argument); break;
+                case "TITLEBLOCK": DesignTitleBlocks(); break;
                 case "AGENT": await SetUpAgent(); break;
             }
         });
@@ -608,6 +610,12 @@ internal sealed partial class MainWindow : Window
         double Number(int i) => double.Parse(words[i], CultureInfo.InvariantCulture);
         var settings = new PlotSettings(words[0], Number(1), words[2] == "Mono",
             words.Length == 7 ? new Pt(Number(3), Number(4)) : null, words.Length == 7 ? new Pt(Number(5), Number(6)) : null);
+        if (session.Drawing.Info.GetValueOrDefault(Cad.Plot.BlockKey) is { Length: > 0 } chosen && chosen != "Usual")
+        {
+            var block = PlateLibrary.For(path).FirstOrDefault(t => t.Name.Equals(chosen, StringComparison.OrdinalIgnoreCase));
+            if (block is null) session.Say($"The title block {chosen} was not found, so the usual one is used.");
+            settings = settings with { Block = block };
+        }
         var name = path is null ? suggested : Path.GetFileNameWithoutExtension(path);
         if (await Target("PDF sheet", ".pdf", name) is not { } target) return;
         try
@@ -626,6 +634,23 @@ internal sealed partial class MainWindow : Window
             session.Say($"Could not plot. {exception.Message}");
         }
         Refresh();
+    }
+
+    private TitleBlockWindow? designer;
+
+    private void DesignTitleBlocks()
+    {
+        if (designer is not null) { designer.Activate(); return; }
+        var font = Path.Combine(AppContext.BaseDirectory, "Assets", "NotoSans-Regular.ttf");
+        designer = new TitleBlockWindow(session.Drawing.Snapshot(), path, File.Exists(font) ? SKTypeface.FromFile(font) : null,
+            File.Exists(LogoFile) ? File.ReadAllBytes(LogoFile) : null, name =>
+            {
+                session.Drawing.Info[Cad.Plot.BlockKey] = name;
+                session.Drawing.Changed();
+                Refresh();
+            });
+        designer.Closed += (_, _) => designer = null;
+        designer.Activate();
     }
 
     private async Task<string?> Target(string type, string extension, string name)

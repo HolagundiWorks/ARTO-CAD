@@ -30,7 +30,7 @@ dotnet build ArtoCad.slnx
 | Notes | LEADER `LE` |
 | Measure | DIMLINEAR `DLI`, DIMALIGNED `DAL`, DIMRADIUS `DRA`, DIMDIAMETER `DDI`, DIMANGULAR `DAN`, DIST `DI`, AREA `AA`, ROOMTAG `RT`, ROOMDIM `RDIM`, TAKEOFF `TO` |
 | Layers | LAYER `LA`, LAYMAP, -LAYER, LTSCALE, LWDISPLAY `LWT`, LAYISO, LAYUNISO, LAYOFF, LAYON, CHLAYER |
-| Other | UNITS `UN`, TEXTSIZE, U, REDO, ZOOM `Z`, PLOT, NEW, OPEN, SAVE, SAVEAS, IMPORT, RECOVER, AGENT `AI` |
+| Other | UNITS `UN`, TEXTSIZE, U, REDO, ZOOM `Z`, PLOT, TITLEBLOCK `TB`, NEW, OPEN, SAVE, SAVEAS, IMPORT, RECOVER, AGENT `AI` |
 
 IMPORT asks for the units the file is drawn in, shows its size in them, and can bring the file in as one block.
 What is imported comes in on the Concept tab, each object remembering the layer it was on. `TOLEVEL` (`PLACE`) then
@@ -93,7 +93,7 @@ and give where the base point goes (0,0 by default). Layers go to the standard s
   Previous and Next between the project, the drawing and the firm. Details already entered open read only; Edit changes them.
 - The firm's logo (PNG or JPEG) is chosen on the firm step and kept on this PC, not in the drawing.
 - They are saved in the drawing. The firm's details are also kept on this PC and filled into new drawings.
-- When a drawing has any of them, the PDF plot gets a frame and a title plate down the right. Otherwise it has one title
+- Without a designed title block, a drawing that has any of them plots with a frame and a title plate down the right. Otherwise it has one title
   line at the foot.
 - In a script or from an agent, `PROJECT client.name Asha Rao` sets one field and `PROJECT ?` lists them.
 
@@ -188,7 +188,14 @@ which keeps them in an estimate.
 - The canvas is white. Every colour number is shown, and plotted in colour, in a shade with at least 4.5:1 contrast against
   white (WCAG 2 AA), so yellow looks dark gold and colour 7 is black. The DXF keeps the number, so another program shows
   its own shade. A locked layer is dimmed to no less than 3:1, and a traced level is deliberately faint.
-- **Plot** makes a PDF at a chosen paper size and scale, in black or colour. Print the PDF to get paper.
+- **Plot** (`PLOT`, Ctrl+P) makes a PDF. Pick two corners round what is to be plotted, or press Enter for the whole
+  drawing; only the picked area prints. The paper turns upright or lies on its long side, whichever draws the area larger
+  beside the title block. `Paper`, `Block`, `Scale` and `Colour` set the rest and are remembered with the drawing. The
+  usual scale is `Auto`, the largest standard scale that fits; `Fit` fills the sheet. Print the PDF to get paper.
+- `TITLEBLOCK` (File > Title block designer) designs the block: a strip at the right or along the foot, or free boxes,
+  holding the firm's logo and details, the project and drawing particulars, a north point and your own words and shapes.
+  A block is saved to your library and, for a saved drawing, to `titleblocks.json` in its folder. **Use for plots** makes
+  it the drawing's block.
 
 ## AI
 

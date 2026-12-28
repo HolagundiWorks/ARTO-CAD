@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- PLOT asks for the area first and turns the paper to suit it, at the largest standard scale that fits.
+- A title block designer (TITLEBLOCK), moved from ARTO Sheets; PLOT draws the designed block.
+
 - ARTO receives one line for each wall type, the face area less openings, so a wall is not priced twice. The running
   length is no longer sent; mark it with TAKEOFF Length where it is wanted. A length line already in an ARTO estimate
   is removed at the next sync.

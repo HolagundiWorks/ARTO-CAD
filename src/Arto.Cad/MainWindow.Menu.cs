@@ -50,6 +50,7 @@ internal sealed partial class MainWindow
         Item(file, "Version history…", () => Command("VERSION"), "VER", icon: "list");
         file.Items.Add(new MenuFlyoutSeparator());
         Item(file, "Plot to PDF…", () => Command("PLOT"), "Ctrl+P", icon: "document--pdf");
+        Item(file, "Title block designer…", () => Command("TITLEBLOCK"), "TB", icon: "settings");
         file.Items.Add(new MenuFlyoutSeparator());
         Item(file, "Exit", Close, icon: "logout");
 
