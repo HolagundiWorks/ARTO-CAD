@@ -30,7 +30,7 @@ dotnet build ArtoCad.slnx
 | Notes | LEADER `LE` |
 | Measure | DIMLINEAR `DLI`, DIMALIGNED `DAL`, DIMRADIUS `DRA`, DIMDIAMETER `DDI`, DIMANGULAR `DAN`, DIST `DI`, AREA `AA`, ROOMTAG `RT`, ROOMDIM `RDIM`, TAKEOFF `TO` |
 | Layers | LAYER `LA`, LAYMAP, -LAYER, LTSCALE, LWDISPLAY `LWT`, LAYISO, LAYUNISO, LAYOFF, LAYON, CHLAYER |
-| Other | UNITS `UN`, TEXTSIZE, U, REDO, ZOOM `Z`, PLOT, TITLEBLOCK `TB`, NEW, OPEN, SAVE, SAVEAS, IMPORT, RECOVER, AGENT `AI` |
+| Other | UNITS `UN`, TEXTSIZE, U, REDO, ZOOM `Z`, PLOT, TITLEBLOCK `TB`, DRAWING `DRG`, NEW, OPEN, SAVE, SAVEAS, IMPORT, RECOVER, AGENT `AI` |
 
 IMPORT asks for the units the file is drawn in, shows its size in them, and can bring the file in as one block.
 What is imported comes in on the Concept tab, each object remembering the layer it was on. `TOLEVEL` (`PLACE`) then
@@ -277,6 +277,29 @@ slope), `RAILING`, `COUNTER`, `CABINET` (a run of base, wall or tall units by wi
 - `SCHEDULE` (File > Schedules): openings, finishes, furniture and fixtures, kitchen units, walls, specifications and
   the area statement, listed or placed on the drawing. The area statement gives carpet and built-up
   areas, coverage, FSI and setbacks from the `BUILTUP` and `PLOTLINE` outlines.
+
+## A project as separate drawings
+
+A project opened from its folder for the first time is kept as separate files, named from the project:
+
+| File | Holds |
+| --- | --- |
+| `Name-Architecture-Ground.dxf` | One floor's walls, openings, rooms, columns, furniture and notes. |
+| `Name-Electrical-Ground.dxf` (and Plumbing, Structural, Concept) | That discipline's work on the floor, over the floor's architecture plan. |
+| `Name-Site.dxf` | The site plan. |
+| `Name-Section-1.dxf`, `Name-Elevation-1.dxf` | One section or elevation. |
+
+- A discipline tab, a floor tab or `LEVEL Set` opens that file; it is made when first asked for. The file being left
+  is saved. `DRAWING` opens one by discipline and floor, and `DRAWING List` shows them all.
+- `LEVEL New` makes the floor's file, and `LEVEL Copy` copies this floor's objects into another floor's file.
+- The architecture plan lies underneath the other disciplines as a reference, and is read again when their file opens.
+- `SECTION` and `ELEVATION` ask for the line and the side, then make a file. It is drawn again when an architecture or
+  structural plan is saved: what is on A-SECT, A-ELEV and A-LEVL is replaced, and what you added on other layers stays.
+- `DRAWING Split` (File menu) turns a single drawing into these files and moves it into `Before split`. In ARTO the
+  single drawing's quantities are emptied and each file sends its own, so rates entered against the old items do not
+  carry over. Sections and elevations drawn before the split are not redrawn.
+- Legends, and dimensions or notes on the `A-ANNO` layers, go to the architecture file.
+- An agent cannot move between the files; open the one it is to work on.
 
 ## Sections, elevations and references
 

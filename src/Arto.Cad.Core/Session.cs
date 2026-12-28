@@ -587,5 +587,6 @@ public sealed partial class Session
     {
         if (!scripting) HostRequested?.Invoke(command, argument);
         else if (command == "EXPORT") Say("Export is for the user: type TAKEOFF Export.");
+        else if (command is "DRAWING" or "VIEW") Say("That is another file of the set: ask the user to open it in ARTO Draft.");
     }
 }

@@ -35,6 +35,8 @@ internal sealed partial class MainWindow
         Item(file, "Save", () => Command("SAVE"), "Ctrl+S", icon: "save");
         Item(file, "Save as…", () => Command("SAVEAS"), "Ctrl+Shift+S", icon: "save");
         file.Items.Add(new MenuFlyoutSeparator());
+        Item(file, "Drawings of this project…", () => Command("DRAWING", "List"), "DRG", icon: "folder--open");
+        Item(file, "Split into floor and discipline files…", () => Command("DRAWING", "Split"), icon: "floorplan");
         Item(file, "Project details…", () => Command("PROJECT"), "PJ", icon: "floorplan");
         Item(file, "Project standards…", () => Command("STANDARDS"), "STD", icon: "list");
         Item(file, "Specifications…", () => Command("SPECLIST"), icon: "list");

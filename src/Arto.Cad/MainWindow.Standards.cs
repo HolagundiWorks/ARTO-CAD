@@ -111,9 +111,11 @@ internal sealed partial class MainWindow
             // Named after the project's database, since the folder itself may only be called Drawings.
             var name = Directory.GetFiles(folder, "*" + SharedDatabase.Extension).Select(System.IO.Path.GetFileNameWithoutExtension)
                 .FirstOrDefault() ?? new DirectoryInfo(folder).Name;
-            (path, suggested) = (System.IO.Path.Combine(folder, name + ".dxf"), name);
+            // A new project starts as a set: a file for each floor and discipline, named from the project.
+            session.Load(DrawingSet.Part(session.Drawing, name, DrawingSet.Architecture, DrawingSet.FirstFloor));
+            (path, suggested) = (System.IO.Path.Combine(folder, DrawingSet.FileName(name, DrawingSet.Architecture, DrawingSet.FirstFloor)), name);
             NoticeProject();
-            // Saved at once, so that the drawing is in the folder for ARTO Sheets to find.
+            // Saved at once, so that the drawing is in its folder.
             await Save(false);
             Refresh();
         }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A project is kept as a file for each floor and discipline, the site and each section and elevation, named for it.
+  DRAWING Split does the same to a single drawing.
 - PLOT asks for the area first and turns the paper to suit it, at the largest standard scale that fits.
 - A title block designer (TITLEBLOCK), moved from ARTO Sheets; PLOT draws the designed block.
 

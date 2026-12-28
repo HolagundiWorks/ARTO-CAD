@@ -39,7 +39,7 @@ public static class Plot
         var (width, height) = (Math.Max(right - left, 1e-9), Math.Max(top - bottom, 1e-9));
         var block = settings.Block;
         // With project details there is a title plate down the right; without them, a title line at the foot.
-        var details = drawing.Info.Keys.Any(k => !k.StartsWith("draft.plot.", StringComparison.Ordinal));
+        var details = drawing.Info.Keys.Any(k => !k.StartsWith("draft.", StringComparison.Ordinal));
         var usual = block is null && details ? TitleBlock.Width(paper.Short) : 0;
 
         // Upright or lying, whichever draws the area larger beside the title block; when neither does, as the area is shaped.

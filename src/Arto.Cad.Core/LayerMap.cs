@@ -45,7 +45,7 @@ public static class LayerMap
     /// <summary>Layers with objects that are not in the standard set, with how many objects and where they would go.</summary>
     public static IReadOnlyList<(string Name, int Objects, string? Suggested)> Foreign(Drawing drawing) => drawing.Entities
         .GroupBy(e => e.Layer, StringComparer.OrdinalIgnoreCase)
-        .Where(g => !IsStandard(g.Key))
+        .Where(g => !IsStandard(g.Key) && !g.Key.Equals(References.Layer, StringComparison.OrdinalIgnoreCase))
         .Select(g => (g.Key, g.Count(), Suggest(g.Key)))
         .OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase).ToList();
 

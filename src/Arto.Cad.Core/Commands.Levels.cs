@@ -26,6 +26,14 @@ public static partial class Commands
         });
         yield return name;
         if (name.Entered) yield break;
+        var set = DrawingSet.Is(drawing);
+        var kind = DrawingSet.Get(drawing, DrawingSet.KindKey) is { Length: > 0 } held && held != DrawingSet.View && held != DrawingSet.Site
+            ? held : DrawingSet.Architecture;
+        if (set && action.Keyword == "Trace" && !Same(name.Text, "Off"))
+        {
+            s.Say("Each floor is its own file here. XREF Attach lays another floor's plan underneath.");
+            yield break;
+        }
         var found = drawing.Levels.FirstOrDefault(l => Same(l.Name, name.Text));
         if (action.Keyword == "New")
         {
@@ -53,12 +61,24 @@ public static partial class Commands
                 else
                 {
                     Levels.Add(drawing, name.Text, elevation);
+                    if (set)
+                    {
+                        Levels.Annotate(drawing);
+                        drawing.Changed();
+                        s.Request("DRAWING", $"{kind} {name.Text}");
+                        break;
+                    }
                     drawing.CurrentLevel = name.Text;
                     s.Selection.Clear();
                 }
                 Levels.Annotate(drawing);
                 break;
             case "Set":
+                if (set)
+                {
+                    s.Request("DRAWING", $"{kind} {found!.Name}");
+                    yield break;
+                }
                 drawing.CurrentLevel = found!.Name;
                 if (Same(drawing.TraceLevel, found.Name)) drawing.TraceLevel = "";
                 s.Selection.Clear();
@@ -69,6 +89,11 @@ public static partial class Commands
                 break;
             case "Copy":
                 if (Same(found!.Name, drawing.CurrentLevel)) throw new InvalidOperationException("That is the current level.");
+                if (set)
+                {
+                    s.Request("DRAWING", $"Copy {kind} {found.Name}");
+                    yield break;
+                }
                 var copies = drawing.Entities.Where(e => Same(e.Level, drawing.CurrentLevel)).ToList();
                 foreach (var entity in copies) drawing.Add(entity with { Level = found.Name });
                 s.Say($"{copies.Count} objects copied to {found.Name}.");
@@ -77,6 +102,9 @@ public static partial class Commands
                 if (Same(found!.Name, drawing.CurrentLevel)) throw new InvalidOperationException("Set another level first.");
                 if (drawing.Entities.Any(e => Same(e.Level, found.Name) && !Same(e.Layer, Levels.Layer)))
                     throw new InvalidOperationException($"{found.Name} has objects on it. Erase them first.");
+                if (set && System.IO.Path.GetDirectoryName(s.DrawingFile?.Invoke()) is { } folder
+                    && DrawingSet.HasFloor(folder, DrawingSet.Get(drawing, DrawingSet.NameKey), found.Name))
+                    throw new InvalidOperationException($"{found.Name} has its own files. Remove them from the folder first.");
                 drawing.Levels.Remove(found);
                 if (Same(drawing.TraceLevel, found.Name)) drawing.TraceLevel = "";
                 Levels.Annotate(drawing);

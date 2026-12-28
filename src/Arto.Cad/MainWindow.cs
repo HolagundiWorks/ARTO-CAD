@@ -444,6 +444,8 @@ internal sealed partial class MainWindow : Window
                 case "RECOVER": await Recover(); break;
                 case "PLOT": await PlotSheet(argument); break;
                 case "TITLEBLOCK": DesignTitleBlocks(); break;
+                case "DRAWING": await DrawingFiles(argument); break;
+                case "VIEW": await MakeView(argument); break;
                 case "AGENT": await SetUpAgent(); break;
             }
         });
@@ -579,6 +581,7 @@ internal sealed partial class MainWindow : Window
         {
             var loaded = Read(file);
             session.Load(loaded.Drawing);
+            LayUnder(Path.GetFullPath(file));
             // A DWG is only read: the drawing has no file until it is saved as DXF.
             (path, skipped, savedVersion) = (IsDwg(file) ? null : Path.GetFullPath(file), loaded.Skipped, session.Drawing.Version);
             suggested = Path.GetFileNameWithoutExtension(file);
@@ -681,6 +684,7 @@ internal sealed partial class MainWindow : Window
             session.Say($"Saved {Path.GetFileName(target)}");
             // A drawing that has just joined a project folder is told of the project file there.
             if (moved) NoticeProject();
+            RedrawViews();
             Refresh();
             return true;
         }

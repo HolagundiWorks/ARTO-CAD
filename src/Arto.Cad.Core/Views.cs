@@ -30,13 +30,13 @@ public static class Disciplines
     // What a services drawing is read against.
     private static readonly string[] Background =
         ["0", "A-WALL", "A-DOOR", "A-GLAZ", "A-COLS", "S-COLS", "A-GRID", "A-GRID-IDEN", "A-ROOM", "A-STRS", "A-LIFT",
-            "A-ANNO-TEXT", "A-ANNO-TTLB", "A-LEVL"];
+            "A-ANNO-TEXT", "A-ANNO-TTLB", "A-LEVL", "X-REF"];
     private static readonly string[] Site =
-        ["0", "A-WALL", "A-ROOF", "A-GRID", "A-GRID-IDEN", "A-ANNO-TEXT", "A-ANNO-DIMS", "A-ANNO-TTLB", "A-LEVL"];
+        ["0", "A-WALL", "A-ROOF", "A-GRID", "A-GRID-IDEN", "A-ANNO-TEXT", "A-ANNO-DIMS", "A-ANNO-TTLB", "A-LEVL", "X-REF"];
 
     // What the frame is read against.
     private static readonly string[] Frame =
-        ["0", "A-WALL", "A-COLS", "A-GRID", "A-GRID-IDEN", "A-ANNO-TEXT", "A-ANNO-DIMS", "A-ANNO-TTLB", "A-LEVL"];
+        ["0", "A-WALL", "A-COLS", "A-GRID", "A-GRID-IDEN", "A-ANNO-TEXT", "A-ANNO-DIMS", "A-ANNO-TTLB", "A-LEVL", "X-REF"];
 
     public static bool Shows(string tab, string layer)
     {
@@ -165,7 +165,9 @@ public static class Levels
         if (floors.Count > 0 && views.Count > 0)
         {
             drawing.SetLayer(drawing.Layers.FirstOrDefault(l => Same(l.Name, Layer)) ?? LayerMap.Standard.First(l => l.Name == Layer));
-            var plan = drawing.Entities.Where(e => !IsView(e.Level) && e is not XLineEntity).SelectMany(e => e.Curves(drawing)).SelectMany(c => Geo.Flatten([c])).ToList();
+            var measured = drawing.Entities.Where(e => !IsView(e.Level) && e is not XLineEntity).ToList();
+            if (measured.Count == 0) measured = drawing.Entities.Where(e => e is not XLineEntity && !Same(e.Layer, Layer)).ToList();
+            var plan = measured.SelectMany(e => e.Curves(drawing)).SelectMany(c => Geo.Flatten([c])).ToList();
             var metre = 1 / drawing.MetresPerUnit;
             var (left, right) = plan.Count > 0 ? (plan.Min(p => p.X), plan.Max(p => p.X)) : (0, 15 * metre);
             var h = drawing.TextHeight;
@@ -200,6 +202,14 @@ public static partial class Commands
         var which = new Prompt(Ask.Word, "Tab to show", [.. Disciplines.Tabs.Select(t => t.Name)]);
         yield return which;
         if (which.Entered) yield break;
+        var kind = DrawingSet.KindOfTab(which.Keyword);
+        if (DrawingSet.Is(s.Drawing) && which.Keyword != "All" && kind != DrawingSet.Get(s.Drawing, DrawingSet.KindKey))
+        {
+            var floor = DrawingSet.Get(s.Drawing, DrawingSet.FloorKey);
+            if (Arto.Cad.Levels.IsView(floor)) floor = DrawingSet.LowestFloor(s.Drawing);
+            s.Request("DRAWING", $"{kind} {floor}");
+            yield break;
+        }
         Disciplines.Open(s.Drawing, Disciplines.Tabs.First(t => t.Name == which.Keyword));
         s.Selection.Clear();
     }

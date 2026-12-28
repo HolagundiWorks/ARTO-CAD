@@ -78,6 +78,12 @@ public static partial class Commands
         var side = new Prompt(Ask.Point, "Pick the side you look towards") { From = (start.Point + end.Point) * 0.5 };
         yield return side;
         if (side.Entered) yield break;
+        if (DrawingSet.Is(s.Drawing))
+        {
+            s.Request("VIEW", FormattableString.Invariant(
+                $"{(cut ? "cut" : "seen")} {start.Point.X} {start.Point.Y} {end.Point.X} {end.Point.Y} {side.Point.X} {side.Point.Y}"));
+            yield break;
+        }
         var cutLayer = EnsureLayer(s, "A-SECT", 7);
         var seenLayer = EnsureLayer(s, "A-ELEV", 8);
         var at = new Prompt(Ask.Point, $"Specify where the {word} goes (its left end at ground level)")
@@ -88,6 +94,42 @@ public static partial class Commands
         if (at.Entered) yield break;
         foreach (var entity in Elevator.Make(s.Drawing, start.Point, end.Point, side.Point, at.Point, cut, cutLayer, seenLayer)) s.Drawing.Add(entity);
         s.Say($"The {word} is drawn from the plan as it is now. Make it again after the plan changes.");
+    }
+
+    private static IEnumerable<Prompt> DrawingFiles(Session s)
+    {
+        var drawing = s.Drawing;
+        var what = new Prompt(Ask.Word, "Drawing <List>", [.. DrawingSet.Kinds, "Split", "List"]);
+        yield return what;
+        var choice = what.Entered ? "List" : what.Keyword;
+        if (choice == "Split")
+        {
+            if (DrawingSet.Is(drawing)) throw new InvalidOperationException("This drawing is one file of a set already.");
+            s.Request("DRAWING", choice);
+            yield break;
+        }
+        if (!DrawingSet.Is(drawing))
+        {
+            s.Say("This is a single drawing. DRAWING Split makes a file for each floor and discipline.");
+            yield break;
+        }
+        if (choice == "List")
+        {
+            s.Request("DRAWING", choice);
+            yield break;
+        }
+        var floor = DrawingSet.LowestFloor(drawing);
+        var floors = drawing.Levels.Where(l => !Arto.Cad.Levels.IsView(l.Name)).Select(l => l.Name).ToList();
+        if (floors.Contains(drawing.CurrentLevel)) floor = drawing.CurrentLevel;
+        if (choice != DrawingSet.Site && floors.Count > 1)
+        {
+            var which = new Prompt(Ask.Text, $"Floor <{floor}>");
+            yield return which;
+            if (!which.Entered)
+                floor = floors.FirstOrDefault(f => f.Equals(which.Text.Trim(), StringComparison.OrdinalIgnoreCase))
+                    ?? throw new InvalidOperationException($"There is no floor {which.Text.Trim()}. LEVEL ? lists them.");
+        }
+        s.Request("DRAWING", $"{choice} {floor}");
     }
 
     private static IEnumerable<Prompt> Reference(Session s)

@@ -47,6 +47,7 @@ public static partial class Commands
         new("SECTION", ["SEC"], "start end side place", SectionView),
         new("ELEVATION", ["ELEV"], "start end side place", ElevationView),
         new("XREF", ["XR"], "[Attach/Reload/Detach] another drawing underneath", Reference),
+        new("DRAWING", ["DRG"], "[Architecture/Electrical/Plumbing/Structural/Site/Concept/Split/List] the files of a project", DrawingFiles, true),
         new("ROOM", ["RM"], "point-inside|Outline name…", Room),
         new("DOOR", ["DR"], "[Width] middle-on-wall swing-side…", Door),
         new("WINDOW", ["WIN"], "[Width] middle-on-wall…", WindowOpening),
