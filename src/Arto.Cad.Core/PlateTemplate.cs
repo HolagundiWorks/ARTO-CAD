@@ -61,14 +61,16 @@ public sealed record PlateTemplate(string Name, double Width, IReadOnlyList<Plat
     /// <summary>The same rows as free boxes; those without a place are stacked up from the foot at the right.</summary>
     public PlateTemplate Freed()
     {
-        double x = Width, y = 0;
         var rows = Rows.ToList();
+        // A column is taken up from above whatever already stands in it.
+        double Taken(double at) => Rows.Where(r => r.W > 0 && r.H > 0 && r.X > at - Width && r.X - r.W < at).Select(r => r.Y).DefaultIfEmpty(0).Max();
+        double x = Width, y = Taken(Width);
         for (var i = rows.Count - 1; i >= 0; i--)
         {
             if (rows[i].W > 0 && rows[i].H > 0) continue;
             var tall = rows[i].Field is "logo" or "north" or "revisions" ? 20.0 : rows[i].Label.Length > 0 ? 10 : 7;
             // A column that has grown high is left for one to its left.
-            if (y + tall > 190) (x, y) = (x + Width, 0);
+            while (y + tall > 190) (x, y) = (x + Width, Taken(x + Width));
             y += tall;
             rows[i] = rows[i] with { X = x, Y = y, W = Width, H = tall };
         }

@@ -134,7 +134,7 @@ public static partial class Commands
         new("DIST", ["DI"], "point point", Distance),
         new("AREA", ["AA"], "points… ⏎ or [Object]", AreaCommand),
         new("ROOMTAG", ["RT"], "closed-object name", RoomTag),
-        new("TAKEOFF", ["TO"], "[Length/Area/Count/List/Remove/Export]", TakeoffCommand),
+        new("TAKEOFF", ["TO"], "[Length/Area/Count/List/Remove]", TakeoffCommand),
         // Layers and drawing setup
         new("LAYER", ["LA"], "layer panel; in scripts [Set/New/ON/OFF/Color/Ltype/LWeight/LOck/Unlock/?]",
             s => s.Scripting ? LayerCommand(s) : Do(() => s.Request("LAYERS", ""))),
@@ -146,7 +146,7 @@ public static partial class Commands
         new("CHLAYER", [], "layer objects ⏎", ChangeLayer),
         new("TRACEWALLS", ["TW"], "objects: makes walls of parallel face lines", TraceWalls),
         new("TOLEVEL", ["PLACE"], "objects base level place: moves part of an import onto a floor and the standard layers", ToLevel),
-        new("NOTE", [], "title text: keeps a note for the sheets; ? lists them", NoteCommand),
+        new("NOTE", [], "title text: keeps a note with the drawing; ? lists them", NoteCommand),
         new("NOTES", [], "the notes and legends in a window", s => s.Scripting ? NoteCommand(s) : Do(() => s.Request("NOTES", ""))),
         new("LEGEND", [], "Electrical|Plumbing|Air: a legend of the symbols placed, kept in the notes", Legend),
         new("TONOTE", [], "objects title: moves writing and symbols beside the plan into a note", ToNote),
@@ -157,8 +157,8 @@ public static partial class Commands
         new("SIZING", ["SZ"], "end end Compact/Cozy/Regular", Sizing),
         new("LTSCALE", ["LTS"], "factor for dashes and gaps", LineTypeScale),
         // Session
-        new("UNDO", ["U"], "", s => Do(() => { if (!s.Undo()) s.Say("Nothing to undo."); })),
-        new("REDO", [], "", s => Do(() => { if (!s.Redo()) s.Say("Nothing to redo."); })),
+        new("UNDO", ["U"], "", s => Do(() => { if (!s.Step(back: true)) s.Say("Nothing to undo."); })),
+        new("REDO", [], "", s => Do(() => { if (!s.Step(back: false)) s.Say("Nothing to redo."); })),
         new("ORTHO", [], "F8", s => Do(() => { s.Ortho = !s.Ortho; if (s.Ortho) s.Polar = false; s.Say($"Ortho {(s.Ortho ? "on" : "off")}"); })),
         new("POLAR", [], "F10", s => Do(() => { s.Polar = !s.Polar; if (s.Polar) s.Ortho = false; s.Say($"Polar tracking {(s.Polar ? "on" : "off")}"); })),
         new("LWDISPLAY", ["LWT"], "show line weights on screen", s => Do(() => { s.ShowWeights = !s.ShowWeights; s.Say($"Line weights {(s.ShowWeights ? "shown" : "hidden")}"); })),

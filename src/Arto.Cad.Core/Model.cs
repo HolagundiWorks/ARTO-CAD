@@ -609,6 +609,20 @@ public sealed partial class Drawing
     {
         Version++;
         WallLines.Clear();
+        standing = null;
+    }
+
+    private (long, int) standingFor;
+    private WallSurroundings? standing;
+    /// <summary>The walls and openings, gathered once after each change for the walls to be worked out against.</summary>
+    internal WallSurroundings Surroundings
+    {
+        get
+        {
+            var now = (Version, Entities.Count);
+            if (standing is null || standingFor != now) (standing, standingFor) = (new(this), now);
+            return standing;
+        }
     }
 
     // Worked out once after each change: a wall's lines depend on the walls and openings round it.

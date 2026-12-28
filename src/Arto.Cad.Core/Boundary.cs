@@ -41,13 +41,17 @@ public static class Boundary
         }
 
         var edges = new Dictionary<int, HashSet<int>>();
-        foreach (var segment in source)
+        var reaches = source.Select(s => Reach.Around([s.A, s.B], near)).ToArray();
+        for (var at = 0; at < source.Count; at++)
         {
+            var segment = source[at];
             var cuts = new List<double> { 0, 1 };
             var slack = near / segment.Length;
-            foreach (var other in source)
+            for (var against = 0; against < source.Count; against++)
             {
-                if (ReferenceEquals(other, segment)) continue;
+                // Lines that are nowhere near one another cannot meet.
+                if (against == at || !reaches[at].Touches(reaches[against])) continue;
+                var other = source[against];
                 // Crossings, and ends of other lines that touch this one.
                 foreach (var p in Geo.Intersect(segment, other, unbounded: true).Append(other.A).Append(other.B))
                 {

@@ -140,6 +140,7 @@ internal sealed partial class MainWindow : Window
         Grid.SetColumn(settingsBar, 1);
         foot.Children.Add(settingsBar);
         bar.Child = stack;
+        canvas.Covered = () => bar.ActualHeight + bar.Margin.Bottom;
 
         root.RowDefinitions.Add(new() { Height = GridLength.Auto });
         root.RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star) });
@@ -423,10 +424,17 @@ internal sealed partial class MainWindow : Window
         if (command == "HISTORY") { expanded = argument == "show" || !expanded; return; }
         if (command == "ZOOM") { canvas.Zoom(argument); return; }
         if (command == "LAYERS") { rightHost.Open(rightPane.Sections[0]); return; }
-        if (command == "PROJECT") { ProjectDetails(""); return; }
+        if (command == "PROJECT" && !DialogOpen()) { ProjectDetails(""); return; }
         // After the command has ended, so that a dialog or picker does not open inside it.
         DispatcherQueue.TryEnqueue(async () =>
         {
+            // Windows allows one dialog at a time, and a second one ends the program.
+            if (DialogOpen())
+            {
+                session.Say("Close the open window first.");
+                Refresh();
+                return;
+            }
             switch (command)
             {
                 case "NEW": await NewDrawing(); break;
@@ -450,6 +458,9 @@ internal sealed partial class MainWindow : Window
             }
         });
     }
+
+    private bool DialogOpen() =>
+        VisualTreeHelper.GetOpenPopupsForXamlRoot(root.XamlRoot).Any(popup => popup.Child is ContentDialog);
 
     private async Task<ContentDialogResult> Show(string title, string text, string primary, string? secondary = null)
     {

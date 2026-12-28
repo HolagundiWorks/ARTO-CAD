@@ -163,8 +163,8 @@ on across junctions, and door and window gaps stay. TOLEVEL does this for the wa
 
 `NOTES`, or the Notes tab, opens the drawing's notes: a title and text each. A row beginning `[BLOCK]` shows that symbol
 before its words. `LEGEND` makes a legend of the electrical, plumbing or air conditioning symbols placed, `NOTE` writes
-one from the command line, and `TONOTE` moves writing and symbols drawn beside a plan into a note. Notes are placed on
-sheets in ARTO Sheets.
+one from the command line, and `TONOTE` moves writing and symbols drawn beside a plan into a note. Notes are kept with the
+drawing and are not plotted.
 
 ## Takeoff
 
@@ -334,5 +334,3 @@ selector at the bottom (or `UNITS`) sets what a typed number means: with `ft` ch
 what is already drawn.
 
 `AUTODIM` (`ADIM`) adds dimension chains outside the walls of the current floor: openings, walls, then overall.
-
-`SHEETS` opens [ARTO Sheets](https://github.com/HolagundiWorks/ARTO-Sheets) on the folder of the saved drawing.

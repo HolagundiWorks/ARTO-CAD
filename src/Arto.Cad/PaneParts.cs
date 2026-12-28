@@ -5,7 +5,7 @@ using Microsoft.UI.Xaml.Media;
 
 namespace Arto.Cad;
 
-/// <summary>The floating surfaces and folding sections of the side panes, as ARTO Draft and ARTO Sheets draw them.</summary>
+/// <summary>The floating surfaces and folding sections of the side panes, as ARTO Draft draws them.</summary>
 internal static partial class Pane
 {
     public const double Width = 248;

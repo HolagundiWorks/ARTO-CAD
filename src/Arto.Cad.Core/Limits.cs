@@ -33,5 +33,12 @@ internal static class Limits
         if (type.IsPrimitive || type.IsEnum || type.Assembly != typeof(Limits).Assembly) return;
         foreach (var property in Stored.GetOrAdd(type, t => t.GetProperties().Where(p => p.CanWrite && p.GetIndexParameters().Length == 0).ToArray()))
             Check(property.GetValue(value));
+        // An element is written as the lines worked out from it, which reach further than its own numbers.
+        if (value is ElementEntity element)
+            foreach (var line in element.Lines())
+            {
+                Check(line.A);
+                Check(line.B);
+            }
     }
 }

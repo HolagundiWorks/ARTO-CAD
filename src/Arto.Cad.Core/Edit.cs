@@ -179,7 +179,8 @@ public static class Edit
     /// <summary>Chains lines, arcs and open polylines that share ends into polylines.</summary>
     public static int Join(Drawing drawing, IReadOnlyList<int> ids)
     {
-        var parts = ids.Select(drawing.Find).OfType<Entity>()
+        // An object named twice would be joined to itself and lost.
+        var parts = ids.Distinct().Select(drawing.Find).OfType<Entity>()
             .Select(e => (Entity: e, Path: PathOf(e, drawing)))
             .Where(x => x.Path is { Closed: false }).Select(x => (x.Entity, x.Path!.Value.Curves)).ToList();
         static Curve Reverse(Curve c) => c.Part(1, 0);

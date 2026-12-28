@@ -54,7 +54,7 @@ public sealed record ElementEntity(string Element, IReadOnlyList<Pt> Points, dou
             yield return new TextEntity(at + new Pt(0, Height * (1.6 * (rows.Length / 2.0 - i) - 1.3)), Height, 0, rows[i], 1) { Layer = Layer };
     }
 
-    private IEnumerable<Seg> Lines()
+    internal IEnumerable<Seg> Lines()
     {
         switch (Element)
         {

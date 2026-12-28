@@ -145,6 +145,10 @@ internal sealed partial class MainWindow
         catch (Exception exception) when (SetFailure(exception))
         {
             session.Say($"Could not draw the view. {exception.Message}");
+            // A copy saved under its own name still belongs to the set, but is not among the plans that are read.
+            var set = DrawingSet.Get(session.Drawing, DrawingSet.NameKey);
+            if (path is not null && !Path.GetFileName(path).StartsWith(set + "-", StringComparison.OrdinalIgnoreCase))
+                session.Say($"Views are drawn from the files named {set}-Architecture-…; {Path.GetFileName(path)} is not one of them.");
         }
         Refresh();
     }

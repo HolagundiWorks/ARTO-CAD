@@ -296,7 +296,7 @@ public static partial class Dxf
 
     public static DxfLoad Read(byte[] bytes)
     {
-        if (bytes.Length > 64 * 1024 * 1024) throw new InvalidDataException("The DXF is larger than 64 MiB.");
+        if (bytes.Length > MaxBytes) throw new InvalidDataException("The DXF is larger than 160 MiB.");
         if (bytes.AsSpan().StartsWith("AutoCAD Binary DXF"u8)) throw new InvalidDataException("Save the drawing as ASCII DXF; binary DXF is not read.");
         using var reader = new StreamReader(new MemoryStream(bytes, writable: false), Encoding.UTF8, true);
         var records = new List<Raw>();
@@ -313,7 +313,7 @@ public static partial class Dxf
                 header = null;
                 records.Add(new(value.Trim(), []));
                 if (value.Trim() == "EOF") { eof = true; break; }
-                if (records.Count > 400_000) throw new InvalidDataException("The DXF has too many objects.");
+                if (records.Count > MaxRecords) throw new InvalidDataException("The DXF has too many objects.");
             }
             else if (code == 9) header = value.Trim();
             else
@@ -548,12 +548,32 @@ public static partial class Dxf
         }
     }
 
+    // Each dense hatch is written as thousands of lines.
+    private const int MaxBytes = 160 * 1024 * 1024;
+    private const int MaxRecords = 1_200_000;
+
     /// <summary>Writes beside the target and then swaps, keeping the earlier file as .bak.</summary>
     public static void Save(Drawing drawing, string path)
     {
         var temporary = path + ".tmp";
-        File.WriteAllText(temporary, Write(drawing), new UTF8Encoding(false));
+        var text = Write(drawing);
+        // A file that could not be opened again is never put in place of one that can.
+        if (text.Length > MaxBytes || Records(text) > MaxRecords)
+            throw new IOException("The drawing is too large to be opened again. Erase some hatches or space them wider.");
+        File.WriteAllText(temporary, text, new UTF8Encoding(false));
         if (File.Exists(path)) File.Replace(temporary, path, path + ".bak");
         else File.Move(temporary, path);
+    }
+
+    // As the reader counts them: the groups with code 0.
+    private static int Records(string text)
+    {
+        var (count, code) = (0, true);
+        foreach (var line in text.AsSpan().EnumerateLines())
+        {
+            if (code && line is "0") count++;
+            code = !code;
+        }
+        return count;
     }
 }

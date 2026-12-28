@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Arto.Cad;
 
-/// <summary>A note or a legend kept with the drawing. ARTO Sheets places it on a sheet; it is not drawn beside the plan.</summary>
+/// <summary>A note or a legend kept with the drawing. It is not drawn beside the plan.</summary>
 /// <param name="Body">One line to a row. A row beginning with [BLOCK] shows that block's symbol before its words.</param>
 public sealed record Note(string Title, string Body);
 

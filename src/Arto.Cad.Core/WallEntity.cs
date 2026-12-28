@@ -50,6 +50,37 @@ public static class WallTypes
     }
 }
 
+internal readonly record struct Reach(double Left, double Foot, double Right, double Top)
+{
+    public static Reach Around(IEnumerable<Pt> points, double margin)
+    {
+        double left = double.MaxValue, foot = double.MaxValue, right = double.MinValue, top = double.MinValue;
+        foreach (var p in points)
+            (left, foot, right, top) = (Math.Min(left, p.X), Math.Min(foot, p.Y), Math.Max(right, p.X), Math.Max(top, p.Y));
+        return new(left - margin, foot - margin, right + margin, top + margin);
+    }
+
+    public bool Holds(Pt p) => p.X >= Left && p.X <= Right && p.Y >= Foot && p.Y <= Top;
+    public bool Touches(Reach o) => o.Right >= Left && o.Left <= Right && o.Top >= Foot && o.Foot <= Top;
+    public bool Touches(Seg s) => Math.Max(s.A.X, s.B.X) >= Left && Math.Min(s.A.X, s.B.X) <= Right
+        && Math.Max(s.A.Y, s.B.Y) >= Foot && Math.Min(s.A.Y, s.B.Y) <= Top;
+}
+
+internal sealed class WallSurroundings
+{
+    public WallSurroundings(Drawing drawing)
+    {
+        // The margin is that of a touching line, so nothing that meets is passed over.
+        Walls = [.. drawing.Entities.OfType<WallEntity>()
+            .SelectMany(w => w.Bodies().Select(body => (w.Id, w.Level, body, Reach.Around(body, 1))))];
+        Openings = [.. drawing.Entities.OfType<InsertEntity>().Where(i => Arto.Cad.Openings.Letter(i.Block) is not null)
+            .Select(i => (i, Pt.Polar(i.Rotation, 1)))];
+    }
+
+    public (int Id, string Level, Pt[] Body, Reach Box)[] Walls { get; }
+    public (InsertEntity Insert, Pt Turn)[] Openings { get; }
+}
+
 /// <summary>
 /// A wall held as one object: its centre line, its core and the finish on each face. Faces, joins with other walls and
 /// the gaps at doors and windows are worked out as it is drawn, so they follow every change.
@@ -64,7 +95,7 @@ public sealed record WallEntity(IReadOnlyList<Pt> Path, bool Closed, double Core
         Enumerable.Range(0, Path.Count - (Closed ? 0 : 1)).Select(i => new Seg(Path[i], Path[(i + 1) % Path.Count])).Where(s => s.Length > Geo.Eps);
 
     // The solid rectangles of the wall, to join other walls to.
-    private IEnumerable<Pt[]> Bodies() => Stretches().Select(s =>
+    internal IEnumerable<Pt[]> Bodies() => Stretches().Select(s =>
     {
         var side = (s.B - s.A).Unit.Left * (Thickness / 2);
         return (Pt[])[s.A + side, s.B + side, s.B - side, s.A - side];
@@ -73,10 +104,10 @@ public sealed record WallEntity(IReadOnlyList<Pt> Path, bool Closed, double Core
     /// <summary>The doors and windows standing in this wall: the middle, direction and width of each.</summary>
     public IEnumerable<(InsertEntity Opening, Pt Middle, Pt Along, double Width)> Openings(Drawing drawing)
     {
-        foreach (var insert in drawing.Entities.OfType<InsertEntity>())
+        var reach = Reach.Around(Path, Thickness / 2 + Geo.Eps);
+        foreach (var (insert, turn) in drawing.Surroundings.Openings)
         {
-            if (Arto.Cad.Openings.Letter(insert.Block) is null || insert.Level != Level && Level.Length > 0) continue;
-            var turn = Pt.Polar(insert.Rotation, 1);
+            if (!reach.Holds(insert.At) || insert.Level != Level && Level.Length > 0) continue;
             foreach (var stretch in Stretches())
             {
                 var along = (stretch.B - stretch.A).Unit;
@@ -113,21 +144,38 @@ public sealed record WallEntity(IReadOnlyList<Pt> Path, bool Closed, double Core
     /// <summary>The face lines, joined to other walls; with <paramref name="cut"/> they stop at doors and windows.</summary>
     public IReadOnlyList<(Seg Line, bool Outer)> Faces(Drawing drawing, bool cut = true)
     {
-        var others = drawing.Entities.OfType<WallEntity>().Where(w => w.Id != Id && w.Level == Level && !ReferenceEquals(w, this))
-            .SelectMany(w => w.Bodies()).ToList();
         var holes = !cut ? [] : Openings(drawing).Select(o =>
         {
             var (end, side) = (o.Along * (o.Width / 2), o.Along.Left * (Thickness / 2 + Geo.Eps * 10));
             return (Middle: o.Middle, o.Along, o.Width, Box: (Pt[])[o.Middle - end + side, o.Middle + end + side, o.Middle + end - side, o.Middle - end - side]);
         }).ToList();
 
+        // Most walls are nowhere near one another: what cannot touch a piece is not cut against it, which keeps a drawing
+        // of hundreds of walls quick to draw and save.
+        static List<Seg> Without(List<Seg> kept, (Pt[] Body, Reach Box) cut)
+        {
+            var (body, box) = cut;
+            bool Apart(Seg s) => !box.Touches(s);
+            if (kept.TrueForAll(Apart)) return kept;
+            var after = new List<Seg>(kept.Count);
+            foreach (var piece in kept)
+                if (Apart(piece)) after.Add(piece);
+                else after.AddRange(Walls.Pieces(piece, body).Where(p => !Walls.Within(body, p.At(0.5))));
+            return after;
+        }
+
         var made = new List<(Seg, bool)>();
         void Add(double offset, bool outer)
         {
-            foreach (var line in Walls.Lines(Path, Closed, offset, offset))
-                made.AddRange(others.Concat(holes.Select(h => h.Box))
-                    .Aggregate(new List<Seg> { new(line.A, line.B) }, (kept, body) =>
-                        kept.SelectMany(k => Walls.Pieces(k, body)).Where(p => !Walls.Within(body, p.At(0.5))).ToList())
+            var lines = Walls.Lines(Path, Closed, offset, offset).ToList();
+            var around = Reach.Around(lines.SelectMany(l => (Pt[])[l.A, l.B]), 1);
+            var near = drawing.Surroundings.Walls
+                .Where(w => w.Box.Touches(around) && w.Id != Id && w.Level == Level)
+                .Select(w => (w.Body, w.Box))
+                .Concat(holes.Select(h => (Body: h.Box, Box: Reach.Around(h.Box, 1)))).ToList();
+            foreach (var line in lines)
+                made.AddRange(near
+                    .Aggregate(new List<Seg> { new(line.A, line.B) }, Without)
                     .Where(p => p.Length > Geo.Eps).Select(p => (p, outer)));
         }
         Add(Thickness / 2, true);

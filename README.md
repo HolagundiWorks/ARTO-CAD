@@ -34,8 +34,3 @@ dotnet test ArtoCad.slnx
 ## Licence
 
 [Apache-2.0](LICENSE). See [NOTICE](NOTICE). Third-party notices are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
-
-## ARTO Sheets
-
-Sheet sets, title blocks, revisions and PDF issues for ARTO Draft drawings are a separate app in
-[ARTO-Sheets](https://github.com/HolagundiWorks/ARTO-Sheets).

@@ -5,7 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Arto.Cad;
 
-/// <summary>The notes and legends kept with the drawing, which ARTO Sheets places on its sheets.</summary>
+/// <summary>The notes and legends kept with the drawing, apart from the plan.</summary>
 sealed partial class MainWindow
 {
     private async Task NotesWindow()

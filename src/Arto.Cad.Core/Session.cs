@@ -565,6 +565,13 @@ public sealed partial class Session
         return true;
     }
 
+    /// <summary>UNDO and REDO as commands: what they change is not itself a change to be undone.</summary>
+    internal bool Step(bool back)
+    {
+        before = null;
+        return back ? Undo() : Redo();
+    }
+
     /// <summary>A change made from a panel or menu, undone like a command.</summary>
     /// <summary>Whether cut walls and columns are hatched by material as they are drawn.</summary>
     public bool MaterialHatch { get; set; }
@@ -586,7 +593,6 @@ public sealed partial class Session
     internal void Request(string command, string argument)
     {
         if (!scripting) HostRequested?.Invoke(command, argument);
-        else if (command == "EXPORT") Say("Export is for the user: type TAKEOFF Export.");
         else if (command is "DRAWING" or "VIEW") Say("That is another file of the set: ask the user to open it in ARTO Draft.");
     }
 }

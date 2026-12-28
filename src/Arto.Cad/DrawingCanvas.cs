@@ -89,11 +89,15 @@ internal sealed partial class DrawingCanvas : UserControl
         root.PointerExited += (_, _) => { inside = false; Invalidate(); };
     }
 
+    /// <summary>How much of the foot of the canvas the command bar and its history lie over.</summary>
+    public Func<double> Covered { get; set; } = () => 0;
+
     public void Fit()
     {
         fitPending = ActualWidth < 1;
         if (fitPending) return;
-        view = Renderer.Fit(session.Drawing, ActualWidth, ActualHeight);
+        // What is fitted stands clear of the command bar, unless that would leave less than a third of the height.
+        view = Renderer.Fit(session.Drawing, ActualWidth, Math.Max(ActualHeight - Covered(), ActualHeight / 3));
         Invalidate();
     }
 

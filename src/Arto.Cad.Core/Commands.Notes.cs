@@ -4,7 +4,7 @@ public static partial class Commands
 {
     private static IEnumerable<Prompt> NoteCommand(Session s)
     {
-        var title = new Prompt(Ask.Text, "Note title, or ? to list");
+        var title = new Prompt(Ask.Text, "Note title, or ? to list", "?");
         yield return title;
         if (title.Keyword == "?")
         {
@@ -22,7 +22,7 @@ public static partial class Commands
             yield break;
         }
         Notes.Keep(s.Drawing, new(title.Text, body.Text.Replace("\\n", "\n")));
-        s.Say($"Note {title.Text.Trim()} kept. Place it on a sheet in ARTO Sheets.");
+        s.Say($"Note {title.Text.Trim()} kept with the drawing.");
     }
 
     private static IEnumerable<Prompt> Legend(Session s)
@@ -33,7 +33,7 @@ public static partial class Commands
         var body = Notes.Legend(s.Drawing, name switch { "Plumbing" => "P-", "Air" => "M-", _ => "E-" });
         if (body.Length == 0) throw new InvalidOperationException($"No {name.ToLowerInvariant()} symbols are placed yet.");
         Notes.Keep(s.Drawing, new($"{(name == "Air" ? "Air conditioning" : name)} legend", body));
-        s.Say($"{name} legend kept in the notes. Place it on a sheet in ARTO Sheets.");
+        s.Say($"{name} legend kept in the notes.");
     }
 
     /// <summary>Takes notes or a legend drawn beside the plan into the notes, row by row from the top.</summary>

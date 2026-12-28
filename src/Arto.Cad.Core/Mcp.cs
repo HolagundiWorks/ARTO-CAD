@@ -196,7 +196,10 @@ public sealed partial class Mcp(Func<Session> session, SkiaSharp.SKTypeface? fon
         if (format is not ("png" or "pdf")) throw new ArgumentException("format is png or pdf.");
         var file = drawingFile?.Invoke() ?? throw new InvalidOperationException("Ask the user to save the drawing first (SAVE); exports go beside it.");
         var name = new string((arguments["name"]?.GetValue<string>() ?? "").Where(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_').Take(60).ToArray()).Trim();
-        if (name.Length == 0) throw new ArgumentException("Give a name of letters and numbers.");
+        // NUL, CON, COM1 and the like are devices to Windows: nothing written to them is kept.
+        if (name.Length == 0 || System.Text.RegularExpressions.Regex.IsMatch(name, "^(CON|PRN|AUX|NUL|(COM|LPT)[0-9])$",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            throw new ArgumentException("Give a name of letters and numbers.");
         var folder = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(file))!, "Presentation");
         Directory.CreateDirectory(folder);
         // Never over a file that is there.

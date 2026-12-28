@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Fixed: a drawing with many dense hatches could be saved and then not opened. Far larger drawings now open, and one too
+  large to open again is not saved over the file.
+- Fixed: a second dialog opened over another closed the app.
+- Fixed: UNDO and REDO typed as commands now step one change at a time; PEDIT Join no longer loses an object picked
+  twice; NOTE ? lists the notes; a wall drawn beside a lone line on a wall layer no longer fails.
+- Fixed: a very deep counter could make a drawing that would not open again; exports refuse Windows device names.
+- Fixed: title block rows given a place no longer land on the rows already there.
+- Faster: drawings with hundreds of walls, doors and windows save several times quicker, and rooms are found sooner.
+- ZOOM Extents keeps the drawing clear of the command bar and its history.
+- ARTO Sheets is no longer part of the suite.
 - A project is kept as a file for each floor and discipline, the site and each section and elevation, named for it.
   DRAWING Split does the same to a single drawing.
 - PLOT asks for the area first and turns the paper to suit it, at the largest standard scale that fits.

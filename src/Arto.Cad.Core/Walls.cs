@@ -174,7 +174,8 @@ public static class Walls
                     To: Math.Min(face.Length, Math.Max(Pt.Dot(f.Face.A - face.A, along), Pt.Dot(f.Face.B - face.A, along)))))
                 .Where(f => Math.Abs(f.Gap) >= 50 * mm && Math.Abs(f.Gap) <= 600 * mm && f.To > f.From + Geo.Eps)
                 .OrderBy(f => Math.Abs(f.Gap)).FirstOrDefault();
-            if (partner.Face.Length <= Geo.Eps) continue;
+            // A lone line on a wall layer has no other face.
+            if (partner.Face is null || partner.Face.Length <= Geo.Eps) continue;
             var (a, b) = (face.A + along * partner.From, face.A + along * partner.To);
             others.Add([a, b, b + along.Left * partner.Gap, a + along.Left * partner.Gap]);
         }

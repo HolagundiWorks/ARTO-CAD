@@ -9,6 +9,8 @@ public sealed class LimitTests
     [InlineData("LINE 0,0 1000,0", "SCALE ALL  0,0 1e11")]
     [InlineData("CIRCLE 0,0 100", "ARRAY ALL  Rectangular 1 100 1 999999999999")]
     [InlineData("LINE 0,0 900000000000,0", "COPY ALL  0,0 900000000000,0 ")]
+    // A counter as deep as this is drawn further out than any of its own numbers.
+    [InlineData("LINE 0,0 1000,0", "COUNTER 900000000000 900000000000,-900000000000 -900000000000,-900000000000 ")]
     public void What_could_not_be_opened_again_is_refused_whole(string first, string second)
     {
         var session = new Session(Drawing.New());
