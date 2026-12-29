@@ -36,4 +36,4 @@ dotnet test ArtoCad.slnx
 
 [Apache-2.0](LICENSE). See [NOTICE](NOTICE). Third-party notices are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
-Developed by Holagundi Works · office@hcworks.in · Made in Hosapete, IN.
+Developed by Holagundi Works · [office@hcworks.in](mailto:office@hcworks.in) · Made in Hosapete 🇮🇳
