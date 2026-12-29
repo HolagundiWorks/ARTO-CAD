@@ -212,6 +212,7 @@ public static partial class Commands
     {
         foreach (var command in All)
             s.Say($"{command.Name}{(command.Aliases.Length > 0 ? $" ({string.Join(", ", command.Aliases)})" : "")}  {command.Help}");
+        s.Say("ARTO Draft by Holagundi Works · office@hcworks.in · Made in Hosapete, IN");
         s.Request("HISTORY", "show");
     });
 
