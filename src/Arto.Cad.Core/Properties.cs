@@ -126,7 +126,16 @@ public static class Properties
                         var now = Now<WallEntity>(d);
                         d.Replace(now with { Path = [now.Path[0], now.Path[0] + (now.Path[1] - now.Path[0]).Unit * v] });
                     });
-                Size("Thickness", run.Core, (d, v) => Now<WallEntity>(d).Remake(d, v, run.Finish, ""));
+                Size("Thickness", run.Core, (d, v) =>
+                {
+                    // Only the sizes walling is made in.
+                    var mm = 0.001 / d.MetresPerUnit;
+                    var was = WallTypes.All(d).FirstOrDefault(t => t.Code == run.Type)?.Material ?? "";
+                    var standard = WallStandards.Matching(d, v / mm, was) ?? throw new InvalidOperationException("Not a standard wall thickness.");
+                    Now<WallEntity>(d).Remake(d, standard.Core * mm, run.Finish, standard.Code);
+                });
+                items.Add(new("Plaster", Commands.PlasterWord(run.Plaster), editable
+                    ? (d, v) => d.Replace(Now<WallEntity>(d) with { Plaster = Commands.PlasterOf(v.Trim()) }) : null));
                 if (run.Finish > 0) items.Add(new("With finish", drawing.Format(run.Thickness), null));
                 break;
             case ElementEntity part:

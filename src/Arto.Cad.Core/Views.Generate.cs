@@ -8,6 +8,27 @@ public static class Elevator
 {
     private sealed record Opening(double Middle, double Width, double From, double To, bool Window);
 
+    /// <summary>How high a wall stands on its floor.</summary>
+    internal static double Tall(Drawing drawing, WallEntity wall, IReadOnlyList<(string, double)> storeys, int i, double floor, double slab)
+    {
+        double Units(double mm) => mm * 0.001 / drawing.MetresPerUnit;
+        var type = WallTypes.All(drawing).FirstOrDefault(t => t.Code == wall.Type);
+        var usual = i + 1 < storeys.Count ? storeys[i + 1].Item2 - floor - slab : Units(type?.Height > 0 ? type.Height : 3000);
+        // A parapet or compound wall keeps its own low height.
+        return type is { Height: > 0 and < 2000 } ? Units(type.Height) : usual;
+    }
+
+    /// <summary>The sill of a door or window above its floor, and its height, in drawing units.</summary>
+    internal static (double Sill, double Height) Heights(Drawing drawing, InsertEntity opening, bool window)
+    {
+        double Units(double mm) => mm * 0.001 / drawing.MetresPerUnit;
+        var type = Standards.Find(drawing, window ? Standards.Window : Standards.Door, opening.Code);
+        if (type is not null && !Placing.Fits(drawing, type, opening)) type = null;
+        var height = Units(opening.Height > 0 ? opening.Height : type?.Height ?? (window ? 1200 : Standards.Height(drawing, "lintel")));
+        var sill = !window ? 0 : Units(opening.Sill > 0 ? opening.Sill : type?.Sill ?? Standards.Height(drawing, "sill"));
+        return (sill, height);
+    }
+
     /// <param name="start">One end of the line the view is taken along.</param>
     /// <param name="end">The other end.</param>
     /// <param name="towards">A point on the side looked at.</param>
@@ -39,29 +60,49 @@ public static class Elevator
         }
 
         var drawn = 0;
+        // The columns of the storey below, which pass through this one's floor.
+        var below = new List<(double A, double B)>();
         for (var i = 0; i < storeys.Count; i++)
         {
             var (name, floor) = storeys[i];
             var walls = drawing.Entities.OfType<WallEntity>()
                 .Where(w => name.Length == 0 || w.Level.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
             if (walls.Count == 0) continue;
-            double Tall(WallEntity wall)
-            {
-                var type = WallTypes.All(drawing).FirstOrDefault(t => t.Code == wall.Type);
-                var usual = i + 1 < storeys.Count ? storeys[i + 1].Item2 - floor - slab : Units(type?.Height > 0 ? type.Height : 3000);
-                // A parapet or compound wall keeps its own low height.
-                return type is { Height: > 0 and < 2000 } ? Units(type.Height) : usual;
-            }
+            double Tall(WallEntity wall) => Elevator.Tall(drawing, wall, storeys, i, floor, slab);
             List<Opening> Openings(WallEntity wall, Seg stretch) => wall.Openings(drawing)
                 .Where(o => stretch.DistanceTo(o.Middle) <= wall.Thickness / 2 + Geo.Eps).Select(o =>
                 {
                     var window = o.Opening.Block.StartsWith("WINDOW", StringComparison.Ordinal);
-                    var type = Standards.Find(drawing, window ? Standards.Window : Standards.Door, o.Opening.Code);
-                    if (type is not null && !Placing.Fits(drawing, type, o.Opening)) type = null;
-                    var height = Units(o.Opening.Height > 0 ? o.Opening.Height : type?.Height ?? (window ? 1200 : Standards.Height(drawing, "lintel")));
-                    var sill = !window ? 0 : Units(o.Opening.Sill > 0 ? o.Opening.Sill : type?.Sill ?? Standards.Height(drawing, "sill"));
+                    var (sill, height) = Heights(drawing, o.Opening, window);
                     return new Opening(Pt.Dot(o.Middle - stretch.A, (stretch.B - stretch.A).Unit), o.Width, sill, sill + height, window);
                 }).ToList();
+
+            // Where the line cuts columns and beams, worked out first: the walls are trimmed to them.
+            var columns = new List<(double A, double B)>();
+            var beams = new List<(double A, double B, double Deep)>();
+            if (cut)
+                foreach (var poly in drawing.Entities.OfType<PolyEntity>().Where(p => p.Closed && (name.Length == 0 || p.Level.Equals(name, StringComparison.OrdinalIgnoreCase))))
+                {
+                    var column = Junctions.IsColumn(poly);
+                    if (!column && !poly.Layer.Equals("S-BEAM", StringComparison.OrdinalIgnoreCase)) continue;
+                    var stations = poly.Curves(drawing).SelectMany(c => c is Seg side ? Geo.Intersect(new Seg(start, end), side).Where(p => side.Param(p) is >= 0 and <= 1) : [])
+                        .Select(p => Pt.Dot(p - start, u)).Where(x => x >= 0 && x <= length).ToList();
+                    if (stations.Count < 2) continue;
+                    var deep = Standards.Find(drawing, Standards.Beam, poly.TypeCode) is { Height: > 0 } type ? Units(type.Height) : Units(Standards.Height(drawing, "beam"));
+                    if (column) columns.Add((stations.Min(), stations.Max()));
+                    else beams.Add((stations.Min(), stations.Max(), deep));
+                }
+            var clear = walls.Count == 0 ? Units(3000) - slab : walls.Max(Tall);
+
+            // A wall's part of the section, less the columns and the beams that pass through it.
+            void WallBox(double a, double b, double z, double y, string layer, (string Pattern, double Millimetres)? material)
+            {
+                List<(double A, double B, double Z, double Y)> left = [(a, b, z, y)];
+                var cuts = columns.Select(c => (c.A, c.B, floor, floor + clear + slab))
+                    .Concat(beams.Select(m => (m.A, m.B, floor + Math.Max(0, clear - m.Deep), floor + clear)));
+                foreach (var member in cuts) left = left.SelectMany(box => Junctions.Less(box, member)).ToList();
+                foreach (var (p, q, r, s) in left) Box(p, q, r, s, layer, material);
+            }
 
             // What the line cuts through.
             var (first, last) = (double.MaxValue, double.MinValue);
@@ -84,11 +125,11 @@ public static class Elevator
                             var along = stretch.Param(p) * stretch.Length;
                             if (Openings(wall, stretch).FirstOrDefault(o => Math.Abs(o.Middle - along) < o.Width / 2) is { } hole)
                             {
-                                Box(a, b, floor, floor + Math.Min(hole.From, tall), cutLayer, Materials.Of(drawing, wall));
-                                Box(a, b, floor + hole.To, floor + tall, cutLayer, Materials.Of(drawing, wall));
+                                WallBox(a, b, floor, floor + Math.Min(hole.From, tall), cutLayer, Materials.Of(drawing, wall));
+                                WallBox(a, b, floor + hole.To, floor + tall, cutLayer, Materials.Of(drawing, wall));
                                 if (hole.Window) Line(station, floor + hole.From, station, floor + hole.To, seenLayer);
                             }
-                            else Box(a, b, floor, floor + tall, cutLayer, Materials.Of(drawing, wall));
+                            else WallBox(a, b, floor, floor + tall, cutLayer, Materials.Of(drawing, wall));
                             drawn++;
                         }
                     }
@@ -123,27 +164,34 @@ public static class Elevator
                 covered.Add((from, to));
             }
 
-            // Columns the line cuts stand the height of the storey; beams it cuts hang below the slab.
-            if (cut)
-                foreach (var poly in drawing.Entities.OfType<PolyEntity>().Where(p => p.Closed && (name.Length == 0 || p.Level.Equals(name, StringComparison.OrdinalIgnoreCase))))
-                {
-                    var column = poly.Layer.EndsWith("-COLS", StringComparison.OrdinalIgnoreCase);
-                    if (!column && !poly.Layer.Equals("S-BEAM", StringComparison.OrdinalIgnoreCase)) continue;
-                    var stations = poly.Curves(drawing).SelectMany(c => c is Seg side ? Geo.Intersect(new Seg(start, end), side).Where(p => side.Param(p) is >= 0 and <= 1) : [])
-                        .Select(p => Pt.Dot(p - start, u)).Where(x => x >= 0 && x <= length).ToList();
-                    if (stations.Count < 2) continue;
-                    var (a, b) = (stations.Min(), stations.Max());
-                    var tall = storey > 0 ? storey : Units(3000) - slab;
-                    var deep = Standards.Find(drawing, Standards.Beam, poly.TypeCode) is { Height: > 0 } type ? Units(type.Height) : Units(Standards.Height(drawing, "beam"));
-                    Box(a, b, column ? floor : floor + Math.Max(0, tall - deep), floor + tall, cutLayer, Materials.Concrete);
-                    (first, last, storey) = (Math.Min(first, a), Math.Max(last, b), tall);
-                    drawn++;
-                }
+            // Columns stand through the slab above; beams hang below it and stop at the columns.
+            var height = storey > 0 ? storey : Units(3000) - slab;
+            foreach (var (a, b) in columns)
+            {
+                Box(a, b, floor, floor + height + slab, cutLayer, Materials.Concrete);
+                (first, last, storey) = (Math.Min(first, a), Math.Max(last, b), height);
+                drawn++;
+            }
+            foreach (var (a, b, deep) in beams)
+            {
+                List<(double A, double B, double Z, double Y)> left = [(a, b, floor + Math.Max(0, height - deep), floor + height)];
+                foreach (var (p, q) in columns) left = left.SelectMany(box => Junctions.Less(box, (p, q, floor, floor + height + slab))).ToList();
+                foreach (var (p, q, r, t) in left) Box(p, q, r, t, cutLayer, Materials.Concrete);
+                (first, last, storey) = (Math.Min(first, a), Math.Max(last, b), height);
+                drawn++;
+            }
 
             if (first > last) continue;
-            // The floor below the storey, and the roof over the topmost.
-            Box(first, last, floor - slab, floor, cutLayer, cut ? Materials.Concrete : null);
-            if (i == storeys.Count - 1) Box(first, last, floor + storey, floor + storey + slab, cutLayer, cut ? Materials.Concrete : null);
+            // The floor below the storey, and the roof over the topmost, each trimmed to the columns through it.
+            void Slab(double z, IEnumerable<(double A, double B)> through)
+            {
+                List<(double A, double B, double Z, double Y)> left = [(first, last, z, z + slab)];
+                foreach (var (p, q) in through) left = left.SelectMany(box => Junctions.Less(box, (p, q, z, z + slab))).ToList();
+                foreach (var (p, q, r, t) in left) Box(p, q, r, t, cutLayer, cut ? Materials.Concrete : null);
+            }
+            Slab(floor - slab, below);
+            if (i == storeys.Count - 1) Slab(floor + storey, columns);
+            below = columns;
             (low, high, top) = (Math.Min(low, first), Math.Max(high, last), Math.Max(top, floor + storey + slab));
             made.Add(new TextEntity(at + new Pt(-Units(1500), floor + Units(50)), drawing.TextHeight, 0,
                 $"{(name.Length > 0 ? name.ToUpperInvariant() + " " : "")}{drawing.Format(floor)}") { Layer = seenLayer });

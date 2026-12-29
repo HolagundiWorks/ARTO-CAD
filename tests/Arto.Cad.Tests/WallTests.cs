@@ -142,7 +142,7 @@ public class WallTests
 
         var read = Dxf.Read(Encoding.UTF8.GetBytes(Dxf.Write(session.Drawing))).Drawing;
         var wall = read.Entities.OfType<WallEntity>().Single();
-        Assert.Equal(("WT3", 230.0, 12.0), (wall.Type, wall.Core, wall.Finish));
+        Assert.Equal(("WT3", 230.0, 0.0), (wall.Type, wall.Core, wall.Finish));
         session.Script([$"ERASE #{session.Drawing.Entities.OfType<WallEntity>().Single().Id} "]);
         Assert.Empty(session.Drawing.Entities);
     }

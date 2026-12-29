@@ -109,7 +109,7 @@ and give where the base point goes (0,0 by default). Layers go to the standard s
 ## Walls, doors and windows
 
 - `WALL` draws the two faces of a wall on A-WALL. The points are on the centre line; choose **Left** or **Right** to put
-  them on a face, and **Thickness** to change the usual 230 mm.
+  them on a face. Thickness comes from the walling material; see Walls and rooms.
 - `DOOR` and `WINDOW` need two parallel lines on one layer, 50 to 600 mm apart, however they were drawn. Pick the middle of
   the opening. A door also asks for the side it opens to; it hinges on the jamb nearer that pick.
 - Erasing a door or window does not close the wall again: use `U`, or draw the faces.
@@ -254,8 +254,31 @@ with `BCLOSE` to change a block's own objects.
 
 ## Walls and rooms
 
-- `WALL` draws each run as one object with a type: brick, plastered brick, block or RCC. `Style` picks the type and
-  `Thickness` draws a plain wall of any size. `WALLTYPE` changes or adds types and updates the walls that use them.
+- `WALL` draws each run as one object with a type. `Material` picks the walling and `Thickness` one of the sizes it is
+  made in; a size no walling is made in is refused. `Style` picks a type by its code, and `WALLTYPE` changes or adds
+  types of your own and updates the walls that use them.
+
+  | Material (code) | Millimetres | Inches |
+  | --- | --- | --- |
+  | Brick (BR) | 115, 230, 345 | 4½, 9, 13½ |
+  | Clay brick (CB) | 90, 190 | 3½, 7½ |
+  | Stone (ST) | 230, 300, 380, 450 | 9, 12, 15, 18 |
+  | AAC block (AA) | 75, 100, 150, 200, 230 | 3, 4, 6, 8, 9 |
+  | Clay block (CL) | 100, 150, 200 | 4, 6, 8 |
+  | Cement block (CM) | 100, 150, 200 | 4, 6, 8 |
+  | RCC (RC) | 100, 125, 150, 200, 230 | 4, 5, 6, 8, 9 |
+
+  A wall is drawn at its material's thickness, without plaster. In imperial projects a wall type's own sizes are rounded
+  to the quarter inch.
+- Plaster is a treatment on the faces: **Plaster** in `WALL`, or `PLASTER` on walls already drawn, or the wall's
+  properties. None, Single (12 mm, ½"), Double (20 mm, ¾") or Mixed (double one face, single the other). It is not
+  drawn; the takeoff counts its area face by face.
+- Where walls meet, of the same or different thickness, they are merged: faces and hatches run into one another and a
+  corner between two separate walls is filled. The thicker wall runs through and the thinner is measured to its face.
+  `WALLJOIN Off` draws and counts each wall by itself.
+- A column is kept whole where it stands in a wall: the wall's faces, hatch and quantity stop at it. In sections a beam
+  stops at a column, and a wall and slab are trimmed to the beams and columns through them. The wall quantity also leaves
+  out the depth of a beam that covers the wall's whole width from above.
 - Wall joins and door and window gaps are worked out from the walls and openings, so moving a door closes the old gap
   and opens a new one. Moving, copying or erasing a wall takes its doors and windows with it. Drag its grips to reshape it.
 - Walls of two face lines, as imported plans have them, still work, and a wall drawn against them is drawn the same way.

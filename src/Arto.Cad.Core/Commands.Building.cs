@@ -21,10 +21,10 @@ public static partial class Commands
             yield return size;
             if (!size.Entered) values[i] = Millimetres(s, size.Value);
         }
+        (values[0], values[1]) = (WallStandards.Rounded(s.Drawing, values[0]), WallStandards.Rounded(s.Drawing, values[1]) * Math.Sign(values[1]));
         if (values[0] <= 0 || values[1] < 0) throw new ArgumentException("A wall needs a core, and a finish cannot be negative.");
         WallTypes.Set(s.Drawing, new(name, material.Entered ? was.Material : material.Text, values[0], values[1], values[2], was.Spec));
         s.WallType = name;
-        s.WallThickness = 0;
         // Walls already drawn of this type take its new make-up.
         var mm = 0.001 / s.Drawing.MetresPerUnit;
         foreach (var wall in s.Drawing.Entities.OfType<WallEntity>().Where(w => w.Type == name && s.Drawing.Editable(w)).ToArray())
@@ -133,6 +133,8 @@ public static partial class Commands
 public sealed partial class Session
 {
     public string WallType { get; set; } = "WT1";
+    /// <summary>The plaster new walls get, as <see cref="WallEntity.Plaster"/>.</summary>
+    public int WallPlaster { get; set; }
     public string RoomName { get; set; } = "ROOM";
     /// <summary>The project types now being drawn; empty while a size is given by hand.</summary>
     public string DoorType { get; set; } = "";

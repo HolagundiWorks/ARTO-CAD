@@ -187,6 +187,8 @@ public static partial class Dxf
             if (entity is WallEntity wall)
             {
                 lines.Add(string.Create(Invariant, $"WALL|{wall.Core:R}|{wall.Finish:R}|{(wall.Closed ? 1 : 0)}|{wall.Type}"));
+                // A line of its own, so that a wall is still read by a version that knows nothing of plaster.
+                if (wall.Plaster != 0) lines.Add(string.Create(Invariant, $"PLASTER|{wall.Plaster}"));
                 lines.AddRange(wall.Path.Select(p => string.Create(Invariant, $"P|{p.X:R}|{p.Y:R}")));
             }
             if (entity is RoomEntity room)
@@ -443,7 +445,9 @@ public static partial class Dxf
             }
             else if (wall is not null)
             {
-                if (Points() is { Length: > 1 } run) entity = new WallEntity(run, wall[3] == "1", Parse(wall[1]), Parse(wall[2]), wall[4]);
+                if (Points() is { Length: > 1 } run) entity = new WallEntity(run, wall[3] == "1", Parse(wall[1]), Parse(wall[2]), wall[4])
+                    { Plaster = own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["PLASTER", _]) is [_, var plaster]
+                        && int.TryParse(plaster, out var coats) ? coats : 0 };
             }
             else if (room is not null)
             {

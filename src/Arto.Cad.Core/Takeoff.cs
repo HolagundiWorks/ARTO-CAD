@@ -159,21 +159,72 @@ public static class Takeoff
                 .Where(word => word.Length > 0));
             var path = group.SelectMany(w => w.Path).ToList();
             var layers = string.Join(", ", group.Select(w => w.Layer).Distinct().Order());
-            var length = group.Sum(w => w.Length) * metres;
+            // What a column takes of a wall is concrete, not walling.
+            var taken = group.Sum(w => w.Stretches().Sum(stretch => Junctions.Covered(
+                drawing.Surroundings.Columns.Where(c => c.Level == w.Level).Select(c => c.Body).Concat(WallJoins.Stronger(drawing, w)), stretch, w.Thickness / 2)
+                .Sum(c => c.To - c.From)));
+            var length = (group.Sum(w => w.Length) - taken) * metres;
             if (length <= 0) continue;
             var height = type is { Height: > 0 } ? type.Height : Standards.Height(drawing, "lintel") + Standards.Height(drawing, "beam");
             var area = length * height / 1000;
+            // Nor is there walling where a beam runs along the top of the wall.
+            var beamed = group.Sum(w => UnderBeams(drawing, w)) * metres / 1000;
+            area -= beamed;
             foreach (var opening in group.SelectMany(w => w.Openings(drawing)))
                 area -= opening.Width * metres * OpeningHeight(drawing, opening.Opening) / 1000;
             if (area > 0)
                 yield return Row($"{name} x {Standards.Show(drawing, height)} high, area less openings", "m2",
-                    (decimal)Math.Round(area, 4), path, layers, "Length x height - openings");
+                    (decimal)Math.Round(area, 4), path, layers, (taken > 0 ? "Length less columns and junctions x height - openings" : "Length x height - openings") + (beamed > 0 ? " - beams" : ""));
+        }
+        // Plaster is a treatment on the faces: counted by area, each face on its own, and never drawn.
+        foreach (var coats in new[] { 1, 2 })
+        {
+            var (area, path, layers) = (0.0, new List<Pt>(), new HashSet<string>());
+            foreach (var wall in entities.OfType<WallEntity>())
+            {
+                var faces = (wall.Plaster / 10 == coats ? 1 : 0) + (wall.Plaster % 10 == coats ? 1 : 0);
+                if (faces == 0) continue;
+                var type = types.FirstOrDefault(t => t.Code.Equals(wall.Type, StringComparison.OrdinalIgnoreCase));
+                var height = type is { Height: > 0 } ? type.Height : Standards.Height(drawing, "lintel") + Standards.Height(drawing, "beam");
+                var one = wall.Length * metres * height / 1000
+                    - wall.Openings(drawing).Sum(o => o.Width * metres * OpeningHeight(drawing, o.Opening) / 1000);
+                area += faces * Math.Max(0, one);
+                path.AddRange(wall.Path);
+                layers.Add(wall.Layer);
+            }
+            if (area <= 0) continue;
+            var (name, metric, imperial) = WallStandards.Coat(coats);
+            yield return Row($"Plaster, {name} ({Standards.Show(drawing, drawing.Imperial ? imperial : metric)} thick)", "m2",
+                (decimal)Math.Round(area, 4), path, string.Join(", ", layers.Order()), "Length x height - openings, each face");
         }
         foreach (var room in entities.OfType<RoomEntity>())
         {
             var area = (decimal)Math.Round(room.Area * metres * metres, 4);
             if (area > 0) yield return Row($"Floor area {room.Label} {room.Name}", "m2", area, room.Outline, room.Layer, "Area");
         }
+    }
+
+    /// <summary>The face a wall gives up to beams over it: run in drawing units by depth in millimetres. What stands
+    /// on a column has already been left out with the column.</summary>
+    private static double UnderBeams(Drawing drawing, WallEntity wall)
+    {
+        var columns = drawing.Surroundings.Columns.Where(c => c.Level == wall.Level).Select(c => c.Body)
+            .Concat(WallJoins.Stronger(drawing, wall)).ToList();
+        var total = 0.0;
+        foreach (var beam in drawing.Entities.OfType<PolyEntity>().Where(p => p.Closed && p.Level == wall.Level
+            && p.Layer.Equals("S-BEAM", StringComparison.OrdinalIgnoreCase)))
+        {
+            var deep = Standards.Find(drawing, Standards.Beam, beam.TypeCode) is { Height: > 0 } type ? type.Height : Standards.Height(drawing, "beam");
+            Pt[][] outline = [Junctions.Outline(drawing, beam)];
+            foreach (var stretch in wall.Stretches())
+                foreach (var (from, to) in Junctions.Covered(outline, stretch, wall.Thickness / 2))
+                {
+                    var held = Junctions.Covered(columns, stretch, wall.Thickness / 2)
+                        .Sum(c => Math.Max(0, Math.Min(to, c.To) - Math.Max(from, c.From)));
+                    total += (to - from - held) * deep;
+                }
+        }
+        return total;
     }
 
     /// <summary>An opening's height in millimetres: its own, its type's, else from the floor or the sill up to the lintel.</summary>

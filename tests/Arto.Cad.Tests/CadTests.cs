@@ -150,7 +150,7 @@ public class CadTests
     [Fact]
     public void Walls_reach_ARTO_without_being_marked()
     {
-        // 14 m of 230 wall with no type, so as high as lintel and beam (2.55 m), and one 1.2 m window from sill to lintel.
+        // 14 m of 230 brick, a standard wall 3 m high, and one 1.2 m window from sill to lintel.
         var s = Run("WALL T 230 0,0 4000,0 4000,3000 0,3000 C", "WINDOW W 1200 2000,0");
 
         var rows = Takeoff.Sheet(s.Drawing, "plan.dxf").Rows.Where(r => r.Mark.StartsWith("Wall ", StringComparison.Ordinal)).ToList();
@@ -158,7 +158,7 @@ public class CadTests
         // One line for each wall type, so a wall cannot be priced by length and again by area.
         var wall = Assert.Single(rows);
         Assert.Equal("m2", wall.Unit);
-        Assert.Equal(14m * 2.55m - 1.2m * 1.2m, wall.Quantity);
+        Assert.Equal(14m * 3.0m - 1.2m * 1.2m, wall.Quantity);
     }
 
     [Fact]

@@ -38,6 +38,20 @@ internal sealed partial class MainWindow
         }
     }
 
+    // The building file ARTO Model raises, kept up with the plans. The drawing is saved whether or not it can be written.
+    private void WriteModel()
+    {
+        if (path is null || DrawingSet.Get(session.Drawing, DrawingSet.KindKey) is not ("" or DrawingSet.Architecture or DrawingSet.Structural)) return;
+        try
+        {
+            if (ModelExport.Write(session.Drawing, path) is { } written) session.Say($"{Path.GetFileName(written)} is ready for ARTO Model.");
+        }
+        catch (Exception exception) when (SetFailure(exception))
+        {
+            session.Say($"The file for ARTO Model could not be written. {exception.Message}");
+        }
+    }
+
     // Leaving one file of the set for another saves it, so that nothing is asked at every change of floor.
     private async Task<bool> Leave() => session.Drawing.Version == savedVersion || (path is not null && skipped == 0 ? await Save(false) : await Discard());
 

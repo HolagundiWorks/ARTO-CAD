@@ -696,6 +696,7 @@ internal sealed partial class MainWindow : Window
             // A drawing that has just joined a project folder is told of the project file there.
             if (moved) NoticeProject();
             RedrawViews();
+            WriteModel();
             Refresh();
             return true;
         }

@@ -196,7 +196,7 @@ public static class WallTrace
             if (closed) path.RemoveAt(path.Count - 1);
             var thickness = seed.Thickness;
             var type = types.Where(t => t.Code is not ("PW" or "CW") && Math.Abs((t.Core + 2 * t.Finish) * mm - thickness) <= 5 * mm)
-                .OrderBy(t => t.Finish).FirstOrDefault();
+                .OrderBy(t => t.Finish).ThenBy(t => t.Code.StartsWith("WT", StringComparison.Ordinal) ? 0 : 1).FirstOrDefault();
             var (core, finish) = type is null ? (thickness, 0d) : (type.Core * mm, type.Finish * mm);
             walls.Add(new WallEntity(path, closed, core, finish, type?.Code ?? "") { Layer = "A-WALL", Level = seed.Level });
         }

@@ -18,7 +18,9 @@ public sealed partial class Mcp(Func<Session> session, SkiaSharp.SKTypeface? fon
         undo it with U. Call get_drawing first, and get_guide before drafting, detailing or presenting. Numbers you type are
         in the drawing's draftUnit. Draw with run_commands, using AutoCAD command lines: a space or ; is Enter,
         and the end of a line ends the command. Each line is one command. Examples:
-          WALL T 230 0,0 6000,0 6000,4000 0,4000 C   (a wall on A-WALL, its points on the centre line; L or R puts them on a face)
+          WALL T 230 0,0 6000,0 6000,4000 0,4000 C   (a wall on A-WALL, its points on the centre line; L or R puts them on a face.
+                                                      T takes a standard size; M picks Brick, ClayBrick, Stone, AAC, ClayBlock,
+                                                      CementBlock or RCC; P None, Single or Double plaster, counted and not drawn)
           DOOR D1 2000,0 1700,800                    (type code from get_standards, middle of the opening on the wall, a point on the swing side near the hinge)
           DOOR W 900 2000,0 1700,800                 (or a width of your own)
           WINDOW W1 4000,0                           (cuts the wall and places the window)

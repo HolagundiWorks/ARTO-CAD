@@ -177,7 +177,7 @@ public static class DrawingSet
         Kinds.Where(k => k != Site).Any(k => File.Exists(PathOf(folder, name, k, floor)));
 
     // The walls, openings, columns and beams of every floor, put together for a section or elevation to be taken through.
-    private static Drawing Compose(string folder, Drawing like)
+    internal static Drawing Compose(string folder, Drawing like)
     {
         var name = Get(like, NameKey);
         var whole = like.Snapshot();

@@ -127,6 +127,9 @@ public static class Materials
             var (along, side) = (run.Unit, run.Unit.Left * half);
             var holes = openings.Where(o => new Seg(path[i], path[next]).DistanceTo(o.Middle) <= wall.Thickness / 2 + Geo.Eps)
                 .Select(o => (From: Pt.Dot(o.Middle - path[i], along) - o.Width / 2, To: Pt.Dot(o.Middle - path[i], along) + o.Width / 2))
+                .Concat(Junctions.Covered(drawing.Surroundings.Columns.Where(c => c.Level == wall.Level).Select(c => c.Body),
+                    new Seg(path[i], path[next]), half))
+                .Concat(Junctions.Covered(WallJoins.Stronger(drawing, wall), new Seg(path[i], path[next]), half))
                 .OrderBy(o => o.From).ToList();
             var from = 0.0;
             foreach (var (start, end) in holes.Append((From: length, To: length)))

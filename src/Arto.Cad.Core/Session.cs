@@ -60,8 +60,7 @@ public sealed partial class Session
     /// <summary>The file the drawing is saved in, when the window knows one; its folder holds the project's title blocks.</summary>
     public Func<string?>? DrawingFile { get; set; }
     public bool ShowWeights { get; set; }
-    /// <summary>The last wall thickness and opening widths used, in drawing units; zero for the usual ones.</summary>
-    public double WallThickness { get; set; }
+    // Opening widths last used, in drawing units; zero for the usual ones.
     /// <summary>The length and width last given to RECTANG by size.</summary>
     public Pt RectangleSize { get; set; }
     public double DoorWidth { get; set; }

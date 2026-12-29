@@ -196,13 +196,13 @@ public static partial class Commands
     // Parapets and compound walls are walls of their own types.
     private static IEnumerable<Prompt> WallOf(Session s, string code)
     {
-        var (type, thickness) = (s.WallType, s.WallThickness);
-        (s.WallType, s.WallThickness) = (code, 0);
+        var type = s.WallType;
+        s.WallType = code;
         try
         {
             foreach (var prompt in Wall(s)) yield return prompt;
         }
-        finally { (s.WallType, s.WallThickness) = (type, thickness); }
+        finally { s.WallType = type; }
     }
 
     private static IEnumerable<Prompt> Parapet(Session s) => WallOf(s, "PW");

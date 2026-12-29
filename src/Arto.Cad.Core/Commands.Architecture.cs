@@ -10,12 +10,13 @@ public static partial class Commands
         // A typed thickness is a plain wall of that size; otherwise the wall is of its type.
         WallType Kind() => WallTypes.All(s.Drawing).FirstOrDefault(k => k.Code.Equals(s.WallType, StringComparison.OrdinalIgnoreCase))
             ?? WallTypes.All(s.Drawing)[0];
-        double Whole() => s.WallThickness > 0 ? s.WallThickness : (Kind().Core + 2 * Kind().Finish) * mm;
+        double Whole() => (Kind().Core + 2 * Kind().Finish) * mm;
+        void Use(string code) => s.WallType = code.ToUpperInvariant();
         while (true)
         {
-            var what = s.WallThickness > 0 ? "plain" : $"{Kind().Code} {Kind().Material}";
-            first = new Prompt(Ask.Point, $"Specify start point ({what}, thickness {s.Drawing.Format(Whole())}, {justify.ToLowerInvariant()})",
-                "Style", "Thickness", "Centre", "Left", "Right");
+            first = new Prompt(Ask.Point, $"Specify start point ({Kind().Code} {Kind().Material}, thickness {s.Drawing.Format(Whole())}, "
+                + $"{PlasterName(s.WallPlaster).ToLowerInvariant()}, {justify.ToLowerInvariant()})",
+                "Style", "Thickness", "Material", "Plaster", "Centre", "Left", "Right");
             yield return first;
             if (first.Entered) yield break;
             if (first.Keyword.Length == 0) break;
@@ -29,16 +30,50 @@ public static partial class Commands
                     s.Say($"No wall type {code.Text}. WALLTYPE makes one.");
                     continue;
                 }
-                (s.WallType, s.WallThickness) = (code.Text.Trim().ToUpperInvariant(), 0);
+                Use(code.Text.Trim());
+                continue;
+            }
+            if (first.Keyword == "Material")
+            {
+                var material = new Prompt(Ask.Text, $"Material ({string.Join(", ", WallStandards.Materials.Select(m => m.Word))})");
+                yield return material;
+                if (material.Entered) continue;
+                if (WallStandards.Find(material.Text) is not { } chosen)
+                {
+                    if (s.Scripting) throw new InvalidOperationException($"No walling material {material.Text}.");
+                    s.Say($"No walling material {material.Text}.");
+                    continue;
+                }
+                Use(WallStandards.Matching(s.Drawing, s.Drawing.Imperial ? chosen.Inches[System.Array.IndexOf(chosen.Metric, chosen.Usual)] * 25.4 : chosen.Usual, chosen.Name)!.Code);
+                continue;
+            }
+            if (first.Keyword == "Plaster")
+            {
+                var coats = new Prompt(Ask.Word, "Plaster <None>", "None", "Single", "Double", "Mixed");
+                yield return coats;
+                s.WallPlaster = PlasterOf(coats.Entered ? "None" : coats.Keyword);
                 continue;
             }
             if (first.Keyword != "Thickness") { justify = first.Keyword; continue; }
-            var enter = new Prompt(Ask.Distance, "Specify wall thickness");
+            var sizes = WallStandards.Find(Kind().Material) is { } now ? WallStandards.Sizes(now, s.Drawing.Imperial) : [];
+            var enter = new Prompt(Ask.Distance, sizes.Length > 0
+                ? $"Thickness of {Kind().Material} ({string.Join(", ", sizes.Select(x => s.Drawing.Format(x * mm)))})" : "Specify a standard wall thickness");
             yield return enter;
-            if (!enter.Entered && enter.Value > 0) s.WallThickness = enter.Value;
+            if (enter.Entered || enter.Value <= 0) continue;
+            if (WallStandards.Matching(s.Drawing, enter.Value / mm, Kind().Material) is not { } standard)
+            {
+                var said = $"{s.Drawing.Format(enter.Value)} is not a size any walling is made in. {Kind().Material}: "
+                    + $"{string.Join(", ", sizes.Select(x => s.Drawing.Format(x * mm)))}. WALLTYPE makes a wall of your own.";
+                if (s.Scripting) throw new InvalidOperationException(said);
+                s.Say(said);
+                continue;
+            }
+            if (!standard.Material.Equals(Kind().Material, StringComparison.OrdinalIgnoreCase))
+                s.Say($"{Kind().Material} is not made {s.Drawing.Format(enter.Value)} thick: drawing {standard.Material}.");
+            Use(standard.Code);
         }
         var t = Whole();
-        var (finish, type) = s.WallThickness > 0 ? (0.0, "") : (Kind().Finish * mm, Kind().Code);
+        var (finish, type) = (Kind().Finish * mm, Kind().Code);
         // The picked points are the wall's centre, or the face that keeps the wall on their left or right.
         var (left, right) = justify switch { "Left" => (t, 0.0), "Right" => (0.0, t), _ => (t / 2, t / 2) };
         var layer = LayerFor(s, "A-WALL");
@@ -49,7 +84,7 @@ public static partial class Commands
         {
             // The wall is held by its centre, whichever face was picked.
             var centre = Walls.Beside(along, closed, (left - right) / 2);
-            return new(centre, closed, t - 2 * finish, finish, type) { Layer = layer, Level = s.Drawing.CurrentLevel };
+            return new(centre, closed, t - 2 * finish, finish, type) { Layer = layer, Level = s.Drawing.CurrentLevel, Plaster = s.WallPlaster };
         }
         void Show()
         {
@@ -78,7 +113,7 @@ public static partial class Commands
                     if (Math.Abs(across) < 0.1 || Math.Abs(Pt.Cross(wall.Along, centre[end] - wall.Middle)) > wall.Thickness / 2 + Geo.Eps) continue;
                     centre[end] = centre[next] + along * (Pt.Cross(wall.Along, wall.Middle - centre[next]) / across);
                 }
-            s.Drawing.Add(new WallEntity(centre, closed, t - 2 * finish, finish, type) { Layer = layer });
+            s.Drawing.Add(new WallEntity(centre, closed, t - 2 * finish, finish, type) { Layer = layer, Plaster = s.WallPlaster });
         }
         while (true)
         {

@@ -13,27 +13,28 @@ public static class WallTypes
     [
         new("WT1", "Brick", 228.6, 0, 3048),
         new("WT2", "Brick", 114.3, 0, 3048),
-        new("WT3", "Brick, plastered", 228.6, 12.7, 3048),
+        new("WT3", "Brick, plastered", 228.6, 0, 3048),
         new("WT4", "RCC", 152.4, 0, 3048),
-        new("WT5", "Block", 203.2, 12.7, 3048),
-        new("PW", "Parapet", 114.3, 12.7, 1066.8),
-        new("CW", "Compound wall", 228.6, 12.7, 1828.8)
+        new("WT5", "Block", 203.2, 0, 3048),
+        new("PW", "Parapet", 114.3, 0, 1066.8),
+        new("CW", "Compound wall", 228.6, 0, 1828.8)
     ];
 
     private static readonly WallType[] Usual =
     [
         new("WT1", "Brick", 230, 0, 3000),
         new("WT2", "Brick", 115, 0, 3000),
-        new("WT3", "Brick, plastered", 230, 12, 3000),
+        new("WT3", "Brick, plastered", 230, 0, 3000),
         new("WT4", "RCC", 150, 0, 3000),
-        new("WT5", "Block", 200, 12, 3000),
-        new("PW", "Parapet", 115, 12, 1000),
-        new("CW", "Compound wall", 230, 12, 1800)
+        new("WT5", "Block", 200, 0, 3000),
+        new("PW", "Parapet", 115, 0, 1000),
+        new("CW", "Compound wall", 230, 0, 1800)
     ];
 
     public static IReadOnlyList<WallType> All(Drawing drawing)
     {
-        var types = (drawing.Imperial ? ImperialUsual : Usual).ToDictionary(t => t.Code, StringComparer.OrdinalIgnoreCase);
+        var types = (drawing.Imperial ? ImperialUsual : Usual).Concat(WallStandards.Types(drawing.Imperial))
+            .ToDictionary(t => t.Code, StringComparer.OrdinalIgnoreCase);
         foreach (var (key, value) in drawing.Info)
             if (key.StartsWith(Key, StringComparison.Ordinal) && value.Split('|') is [var material, var core, var finish, var height, .. var spec])
                 types[key[Key.Length..]] = new(key[Key.Length..], material, Number(core), Number(finish), Number(height), spec.Length > 0 ? spec[0] : "");
@@ -71,14 +72,39 @@ internal sealed class WallSurroundings
     public WallSurroundings(Drawing drawing)
     {
         // The margin is that of a touching line, so nothing that meets is passed over.
-        Walls = [.. drawing.Entities.OfType<WallEntity>()
-            .SelectMany(w => w.Bodies().Select(body => (w.Id, w.Level, body, Reach.Around(body, 1))))];
+        var walls = drawing.Entities.OfType<WallEntity>().ToList();
+        // Where one wall stops and another starts, both reach on to the other's far face, so the corner is filled.
+        var ends = walls.Where(w => !w.Closed && w.Path.Count > 1)
+            .SelectMany(w => new[] { (Wall: w, At: w.Path[0], Out: (w.Path[0] - w.Path[1]).Unit), (Wall: w, At: w.Path[^1], Out: (w.Path[^1] - w.Path[^2]).Unit) })
+            .ToList();
+        Paths = new Dictionary<int, IReadOnlyList<Pt>>();
+        if (WallJoins.On(drawing))
+            foreach (var wall in walls.Where(w => !w.Closed && w.Path.Count > 1))
+            {
+                double Reaching(Pt at, Pt outward) => ends
+                    .Where(e => e.Wall.Id != wall.Id && e.Wall.Level == wall.Level && e.At.DistanceTo(at) <= 1e-6 && Math.Abs(Pt.Dot(e.Out, outward)) < 0.1)
+                    .Select(e => e.Wall.Thickness / 2).DefaultIfEmpty(0).Max();
+                var path = wall.Path.ToArray();
+                var (head, tail) = ((path[0] - path[1]).Unit, (path[^1] - path[^2]).Unit);
+                path[0] += head * Reaching(wall.Path[0], head);
+                path[^1] += tail * Reaching(wall.Path[^1], tail);
+                Paths[wall.Id] = path;
+            }
+        Walls = [.. walls.SelectMany(w => (w with { Path = Paths.GetValueOrDefault(w.Id, w.Path) }).Bodies()
+            .Select(body => (w.Id, w.Level, body, Reach.Around(body, 1))))];
         Openings = [.. drawing.Entities.OfType<InsertEntity>().Where(i => Arto.Cad.Openings.Letter(i.Block) is not null)
             .Select(i => (i, Pt.Polar(i.Rotation, 1)))];
+        Columns = [.. drawing.Entities.Where(Junctions.IsColumn)
+            .Select(c => (c.Level, Body: Junctions.Outline(drawing, c)))
+            .Where(c => c.Body.Length > 2)
+            .Select(c => (c.Level, c.Body, Reach.Around(c.Body, 1)))];
     }
 
+    /// <summary>The paths of open walls as they are drawn, carried into their corners.</summary>
+    public Dictionary<int, IReadOnlyList<Pt>> Paths { get; }
     public (int Id, string Level, Pt[] Body, Reach Box)[] Walls { get; }
     public (InsertEntity Insert, Pt Turn)[] Openings { get; }
+    public (string Level, Pt[] Body, Reach Box)[] Columns { get; }
 }
 
 /// <summary>
@@ -87,6 +113,8 @@ internal sealed class WallSurroundings
 /// </summary>
 public sealed record WallEntity(IReadOnlyList<Pt> Path, bool Closed, double Core, double Finish, string Type) : Entity, IComposite
 {
+    /// <summary>The plaster on the two faces, as ten times the coats on one and the coats on the other. Not drawn.</summary>
+    public int Plaster { get; init; }
     public double Thickness => Core + 2 * Finish;
     public override string Kind => "WALL";
     public double Length => Stretches().Sum(s => s.Length);
@@ -167,12 +195,15 @@ public sealed record WallEntity(IReadOnlyList<Pt> Path, bool Closed, double Core
         var made = new List<(Seg, bool)>();
         void Add(double offset, bool outer)
         {
-            var lines = Walls.Lines(Path, Closed, offset, offset).ToList();
+            var lines = Walls.Lines(drawing.Surroundings.Paths.GetValueOrDefault(Id, Path), Closed, offset, offset).ToList();
             var around = Reach.Around(lines.SelectMany(l => (Pt[])[l.A, l.B]), 1);
             var near = drawing.Surroundings.Walls
-                .Where(w => w.Box.Touches(around) && w.Id != Id && w.Level == Level)
+                .Where(w => WallJoins.On(drawing) && w.Box.Touches(around) && w.Id != Id && w.Level == Level)
                 .Select(w => (w.Body, w.Box))
-                .Concat(holes.Select(h => (Body: h.Box, Box: Reach.Around(h.Box, 1)))).ToList();
+                .Concat(holes.Select(h => (Body: h.Box, Box: Reach.Around(h.Box, 1))))
+                // A wall stops at the faces of the columns in it.
+                .Concat(drawing.Surroundings.Columns.Where(c => c.Box.Touches(around) && c.Level == Level).Select(c => (c.Body, c.Box)))
+                .ToList();
             foreach (var line in lines)
                 made.AddRange(near
                     .Aggregate(new List<Seg> { new(line.A, line.B) }, Without)

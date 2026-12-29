@@ -17,7 +17,9 @@ public static partial class Commands
     public static readonly IReadOnlyList<Command> All =
     [
         // Architecture
-        new("WALL", ["WA"], "[Thickness/Centre/Left/Right] point point… [Close/Undo]", Wall),
+        new("WALL", ["WA"], "[Material/Thickness/Plaster/Style/Centre/Left/Right] point point… [Close/Undo]", Wall),
+        new("PLASTER", ["PL-WALL"], "None|Single|Double|Mixed walls", Plaster),
+        new("WALLJOIN", ["WJ"], "On|Off: merge walls where they meet", WallJoin),
         new("WALLTYPE", ["WT"], "code material core finish height", WallStyle),
         new("STANDARDS", ["STD"], "project sizes; in scripts Door|Window|Column|Beam|Height …",
             s => s.Scripting ? StandardSizes(s) : Do(() => s.Request("STANDARDS", ""))),

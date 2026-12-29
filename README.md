@@ -30,6 +30,7 @@ dotnet test ArtoCad.slnx
 - [Decisions](docs/decisions/README.md)
 - [Roadmap](docs/roadmap.md), including what comes from MynaCAD
 - [Rules for developers and coding agents](AGENTS.md)
+- [Building a model in ARTO Model](docs/arto-model.md)
 
 ## Licence
 
