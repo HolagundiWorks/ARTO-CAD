@@ -160,13 +160,28 @@ public static partial class Commands
                 : (door ? s.DoorWidth : s.WindowWidth) is var kept and > 0 ? kept : (door ? 900 : 1200) * mm;
             var what = type is null ? "" : $"{type.Code} {type.Kind}, ";
             var pick = new Prompt(Ask.Point, $"Pick the middle of the {word} on a wall ({what}width {s.Drawing.Format(width)})",
-                [.. Standards.All(s.Drawing, group).Select(t => t.Code), "Width"])
+                [.. Standards.All(s.Drawing, group).Select(t => t.Code), "Width", "Size"])
             {
                 Preview = p => Walls.Find(s.Drawing, p) is { } at
                     ? [new LineEntity(at.Middle - at.Along * (width / 2), at.Middle + at.Along * (width / 2))] : []
             };
             yield return pick;
             if (pick.Entered) yield break;
+            if (pick.Keyword == "Size")
+            {
+                var kinds = Components.Kinds.Where(k => k.Group == group).Select(k => k.Kind).ToArray();
+                var kind = new Prompt(Ask.Word, $"Kind of {word}", kinds);
+                yield return kind;
+                if (kind.Entered) continue;
+                var widths = Components.Widths(group, kind.Keyword, s.Drawing.Imperial);
+                var size = new Prompt(Ask.Distance, $"Width, usually {string.Join(", ", widths.Select(w => Standards.Show(s.Drawing, w)))}");
+                yield return size;
+                if (size.Entered || size.Value <= 0) continue;
+                var code = Components.Type(s.Drawing, group, kind.Keyword, Millimetres(s, size.Value)).Code;
+                if (door) s.DoorType = code;
+                else s.WindowType = code;
+                continue;
+            }
             if (pick.Keyword is not ("" or "Width"))
             {
                 if (door) s.DoorType = pick.Keyword;

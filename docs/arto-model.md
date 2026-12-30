@@ -6,7 +6,7 @@ Draft** after the plans change.
 
 | Drawn in ARTO Draft | Raised in ARTO Model |
 | --- | --- |
-| Walls made with `WALL` | Walls of each floor, to the next floor's slab; parapets and compound walls at their own height |
+| Walls made with `WALLWAND`, `FINDWALLS`, `TRACEWALLS` or by a script | Walls of each floor, to the next floor's slab; parapets and compound walls at their own height |
 | `DOOR` and `WINDOW` in those walls | Openings, with a frame and a leaf or pane |
 | Closed outlines on `-COLS` and `S-BEAM` layers | Columns and beams |
 | Levels | Floor heights, a floor slab under each, a roof over the top |

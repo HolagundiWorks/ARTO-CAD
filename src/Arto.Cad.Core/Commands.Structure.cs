@@ -124,7 +124,7 @@ public static partial class Commands
         {
             var type = Standards.Find(s.Drawing, Standards.Beam, s.BeamType);
             var width = type is not null ? type.Width * mm : s.BeamWidth > 0 ? s.BeamWidth : 230 * mm;
-            var what = type is null ? "" : $"{type.Code} depth {type.Height:0}, ";
+            var what = type is null ? "" : $"{type.Code} depth {Standards.Show(s.Drawing, type.Height)}, ";
             var start = new Prompt(Ask.Point, $"Specify beam start ({what}width {s.Drawing.Format(width)})",
                 [.. Standards.All(s.Drawing, Standards.Beam).Select(t => t.Code), "Width"]);
             yield return start;

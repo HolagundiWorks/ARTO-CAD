@@ -4,8 +4,9 @@ A native Windows 2D drawing app for architects. You type commands as in AutoCAD,
 for an AI agent. No tool bars.
 
 - Draw and change: the commands architects use most, with layers, blocks, dimensions and hatching.
+- Imported plans: rules find the walls, doors and windows and make building components of them.
 - Takeoff: mark objects with items and export the quantities to [ARTO](https://github.com/HolagundiWorks/ARTO-Desktop).
-- Files: DXF (read and write), DWG (open and import), PDF plot.
+- Files: DXF (read and write), DWG (open and import), PDF line drawings (import), PDF plot.
 - AI: an optional agent works on the open drawing through MCP. The app works offline without it.
 
 ## Build and run

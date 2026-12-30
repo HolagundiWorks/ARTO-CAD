@@ -7,6 +7,8 @@ namespace Arto.Cad;
 /// </summary>
 public static class WallTrace
 {
+    public const int Most = 4000;
+
     private sealed class Face(Seg line, Entity of)
     {
         public Seg Line { get; } = line;
@@ -28,7 +30,7 @@ public static class WallTrace
         double thinnest = 60 * mm, thickest = 450 * mm, junction = 500 * mm, shortest = 100 * mm;
         var faces = drawing.Entities.Where(e => ids.Contains(e.Id) && e is LineEntity or PolyEntity)
             .SelectMany(e => e.Curves(drawing).OfType<Seg>().Where(s => s.Length > Geo.Eps).Select(s => new Face(s, e))).ToList();
-        if (faces.Count > 4000) throw new InvalidOperationException("Trace a part at a time: up to 4000 lines.");
+        if (faces.Count > Most) throw new InvalidOperationException($"Trace a part at a time: up to {Most} lines.");
 
         // Every two faces that could be the two sides of one wall, the nearest first.
         var pairs = new List<(double Gap, int One, int Two)>();

@@ -3,6 +3,7 @@
 - **Noto Sans** (`assets/fonts`), Copyright 2022 The Noto Project Authors, SIL Open Font License 1.1
   ([OFL.txt](assets/fonts/OFL.txt)). Cut from Noto Sans 2.015.
 - **ACadSharp** 3.8.67, Copyright DomCR, MIT. Reads DWG.
+- **PdfPig** 0.1.16, Copyright UglyToad and contributors, Apache-2.0. Reads PDF.
 - **SkiaSharp**, MIT.
 - **Microsoft Windows App SDK**, Microsoft licence terms included in the package.
 - **xunit** (Apache-2.0) and **Microsoft.NET.Test.Sdk** (MIT), for tests only.

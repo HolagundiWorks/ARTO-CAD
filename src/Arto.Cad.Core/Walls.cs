@@ -208,7 +208,7 @@ public static class Walls
         Geo.Inside(outline, p) && outline.Select((a, i) => new Seg(a, outline[(i + 1) % outline.Length])).All(e => e.DistanceTo(p) > 1e-6);
 
     /// <summary>The door block of a size: hinged at the left jamb of the far face, opening away from the wall.</summary>
-    /// <param name="kind">Empty for a single swing leaf, or Double, Sliding or Folding.</param>
+    /// <param name="kind">Empty for a single swing leaf, or Double, Sliding, Folding, Pocket or Garage.</param>
     public static string Door(Drawing drawing, double width, double thickness, string kind = "")
     {
         var name = $"DOOR_{Size(drawing, width)}_{Size(drawing, thickness)}{Suffix(kind)}";
@@ -225,6 +225,14 @@ public static class Walls
             [
                 new LineEntity(new(-width / 2, t / 8), new(width / 20, t / 8)), new LineEntity(new(-width / 20, -t / 8), new(width / 2, -t / 8))
             ],
+            // One leaf that slides into the wall beside it, drawn half open.
+            "Pocket" =>
+            [
+                new LineEntity(new(-width / 2, -t / 12), new(0, -t / 12)), new LineEntity(new(-width / 2, t / 12), new(0, t / 12)),
+                new LineEntity(new(0, -t / 12), new(0, t / 12)), new LineEntity(new(width / 2, -t / 12), new(width / 2, t / 12))
+            ],
+            // The shutter across the opening.
+            "Garage" => [new LineEntity(new(-width / 2, t / 8), new(width / 2, t / 8)), new LineEntity(new(-width / 2, -t / 8), new(width / 2, -t / 8))],
             "Folding" => Enumerable.Range(0, 4).Select(i => (Entity)new LineEntity(
                 new(-width / 2 + i * width / 4, face + (i % 2) * width / 5), new(-width / 2 + (i + 1) * width / 4, face + ((i + 1) % 2) * width / 5))).ToArray(),
             _ => [new LineEntity(hinge, hinge + new Pt(0, width)), new ArcEntity(hinge, width, 0, Math.PI / 2)]

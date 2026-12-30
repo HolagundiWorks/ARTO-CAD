@@ -5,3 +5,5 @@
 | [0003](0003-arto-draft-and-arto-sheets.md) | ARTO Draft and ARTO Sheets | Accepted |
 | [0004](0004-drawing-versions.md) | Drawing versions and the Concept tab | Accepted |
 | [0005](0005-notes-and-material-hatches.md) | Notes, material hatches and placing imports | Accepted |
+| [0006](0006-title-block-templates.md) | Title block templates | Accepted |
+| [0007](0007-finding-walls.md) | Finding walls, doors and windows by rules | Accepted |

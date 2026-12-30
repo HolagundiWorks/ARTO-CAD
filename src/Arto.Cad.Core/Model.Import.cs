@@ -2,6 +2,19 @@ namespace Arto.Cad;
 
 public sealed partial class Drawing
 {
+    /// <summary>Whether what was last imported is a metric or imperial drawing, which decides how thick its walls are.</summary>
+    public const string ImportSystem = "import.system";
+
+    /// <summary>Makes everything larger by a factor about 0,0, as a plotted sheet is by its scale.</summary>
+    public void Enlarge(double factor)
+    {
+        if (!(factor > 0) || !double.IsFinite(factor)) throw new ArgumentException("Give a scale such as 100, for 1:100.");
+        var scale = Xf.Scale(default, factor);
+        for (var i = 0; i < Entities.Count; i++) Entities[i] = Entities[i].Apply(scale);
+        TextHeight *= factor;
+        Changed();
+    }
+
     /// <summary>Brings another drawing's objects in, at the same places, scaled to this drawing's units.</summary>
     public int Import(Drawing other)
     {
@@ -14,11 +27,18 @@ public sealed partial class Drawing
     /// Brings another drawing in as a concept: its objects onto the sketch layer, each keeping the name of the layer it
     /// came on, for TOLEVEL to map to the standard layers.
     /// </summary>
-    public int ImportAsConcept(Drawing other)
+    /// <param name="map">Layers of the other drawing the user has put on standard ones. Their objects go straight there.</param>
+    public int ImportAsConcept(Drawing other, IReadOnlyDictionary<string, string>? map = null)
     {
+        var to = new Dictionary<string, string>(map ?? new Dictionary<string, string>(), StringComparer.OrdinalIgnoreCase);
+        foreach (var name in to.Values.Distinct(StringComparer.OrdinalIgnoreCase))
+            if (!Layers.Any(l => l.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                SetLayer(LayerMap.Standard.FirstOrDefault(l => l.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? throw new ArgumentException($"{name} is not a standard layer."));
+        // The Concept tab would keep everything on the sketch layer.
+        if (to.Count > 0 && Tab == "Concept") Tab = "All";
         if (!Layers.Any(l => l.Name == Disciplines.SketchLayer)) SetLayer(new(Disciplines.SketchLayer, 8));
         foreach (var entity in Incoming(other))
-            Add(entity with { Layer = Disciplines.SketchLayer, Source = entity.Source.Length > 0 ? entity.Source : entity.Layer });
+            Add(entity with { Layer = to.GetValueOrDefault(entity.Layer, Disciplines.SketchLayer), Source = entity.Source.Length > 0 ? entity.Source : entity.Layer });
         return other.Entities.Count;
     }
 

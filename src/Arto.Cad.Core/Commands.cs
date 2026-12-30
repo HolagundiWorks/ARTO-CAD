@@ -2,7 +2,8 @@ using System.Globalization;
 namespace Arto.Cad;
 
 /// <param name="Host">The window carries it out, so a script cannot use it.</param>
-public sealed record Command(string Name, string[] Aliases, string Help, Func<Session, IEnumerable<Prompt>> Run, bool Host = false);
+/// <param name="ScriptOnly">Kept for scripts and the AI agent; the user is not offered it and cannot start it.</param>
+public sealed record Command(string Name, string[] Aliases, string Help, Func<Session, IEnumerable<Prompt>> Run, bool Host = false, bool ScriptOnly = false);
 
 /// <summary>The commands architects use for 2D drafting, under their AutoCAD names and aliases.</summary>
 public static partial class Commands
@@ -11,13 +12,13 @@ public static partial class Commands
         || c.Aliases.Contains(word, StringComparer.OrdinalIgnoreCase));
 
     public static IEnumerable<Command> Matching(string start) =>
-        All.Where(c => c.Name.StartsWith(start, StringComparison.OrdinalIgnoreCase) || c.Aliases.Contains(start, StringComparer.OrdinalIgnoreCase))
+        All.Where(c => !c.ScriptOnly && (c.Name.StartsWith(start, StringComparison.OrdinalIgnoreCase) || c.Aliases.Contains(start, StringComparer.OrdinalIgnoreCase)))
             .OrderByDescending(c => c.Aliases.Contains(start, StringComparer.OrdinalIgnoreCase));
 
     public static readonly IReadOnlyList<Command> All =
     [
         // Architecture
-        new("WALL", ["WA"], "[Material/Thickness/Plaster/Style/Centre/Left/Right] point point… [Close/Undo]", Wall),
+        new("WALL", ["WA"], "[Material/Thickness/Plaster/Style/Centre/Left/Right] point point… [Close/Undo]", Wall, ScriptOnly: true),
         new("PLASTER", ["PL-WALL"], "None|Single|Double|Mixed walls", Plaster),
         new("WALLJOIN", ["WJ"], "On|Off: merge walls where they meet", WallJoin),
         new("WALLTYPE", ["WT"], "code material core finish height", WallStyle),
@@ -27,7 +28,7 @@ public static partial class Commands
 
         new("SYNC", [], "share the project and quantities with ARTO, live", s => Do(() => s.Request("SYNC", ""))),
         new("VERSION", ["VER"], "version history: save the chosen tabs, compare, restore", s => Do(() => s.Request("VERSIONS", "")), true),
-        new("SLAB", [], "corner corner | Polygon corners…", Slab),
+        new("SLAB", [], "[Thickness] corner corner | Polygon corners…", Slab),
         new("FLOOROPENING", ["FO"], "corner corner", FloorOpening),
         new("SHAFT", [], "corner corner", Shaft),
         new("DUCT", [], "corner corner", Duct),
@@ -51,8 +52,8 @@ public static partial class Commands
         new("XREF", ["XR"], "[Attach/Reload/Detach] another drawing underneath", Reference),
         new("DRAWING", ["DRG"], "[Architecture/Electrical/Plumbing/Structural/Site/Concept/Split/List] the files of a project", DrawingFiles, true),
         new("ROOM", ["RM"], "point-inside|Outline name…", Room),
-        new("DOOR", ["DR"], "[Width] middle-on-wall swing-side…", Door),
-        new("WINDOW", ["WIN"], "[Width] middle-on-wall…", WindowOpening),
+        new("DOOR", ["DR"], "[Size/Width] middle-on-wall swing-side…", Door),
+        new("WINDOW", ["WIN"], "[Size/Width] middle-on-wall…", WindowOpening),
         new("NORTH", [], "[Pick] angle; north on the drawing and the title plate", SetNorth),
         new("RENUMBER", ["RN"], "close the gaps in door and window codes and numbers",
             s => Do(() => s.Say($"{Openings.Renumber(s.Drawing)} doors and windows renumbered."))),
@@ -147,6 +148,9 @@ public static partial class Commands
         new("LAYON", [], "", LayerOn),
         new("CHLAYER", [], "layer objects ⏎", ChangeLayer),
         new("TRACEWALLS", ["TW"], "objects: makes walls of parallel face lines", TraceWalls),
+        new("FINDWALLS", ["FW"], "objects [Metric/Imperial/Thickness] OK Walls|Layer|No Component|Layer|No: makes walls, doors and windows of a plain plan, or only puts them on their layers", FindWalls),
+        new("WALLWAND", ["WW", "WAND"], "wall-line…: picks the walls joined to a line and makes walls of them", WallWand),
+        new("CALIBRATE", ["CAL"], "objects point point real-length: scales an import to its true size", Calibrate),
         new("TOLEVEL", ["PLACE"], "objects base level place: moves part of an import onto a floor and the standard layers", ToLevel),
         new("NOTE", [], "title text: keeps a note with the drawing; ? lists them", NoteCommand),
         new("NOTES", [], "the notes and legends in a window", s => s.Scripting ? NoteCommand(s) : Do(() => s.Request("NOTES", ""))),
@@ -172,7 +176,7 @@ public static partial class Commands
         Window("OPEN", [], "open a DXF"),
         Window("SAVE", ["QSAVE"], "save DXF"),
         Window("SAVEAS", [], "save DXF under a new name"),
-        Window("IMPORT", [], "bring a DWG or DXF into this drawing"),
+        Window("IMPORT", [], "bring a DWG, DXF or PDF into this drawing"),
         Window("RECOVER", [], "open unsaved work left by a crash"),
         new("PLOT", ["PRINT"], "pick an area, or Enter for the whole drawing, to PDF [Paper/Block/Scale/Colour]", PlotCommand, true),
         Window("TITLEBLOCK", ["TB", "NAMEPLATE"], "design the title block used when plotting"),
@@ -210,7 +214,7 @@ public static partial class Commands
 
     private static IEnumerable<Prompt> Help(Session s) => Do(() =>
     {
-        foreach (var command in All)
+        foreach (var command in All.Where(c => !c.ScriptOnly))
             s.Say($"{command.Name}{(command.Aliases.Length > 0 ? $" ({string.Join(", ", command.Aliases)})" : "")}  {command.Help}");
         s.Say("ARTO Draft by Holagundi Works · office@hcworks.in · Made in Hosapete, IN");
         s.Request("HISTORY", "show");

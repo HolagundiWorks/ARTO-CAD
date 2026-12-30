@@ -78,6 +78,13 @@ public sealed partial class Session
         ? p.Keywords.Length > 0 ? $"{p.Message} [{string.Join('/', p.Keywords)}]:" : $"{p.Message}:"
         : "Command:";
 
+    /// <summary>Lights up some objects while a command asks about them.</summary>
+    internal void Show(IEnumerable<int> ids)
+    {
+        Selection.Clear();
+        Selection.AddRange(ids);
+    }
+
     public void Say(string line)
     {
         messages++;
@@ -120,6 +127,11 @@ public sealed partial class Session
         if (command is null)
         {
             Fail($"Unknown command \"{name}\". Type HELP for the list.");
+            return;
+        }
+        if (command.ScriptOnly && !scripting)
+        {
+            Fail($"{command.Name} is not a drawing tool any more. Draw the two faces with LINE or PLINE, then WALLWAND (WW) makes them a wall.");
             return;
         }
         last = command.Name;

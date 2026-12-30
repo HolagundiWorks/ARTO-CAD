@@ -39,7 +39,7 @@ public static partial class Commands
         if (group.Entered)
         {
             foreach (var key in Standards.Groups)
-                s.Say($"{key}: " + string.Join(", ", Standards.All(s.Drawing, key).Select(t => $"{t.Code} {t.Width:0}x{t.Height:0} {t.Kind}".TrimEnd())));
+                s.Say($"{key}: " + string.Join(", ", Standards.All(s.Drawing, key).Select(t => $"{t.Code} {Standards.Show(s.Drawing, t.Width)} x {Standards.Show(s.Drawing, t.Height)} {t.Kind}".TrimEnd())));
             s.Say(string.Join(", ", Standards.Levels.Select(l => $"{l.Key} {Standards.Show(s.Drawing, Standards.Height(s.Drawing, l.Key))}")));
             yield break;
         }
