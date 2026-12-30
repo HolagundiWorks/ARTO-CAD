@@ -207,7 +207,7 @@ public static class Renderer
     public static DrawingView Fit(Drawing drawing, double width, double height)
     {
         var paths = drawing.Entities.Where(e => drawing.Visible(e) && e is not XLineEntity)
-            .Select(e => new DrawingPath("", e.Layer, Geo.Flatten(e.Curves(drawing)).Select(p => new DrawingPoint(p.X, p.Y)).ToArray(), false))
+            .Select(e => new DrawingPath("", e.Layer, Plot.Extent(drawing, e).Select(p => new DrawingPoint(p.X, p.Y)).ToArray(), false))
             .Where(p => p.Points.Count > 0).ToList();
         if (paths.Count > 0) return DrawingView.Fit(paths, width, height);
         // An empty drawing opens on about 20 metres.

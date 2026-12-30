@@ -7,6 +7,8 @@
 - `AGENT` chooses the AI of the command bar, Claude, Codex (ChatGPT) or Gemini, and gives the setup text to connect other
   AI apps to the open drawing.
 - Fixed: furniture drawn as lines or polylines was taken off the area of a room picked inside walls.
+- Fixed: zoom extents and the picture for the AI cut off the words of leaders and dimensions, and long names in a schedule
+  table ran over the next column.
 - The AI's answer is shown as plain text, without Markdown marks.
 - FINDWALLS finds the walls, doors and windows of a plain plan by rules, and makes components of them or only sorts them
   onto their layers. WALLWAND does it for the walls joined to one picked line.

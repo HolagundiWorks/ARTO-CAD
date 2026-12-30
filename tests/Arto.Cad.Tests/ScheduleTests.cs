@@ -12,6 +12,32 @@ public class ScheduleTests
         return session;
     }
 
+    [Theory]
+    [InlineData("GF-R01 BEDROOM")]
+    [InlineData("WWW MMM")]
+    [InlineData("Plastic emulsion paint")]
+    [InlineData("1234.56")]
+    [InlineData("Quantity")]
+    public void A_table_has_room_for_its_words_as_they_are_drawn(string words)
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(root.FullName, "ArtoCad.slnx"))) root = root.Parent!;
+        using var face = SkiaSharp.SKTypeface.FromFile(Path.Combine(root.FullName, "assets", "fonts", "NotoSans-Regular.ttf"));
+        // Words are drawn 1.35 times their height in size.
+        using var font = new SkiaSharp.SKFont(face, 1.35f);
+        Assert.InRange(font.MeasureText(words), 0, Schedules.Wide(words) + 0.2);
+    }
+
+    [Fact]
+    public void Fitting_a_drawing_takes_in_the_words_of_a_leader()
+    {
+        var s = Run("LINE 0,0 1000,0 ", "LEADER 0,0 -1000,1000  A long note beside the line");
+        var words = s.Drawing.Entities.OfType<LeaderEntity>().Single().Parts(s.Drawing).OfType<TextEntity>().ToList();
+        var view = Renderer.Fit(s.Drawing, 800, 600);
+        Assert.NotEmpty(words);
+        Assert.All(words, w => Assert.InRange(view.OffsetX + w.At.X * view.Scale, 0, 800));
+    }
+
     [Fact]
     public void A_tag_reads_what_it_points_at_and_follows_it()
     {
