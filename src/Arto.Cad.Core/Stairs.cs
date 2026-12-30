@@ -329,7 +329,7 @@ public sealed class StairDesign : Design
                 k.Shape([.. two.Steps(), new(far, h), new(far, h - s.Slab), new(way * Math.Min(way * two.At(h - s.Slab), way * far), h - s.Slab), new(two.X, two.Under(two.X))],
                     s.Returns ? seen : cut, !s.Returns);
                 (left, right) = (Math.Min(left, far), Math.Max(right, far));
-                k.Word(x1 + s.Landing / 2, Math.Min(under, one.Under(x1 + s.Landing / 2 - 800)) - t * 1.6, $"LANDING SLAB {k.Size(s.Slab)}", words);
+                k.Word(x1 + s.Landing / 2, Math.Min(under, one.Under(x1 + s.Landing / 2 - 800)) - t * 3.2, $"LANDING SLAB {k.Size(s.Slab)}", words);
                 if (a["DIMs"] != "None") k.Dim(x1, top, x1 + s.Landing, top, x1, top + 1700);
             }
         }
