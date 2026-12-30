@@ -97,13 +97,13 @@ internal sealed partial class MainWindow
         // A PDF is on paper, so what is asked is which system its dimensions are in.
         var units = new ComboBox
         {
-            Header = pdf ? "Dimensions are in" : "Units of the file", Width = 320,
+            Header = pdf ? "Dimensions are in" : "Units of the file", Width = 320, HorizontalAlignment = HorizontalAlignment.Left,
             ItemsSource = pdf ? new[] { "Metric (main walls 230 mm)", "Feet and inches (main walls 9\")" } : ImportUnits.Select(u => u.Name).ToArray(),
             SelectedIndex = pdf ? session.Drawing.Imperial ? 1 : 0 : Math.Max(0, Array.FindIndex(ImportUnits, u => u.Unit == loaded.Drawing.Units))
         };
         AutomationProperties.SetName(units, pdf ? "Dimensions are in" : "Units of the file");
         // An eighth of an inch to the foot is 1:96.
-        var scale = new NumberBox { Header = "Plotted at a scale of 1 to", Value = units.SelectedIndex == 1 ? 96 : 100, Minimum = 1, Maximum = 100000, Width = 320 };
+        var scale = new NumberBox { Header = "Plotted at a scale of 1 to", Value = units.SelectedIndex == 1 ? 96 : 100, Minimum = 1, Maximum = 100000, Width = 320, HorizontalAlignment = HorizontalAlignment.Left };
         AutomationProperties.SetName(scale, "Plotted at a scale of 1 to");
         string Unit() => pdf ? "mm" : ImportUnits[units.SelectedIndex].Unit;
         double Times() => pdf && !double.IsNaN(scale.Value) ? scale.Value : 1;
@@ -155,7 +155,7 @@ internal sealed partial class MainWindow
         }
 
         var asBlock = new CheckBox { Content = "Import as one block" };
-        var block = new TextBox { Header = "Block name", Text = Path.GetFileNameWithoutExtension(name), Width = 320, IsEnabled = false, IsSpellCheckEnabled = false };
+        var block = new TextBox { Header = "Block name", Text = Path.GetFileNameWithoutExtension(name), Width = 320, HorizontalAlignment = HorizontalAlignment.Left, IsEnabled = false, IsSpellCheckEnabled = false };
         AutomationProperties.SetName(block, "Block name");
         asBlock.Click += (_, _) =>
         {

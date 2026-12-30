@@ -69,10 +69,77 @@ public static class Components
                 Layer = opening.Window ? "A-GLAZ" : "A-DOOR", Code = type.Code, Level = old[0].Level,
                 Source = old[0].Source.Length > 0 ? old[0].Source : old[0].Layer
             });
+            Close(drawing, opening, old[0].Level);
             made++;
         }
         return made;
     }
+
+    /// <summary>
+    /// Runs the wall through an opening it was drawn with a gap for, so that the wall over a door, and over and under a
+    /// window, is measured, hatched and modelled. The opening itself cuts the faces and is taken off the area.
+    /// </summary>
+    private static void Close(Drawing drawing, FoundOpening opening, string level)
+    {
+        var mm = 0.001 / drawing.MetresPerUnit;
+        // A frame may stand between the end of the wall and the leaf.
+        double half = opening.Width / 2, slack = 100 * mm;
+        var walls = drawing.Entities.OfType<WallEntity>().Where(w => w.Level == level && w.Path.Count > 1 && drawing.Editable(w)).ToList();
+
+        // The wall that stops at one side of the opening, its path turned to run towards it.
+        (WallEntity Wall, bool Turned)? Ending(int side) => walls
+            .Where(w => !w.Closed && Math.Abs(w.Thickness - opening.Thickness) <= 10 * mm)
+            .SelectMany(w => new[] { (Wall: w, Turned: false), (Wall: w, Turned: true) })
+            .Where(e =>
+            {
+                var path = Turn(e.Wall, e.Turned).Path;
+                var from = path[^1] - opening.Middle;
+                return Pt.Dot((path[^1] - path[^2]).Unit, opening.Along) * -side > 0.999
+                    && Math.Abs(Pt.Cross(opening.Along, from)) <= 10 * mm && Math.Abs(Pt.Dot(from, opening.Along) * side - half) <= slack;
+            })
+            .Select(e => ((WallEntity, bool)?)e).FirstOrDefault();
+
+        void To(WallEntity wall, bool turned, Pt end) =>
+            drawing.Replace(turned ? wall with { Path = [end, .. wall.Path.Skip(1)] } : wall with { Path = [.. wall.Path.SkipLast(1), end] });
+
+        var (before, after) = (Ending(-1), Ending(1));
+        if (before is { } a && after is { } b)
+        {
+            var (one, two) = (Turn(a.Wall, a.Turned), Turn(b.Wall, !b.Turned));
+            if (one.Id == two.Id)
+            {
+                // A run round a room that starts and stops at this opening.
+                if (one.Path.Count >= 5) drawing.Replace(a.Wall with { Path = [.. a.Wall.Path.Skip(1).SkipLast(1)], Closed = true });
+                return;
+            }
+            var alike = one.Core == two.Core && one.Finish == two.Finish && one.Type == two.Type && one.Plaster == two.Plaster && one.Layer == two.Layer
+                && one.Group == two.Group && two.Tags.Count == 0 && two.Key.Length == 0;
+            // Walls made up differently stay two, and meet at the far side of the opening.
+            if (!alike) { To(a.Wall, a.Turned, two.Path[0]); return; }
+            drawing.Remove([two.Id]);
+            drawing.Replace(one with { Path = [.. one.Path.SkipLast(1), .. two.Path.Skip(1)] });
+            return;
+        }
+        if ((before ?? after) is not { } only) return;
+        // The other side is the face of a wall that crosses, so it is carried to that wall's centre line, as at any junction.
+        var way = opening.Along * (before is null ? -1 : 1);
+        var reached = walls.Where(w => w.Id != only.Wall.Id).SelectMany(w => w.Stretches().Select(s => (w.Thickness, Line: s)))
+            .Select(x =>
+            {
+                var u = (x.Line.B - x.Line.A).Unit;
+                var cross = Pt.Cross(way, u);
+                if (Math.Abs(cross) < 0.5) return double.NaN;
+                var at = Pt.Cross(x.Line.A - opening.Middle, u) / cross;
+                var along = Pt.Dot(opening.Middle + way * at - x.Line.A, u);
+                return along >= -x.Thickness && along <= x.Line.Length + x.Thickness && at > half
+                    && at - x.Thickness / 2 / Math.Abs(cross) - half <= slack ? at : double.NaN;
+            }).Where(at => !double.IsNaN(at)).ToList();
+        if (reached.Count > 0) To(only.Wall, only.Turned, opening.Middle + way * reached.Min());
+    }
+
+    // The same wall with its path the other way round, which changes its two faces over.
+    private static WallEntity Turn(WallEntity wall, bool turned) =>
+        turned ? wall with { Path = [.. wall.Path.Reverse()], Plaster = wall.Plaster % 10 * 10 + wall.Plaster / 10 } : wall;
 
     /// <summary>Whether a library symbol is a door or window in plan, which is drawn as a component and not as a block.</summary>
     public static bool Replaces(string symbol) => Library.Group(symbol) == "DOOR"
