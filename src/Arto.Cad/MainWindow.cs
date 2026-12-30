@@ -51,7 +51,7 @@ internal sealed partial class MainWindow : Window
         var font = File.Exists(fontFile) ? SKTypeface.FromFile(fontFile) : null;
         canvas = new(session, font);
         session.DrawingFile = () => path;
-        var mcp = new Mcp(() => session, font, () => path);
+        var mcp = new Mcp(() => session, font, () => path, attachments);
         mcp.Started += () => canvas.Fit();
         agent = new(mcp, DispatcherQueue);
         plotFont = font;
@@ -125,12 +125,17 @@ internal sealed partial class MainWindow : Window
         var line = new Grid { ColumnSpacing = 8 };
         line.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         line.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
+        line.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         line.Children.Add(prompt);
         Grid.SetColumn(input, 1);
         line.Children.Add(input);
+        var attach = AttachButton();
+        Grid.SetColumn(attach, 2);
+        line.Children.Add(attach);
         historyScroll.Content = history;
         var stack = new StackPanel { Spacing = 2 };
         stack.Children.Add(historyScroll);
+        stack.Children.Add(attachedRow);
         stack.Children.Add(line);
         status.VerticalAlignment = VerticalAlignment.Center;
         var foot = new Grid { ColumnSpacing = 12 };
@@ -205,6 +210,7 @@ internal sealed partial class MainWindow : Window
         input.TextChanged += (_, _) => canvas.Typed = input.Text;
         canvas.EditText += async id => { await TextDialog.Show(session, id, root.XamlRoot); Refresh(); };
         StartClipboard();
+        StartDrop(drawing);
     }
 
     private static Border Shelf(string padding) => (Border)Microsoft.UI.Xaml.Markup.XamlReader.Load(
@@ -269,9 +275,9 @@ internal sealed partial class MainWindow : Window
         else if (session.Busy) session.Say("Finish or cancel the command first.");
         else
         {
-            session.Say("AI working… (Esc stops it)");
+            session.Say($"{settings.Name} is working… (Esc stops it)");
             Refresh();
-            try { session.Say($"AI: {await agent.Ask(settings, sentence)}"); }
+            try { session.Say($"AI: {await agent.Ask(settings, sentence, attachments.Items.ToArray())}"); }
             catch (Exception exception) when (exception is InvalidOperationException or IOException
                 or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
             {
@@ -455,6 +461,8 @@ internal sealed partial class MainWindow : Window
                 case "DRAWING": await DrawingFiles(argument); break;
                 case "VIEW": await MakeView(argument); break;
                 case "AGENT": await SetUpAgent(); break;
+                case "ATTACH": await PickAttachments(); break;
+                case "DETACH": Detach(); break;
             }
         });
     }
@@ -706,26 +714,5 @@ internal sealed partial class MainWindow : Window
             Refresh();
             return false;
         }
-    }
-
-    private async Task SetUpAgent()
-    {
-        var settings = AgentSettings.Load();
-        var found = settings.Resolve();
-        var text = $"The command bar AI is {(settings.Enabled ? "on" : "off")}.\n\n" +
-            $"When it is on, a sentence you type is given to \"{settings.Command}\" " +
-            $"({found ?? "not found on this PC"}). The sentence, and what the agent reads from the drawing, go to that " +
-            "agent's online service. Commands and drawing work without it.\n\n" +
-            $"To use another program, edit {AgentSettings.File}.\n\n" +
-            "To connect another MCP agent to the open drawing, add this to its MCP settings:\n\n" + Agent.ClientConfig;
-        var answer = await Show("AI agent", text, settings.Enabled ? "Turn off" : "Turn on");
-        if (answer != ContentDialogResult.Primary) return;
-        try
-        {
-            (settings with { Enabled = !settings.Enabled }).Save();
-            session.Say($"AI {(settings.Enabled ? "off" : "on")}.");
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { session.Say(exception.Message); }
-        Refresh();
     }
 }

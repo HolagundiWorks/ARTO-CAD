@@ -8,7 +8,7 @@ using Microsoft.UI.Dispatching;
 namespace Arto.Cad;
 
 /// <param name="Command">The agent's command-line program.</param>
-/// <param name="Arguments">{mcpConfig} stands for the file that points the agent back at this drawing.</param>
+/// <param name="Arguments">As for <see cref="AiAgent"/>: {mcpConfig} and {program} are filled in.</param>
 public sealed record AgentSettings(bool Enabled, string Command, IReadOnlyList<string> Arguments)
 {
     public static readonly string Folder = Settled();
@@ -33,9 +33,10 @@ public sealed record AgentSettings(bool Enabled, string Command, IReadOnlyList<s
     }
     public static string File => Path.Combine(Folder, "agent.json");
 
-    // Claude Code in print mode, with its own tools off and only the drawing's tools allowed.
-    private static readonly AgentSettings Default = new(false, "claude",
-        ["-p", "--strict-mcp-config", "--mcp-config", "{mcpConfig}", "--tools", "", "--allowedTools", "mcp__artodraft"]);
+    private static readonly AgentSettings Default = new(false, AiAgents.All[0].Command, AiAgents.All[0].Arguments);
+
+    /// <summary>The agent's name, or its program for one the user set up.</summary>
+    public string Name => AiAgents.Known(Command, Arguments)?.Name ?? Command;
 
     public static AgentSettings Load()
     {
@@ -96,11 +97,6 @@ public sealed class Agent(Mcp mcp, DispatcherQueue dispatcher)
     public static readonly string PipeName = $"artodraft-mcp-{Environment.UserName}";
     private Process? running;
     public bool Busy => running is not null;
-
-    public static string ClientConfig => JsonSerializer.Serialize(new
-    {
-        mcpServers = new { artodraft = new { command = Environment.ProcessPath, args = new[] { "--mcp" } } }
-    }, new JsonSerializerOptions { WriteIndented = true });
 
     /// <summary>Serves the pipe until the window closes. False when another ARTO Draft window already serves it.</summary>
     public bool Listen()
@@ -163,28 +159,35 @@ public sealed class Agent(Mcp mcp, DispatcherQueue dispatcher)
     }
 
     /// <summary>Hands a sentence to the agent and returns what it says when it has finished.</summary>
-    public async Task<string> Ask(AgentSettings settings, string sentence)
+    public async Task<string> Ask(AgentSettings settings, string sentence, IReadOnlyList<Attachment> attached)
     {
         var program = settings.Resolve()
-            ?? throw new InvalidOperationException($"\"{settings.Command}\" was not found. Install Claude Code, or edit {AgentSettings.File}.");
+            ?? throw new InvalidOperationException($"\"{settings.Command}\" was not found. Install it, or type AGENT to choose another AI.");
         var work = Path.Combine(AgentSettings.Folder, "agent");
-        Directory.CreateDirectory(work);
         var config = Path.Combine(work, "mcp.json");
-        await File.WriteAllTextAsync(config, ClientConfig);
+        foreach (var (name, text) in AiAgents.Files(Environment.ProcessPath!))
+        {
+            var file = Path.Combine(work, name);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            await File.WriteAllTextAsync(file, text);
+        }
         var start = new ProcessStartInfo(program)
         {
             WorkingDirectory = work, UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
             StandardInputEncoding = new UTF8Encoding(false), StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
         };
-        foreach (var argument in settings.Arguments) start.ArgumentList.Add(argument.Replace("{mcpConfig}", config));
+        foreach (var argument in settings.Arguments) start.ArgumentList.Add(argument.Replace("{mcpConfig}", config).Replace("{program}", Environment.ProcessPath));
+        foreach (var (name, value) in AiAgents.Environment) start.Environment[name] = value;
         using var process = Process.Start(start) ?? throw new InvalidOperationException("The agent did not start.");
         running = process;
         try
         {
             var output = process.StandardOutput.ReadToEndAsync();
             var errors = process.StandardError.ReadToEndAsync();
-            await process.StandardInput.WriteAsync("Work on the open ARTO Draft drawing through the artodraft tools. Request: " + sentence);
+            await process.StandardInput.WriteAsync("Work on the open ARTO Draft drawing through the artodraft tools. "
+                + (attached.Count > 0 ? $"The user attached {string.Join(", ", attached.Select(a => $"\"{a.Name}\""))}; read what the request needs with get_attachment. " : "")
+                + "Request: " + sentence);
             process.StandardInput.Close();
             using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(5));
             try { await process.WaitForExitAsync(limit.Token); }

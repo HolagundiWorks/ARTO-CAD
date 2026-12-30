@@ -30,7 +30,7 @@ dotnet build ArtoCad.slnx
 | Notes | LEADER `LE` |
 | Measure | DIMLINEAR `DLI`, DIMALIGNED `DAL`, DIMRADIUS `DRA`, DIMDIAMETER `DDI`, DIMANGULAR `DAN`, DIST `DI`, AREA `AA`, ROOMTAG `RT`, ROOMDIM `RDIM`, TAKEOFF `TO` |
 | Layers | LAYER `LA`, LAYMAP, FINDWALLS `FW`, -LAYER, LTSCALE, LWDISPLAY `LWT`, LAYISO, LAYUNISO, LAYOFF, LAYON, CHLAYER |
-| Other | UNITS `UN`, TEXTSIZE, U, REDO, ZOOM `Z`, PLOT, TITLEBLOCK `TB`, DRAWING `DRG`, NEW, OPEN, SAVE, SAVEAS, IMPORT, CALIBRATE `CAL`, RECOVER, AGENT `AI` |
+| Other | UNITS `UN`, TEXTSIZE, U, REDO, ZOOM `Z`, PLOT, TITLEBLOCK `TB`, DRAWING `DRG`, NEW, OPEN, SAVE, SAVEAS, IMPORT, CALIBRATE `CAL`, RECOVER, AGENT `AI`, ATTACH, DETACH |
 
 ## Importing a plan and finding its walls
 
@@ -232,11 +232,22 @@ which keeps them in an estimate.
 ## AI
 
 Start a line with `/` to give it to the AI. A sentence that does not begin with a command goes to it too, as does
-anything typed after Tab on an empty line. This needs
-[Claude Code](https://claude.com/claude-code), or the Claude desktop app, installed and signed in. Turn the AI on once with `AGENT`. The agent's online
-service receives what it reads from your drawing. Undo with `U`.
+anything typed after Tab on an empty line. Undo with `U`.
 
-Claude Desktop, Claude Code or another MCP client can draw too: see [Drawing with Claude](mcp.md).
+`AGENT` (View > AI agent) turns it on and chooses the AI: Claude, Codex (ChatGPT) or Gemini. The one you choose must be
+installed and signed in; the window says whether it was found. Its online service receives your request, what you attach
+and what it reads from your drawing.
+
+Give the AI a brief, a room list, a sketch or a photo to work from:
+
+- Press the paperclip beside the command line, or type `ATTACH`, and pick the files.
+- Paste files or a copied picture with Ctrl+V, or drop files on the drawing.
+
+Text (`txt`, `md`, `csv`, `tsv`, `json`, `xml`, `log`) and images (`png`, `jpg`, `webp`, `bmp`, `gif`) can be attached, 10 at most, each
+up to 25 MB. Images are made smaller for the AI. The names stay above the command line for your next requests until you press one to
+remove it, or type `DETACH` to remove all. Attachments are not saved with the drawing.
+
+Other AI apps can draw too: see [Drawing with an AI](mcp.md).
 The first ARTO Draft window you open is the one it works on.
 
 ## Door and window codes

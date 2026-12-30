@@ -185,6 +185,8 @@ public static partial class Commands
             s => s.Scripting ? ProjectDetails(s) : Do(() => s.Request("PROJECT", ""))),
         new("ZOOM", ["Z"], "Extents, Window, In, Out", Zoom, true),
         Window("AGENT", ["AI"], "set up the AI agent"),
+        Window("ATTACH", [], "give the AI a text file or an image to work from"),
+        Window("DETACH", [], "take away what is attached for the AI"),
         Window("HISTORY", [], "show or hide the command history (F2)")
     ];
 

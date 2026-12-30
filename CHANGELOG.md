@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Text files and images can be given to the AI: the paperclip beside the command line, `ATTACH`, Ctrl+V or a drop on the
+  drawing. `DETACH` removes them.
+- `AGENT` chooses the AI of the command bar, Claude, Codex (ChatGPT) or Gemini, and gives the setup text to connect other
+  AI apps to the open drawing.
 - FINDWALLS finds the walls, doors and windows of a plain plan by rules, and makes components of them or only sorts them
   onto their layers. WALLWAND does it for the walls joined to one picked line.
 - IMPORT reads PDF line drawings, asks for the units or plot scale, and has you match the file's layers to the standard
