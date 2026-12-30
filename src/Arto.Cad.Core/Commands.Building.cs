@@ -136,10 +136,10 @@ public static partial class Commands
             }
             else
             {
-                if (Boundary.Find(s.Drawing, pick.Point) is not { } found)
+                if (Boundary.Room(s.Drawing, pick.Point) is not { } found)
                 {
                     if (s.Scripting) throw new InvalidOperationException("No closed room there.");
-                    s.Say("No closed room there. Type Outline to pick its corners.");
+                    s.Say("No closed room there. Choose Rectangle or Polyline to draw it.");
                     continue;
                 }
                 outline = found;

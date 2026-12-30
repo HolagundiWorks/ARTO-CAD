@@ -328,6 +328,8 @@ with `BCLOSE` to change a block's own objects.
 - `ROOM` (`RM`): pick inside walls, or draw it: `Rectangle` and two corners, `Polyline` and each corner (Enter closes it), or
   `Object` and a closed polyline that is already drawn. It shows the name, number (GF-R01), length × breadth and area, and
   keeps the name, size and outline as one object, in the file too. `Rectangle` and `Polyline` also draw the outline.
+  - Picked inside made walls, a room is bounded by walls and columns, so furniture in it does not reduce its area. To divide
+    an open space, put the dividing line on `A-WALL`, or draw each room with `Polyline`.
   - The area is always that of the outline itself. Curves of a picked polyline are taken as short straight pieces.
   - A room that is not a rectangle shows averages, marked `Avg`. With four sides it is the average of each opposite pair.
     With any other shape it is the area divided by the greatest breadth, and by the greatest length, measured along the

@@ -6,6 +6,8 @@
   drawing. `DETACH` removes them.
 - `AGENT` chooses the AI of the command bar, Claude, Codex (ChatGPT) or Gemini, and gives the setup text to connect other
   AI apps to the open drawing.
+- Fixed: furniture drawn as lines or polylines was taken off the area of a room picked inside walls.
+- The AI's answer is shown as plain text, without Markdown marks.
 - FINDWALLS finds the walls, doors and windows of a plain plan by rules, and makes components of them or only sorts them
   onto their layers. WALLWAND does it for the walls joined to one picked line.
 - IMPORT reads PDF line drawings, asks for the units or plot scale, and has you match the file's layers to the standard

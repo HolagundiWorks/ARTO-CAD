@@ -63,6 +63,25 @@ public class FinishTests
     }
 
     [Fact]
+    public void Furniture_does_not_reduce_a_room_and_a_column_does()
+    {
+        // Clear inside: 3770 x 2770. A bed standing free, a wardrobe against the wall, and a column.
+        var s = Run("WALL T 230 0,0 4000,0 4000,3000 0,3000 C");
+        s.Drawing.Add(Shape("A-FURN", 1000, 1000, 2000, 2500));
+        s.Drawing.Add(Shape("0", 115, 115, 600, 1500));
+        Assert.True(s.Script(["ROOM 3000,1500 Bed"]).Ok);
+        Assert.Equal("10.44 m²", Room(s).AreaText(s.Drawing));
+        // Also when the point is on the bed.
+        Assert.True(s.Script([$"ERASE #{Room(s).Id} ", "ROOM 1500,1500 Bed"]).Ok);
+        Assert.Equal("10.44 m²", Room(s).AreaText(s.Drawing));
+        Assert.True(s.Script([$"ERASE #{Room(s).Id} ", "COLUMN Size 300 300 3000,1000 ", "ROOM 3000,2000 Bed"]).Ok);
+        Assert.Equal("10.35 m²", Room(s).AreaText(s.Drawing));
+
+        static PolyEntity Shape(string layer, double left, double foot, double right, double top) =>
+            new([new(new(left, foot)), new(new(right, foot)), new(new(right, top)), new(new(left, top))], true) { Layer = layer };
+    }
+
+    [Fact]
     public void A_floor_finish_is_the_rooms_and_follows_it()
     {
         var s = Run("ROOM Rectangle 0,0 4000,3000 Hall", "FINISH 500,500 Floor 5000,4000 Vitrified tile");
