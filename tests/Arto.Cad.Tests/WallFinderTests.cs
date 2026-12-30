@@ -138,6 +138,12 @@ public class WallFinderTests
         Assert.Contains(Standards.Defined(drawing, Standards.Window), t => t is { Width: 1500, Kind: "Fixed" });
         // The hatch of the walls stops at every opening, also where the wall's faces ran past the window.
         Assert.All(drawing.Entities.OfType<InsertEntity>(), i => Assert.DoesNotContain(drawing.Entities.OfType<HatchEntity>(), h => Inside(h.Outline, i.At)));
+        // The walls run on through the openings, and only the openings are taken off: the wall over a door is counted.
+        Assert.Equal(["115 False", "230 True"], drawing.Entities.OfType<WallEntity>().Select(w => $"{w.Thickness:0} {w.Closed}").Order());
+        decimal Area(string thick) => Takeoff.Counted(drawing).Single(r => r.Mark.StartsWith("Wall", StringComparison.Ordinal) && r.Mark.Contains($" {thick} ")).Quantity;
+        // 29.08 m round, 3 m high, less two windows of 1.5 x 1.2 and a door of 1 x 2.1; 5.54 m between the faces, less a door of 0.9 x 2.1.
+        Assert.Equal(81.54m, Area("230"), 2);
+        Assert.Equal(14.73m, Area("115"), 2);
         // The component stands where the drawn door stood: the leaf ends where it ended.
         var inner = doors.Single(d => d.Block == "DOOR_900_115");
         var points = Geo.Flatten(inner.Curves(drawing));
@@ -145,6 +151,45 @@ public class WallFinderTests
         Assert.Contains(points, p => p.DistanceTo(new(4500, 3500)) < 1);
         session.Undo();
         Assert.All(plan.Doors, id => Assert.NotNull(session.Drawing.Find(id)));
+    }
+
+    // Two outer walls 5 m apart with a partition between them; the door at 'from' in it is 900 wide.
+    private static Drawing Door(double from, string second = "WT2", double turn = 0)
+    {
+        var drawing = Drawing.New();
+        void Wall(double thick, string type, params Pt[] path) => drawing.Add(new WallEntity(path, false, thick, 0, type) { Layer = "A-WALL" });
+        Wall(230, "WT1", new(0, -2000), new(0, 2000));
+        Wall(230, "WT1", new(5000, 2000), new(5000, -2000));
+        if (from > 115) Wall(115, "WT2", new(0, 0), new(from, 0));
+        if (from + 900 < 4885) Wall(115, second, new(5000, 0), new(from + 900, 0));
+        var line = drawing.Add(new LineEntity(new(from, 0), new(from, 900)));
+        foreach (var entity in drawing.Entities.ToArray()) drawing.Replace(entity.Apply(Xf.Rotate(default, turn)));
+        Components.Replace(drawing, [new(false, "Swing", Pt.Polar(turn, from + 450), Pt.Polar(turn, 1), 900, 115, false, false, [line.Id])], false);
+        return drawing;
+    }
+
+    [Theory]
+    [InlineData(2000, 0)]
+    [InlineData(2000, 0.7)]
+    // Beside an outer wall, on either side, there is wall on one side of the door only.
+    [InlineData(115, 0)]
+    [InlineData(3985, 0)]
+    [InlineData(3985, 0.7)]
+    public void A_wall_drawn_with_a_gap_for_a_door_runs_through_it(double from, double turn)
+    {
+        var drawing = Door(from, turn: turn);
+        var wall = Assert.Single(drawing.Entities.OfType<WallEntity>(), w => w.Thickness == 115);
+        Assert.Equal(2, wall.Path.Count);
+        Assert.Equal(5000, wall.Length, 3);
+        Assert.Single(wall.Openings(drawing));
+    }
+
+    [Fact]
+    public void Walls_of_two_types_on_either_side_of_a_door_stay_two()
+    {
+        var thin = Door(2000, "PW").Entities.OfType<WallEntity>().Where(w => w.Thickness == 115).ToList();
+        Assert.Equal(["PW", "WT2"], thin.Select(w => w.Type).Order());
+        Assert.Equal(5000, thin.Sum(w => w.Length), 3);
     }
 
     [Fact]

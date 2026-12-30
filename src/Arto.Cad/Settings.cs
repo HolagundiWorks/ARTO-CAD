@@ -102,7 +102,7 @@ internal sealed partial class Settings : UserControl
     private string runShown = "-";
 
     /// <summary>
-    /// The Run button, which makes walls of what is drawn. While it asks, its answers stand in its place, so that
+    /// The Run button, which makes walls of what is drawn. While it asks, its answers stand beside it, so that
     /// nothing needs typing.
     /// </summary>
     private void ShowRun()
@@ -112,25 +112,25 @@ internal sealed partial class Settings : UserControl
         if (state == runShown) return;
         runShown = state;
         run.Children.Clear();
-        void Add(object content, string name, Action act)
+        void Add(object content, string name, Action act, bool on = true)
         {
-            var button = new Button { Content = content, Height = 24, MinHeight = 24, MinWidth = 0, Padding = new(8, 0, 8, 0) };
+            var button = new Button { Content = content, Height = 24, MinHeight = 24, MinWidth = 0, Padding = new(8, 0, 8, 0), IsEnabled = on };
             Named(button, name);
             button.Click += (_, _) => act();
             run.Children.Add(button);
         }
-        if (!asking)
+        if (asking)
         {
-            // What is selected is kept, so that a part can be run alone.
-            Add(Icons.Label("wall", "Run"), "Run: make walls, doors and windows of what you drew", () =>
-            {
-                if (session.Busy) session.Cancel();
-                session.Submit("RUN");
-            });
-            return;
+            foreach (var keyword in session.Current!.Keywords) Add(keyword, keyword, () => session.Submit(keyword));
+            Add("Cancel", "Cancel", session.Cancel);
         }
-        foreach (var keyword in session.Current!.Keywords) Add(keyword, keyword, () => session.Submit(keyword));
-        Add("Cancel", "Cancel", session.Cancel);
+        // The bar ends at the right, so Run keeps its place there and no answer comes up under the pointer.
+        // What is selected is kept, so that a part can be run alone.
+        Add(Icons.Label("wall", "Run"), "Run: make walls, doors and windows of what you drew", () =>
+        {
+            if (session.Busy) session.Cancel();
+            session.Submit("RUN");
+        }, !asking);
     }
 
     public void Lead(FrameworkElement control) => ((StackPanel)Content).Children.Insert(0, control);
