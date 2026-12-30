@@ -28,7 +28,7 @@ dotnet build ArtoCad.slnx
 | Change | ERASE `E`, MOVE `M`, COPY `CO`, ROTATE `RO`, SCALE `SC`, MIRROR `MI`, OFFSET `O`, TRIM `TR`, EXTEND `EX`, FILLET `F`, CHAMFER `CHA`, STRETCH `S`, ARRAY `AR`, JOIN `J`, EXPLODE `X`, MATCHPROP `MA` |
 | Blocks | BLOCK `B`, INSERT `I` |
 | Notes | LEADER `LE` |
-| Measure | DIMLINEAR `DLI`, DIMALIGNED `DAL`, DIMRADIUS `DRA`, DIMDIAMETER `DDI`, DIMANGULAR `DAN`, DIST `DI`, AREA `AA`, ROOMTAG `RT`, ROOMDIM `RDIM`, TAKEOFF `TO` |
+| Measure | DIMLINEAR `DLI`, DIMALIGNED `DAL`, DIMRADIUS `DRA`, DIMDIAMETER `DDI`, DIMANGULAR `DAN`, ROOM `RM`, FINISH `FIN`, DIST `DI`, AREA `AA`, ROOMTAG `RT`, ROOMDIM `RDIM`, TAKEOFF `TO` |
 | Layers | LAYER `LA`, LAYMAP, FINDWALLS `FW`, -LAYER, LTSCALE, LWDISPLAY `LWT`, LAYISO, LAYUNISO, LAYOFF, LAYON, CHLAYER |
 | Other | UNITS `UN`, TEXTSIZE, U, REDO, ZOOM `Z`, PLOT, TITLEBLOCK `TB`, DRAWING `DRG`, NEW, OPEN, SAVE, SAVEAS, IMPORT, CALIBRATE `CAL`, RECOVER, AGENT `AI`, ATTACH, DETACH |
 
@@ -325,8 +325,24 @@ with `BCLOSE` to change a block's own objects.
 - Wall joins and door and window gaps are worked out from the walls and openings, so moving a door closes the old gap
   and opens a new one. Moving, copying or erasing a wall takes its doors and windows with it. Drag its grips to reshape it.
 - Walls of two face lines, as imported plans have them, still work, and a wall drawn against them is drawn the same way.
-- `ROOM` (`RM`): pick inside walls, or type `Outline` and pick the corners. It shows the name, number (GF-R01) and area.
-  Finishes and ceiling height are in Properties.
+- `ROOM` (`RM`): pick inside walls, or draw it: `Rectangle` and two corners, `Polyline` and each corner (Enter closes it), or
+  `Object` and a closed polyline that is already drawn. It shows the name, number (GF-R01), length × breadth and area, and
+  keeps the name, size and outline as one object, in the file too. `Rectangle` and `Polyline` also draw the outline.
+  - The area is always that of the outline itself. Curves of a picked polyline are taken as short straight pieces.
+  - A room that is not a rectangle shows averages, marked `Avg`. With four sides it is the average of each opposite pair.
+    With any other shape it is the area divided by the greatest breadth, and by the greatest length, measured along the
+    longest side. Average length × average breadth is therefore not the area of such a room.
+  - Finishes, ceiling height, and whether the size and outline show are in Properties. Rooms from before this keep their look.
+- `FINISH` (`FIN`): point at a surface, choose its finish from the list (or type your own), then the surface, then where the
+  text goes. The leader shows the finish and its quantity, and both follow the drawing.
+  - In a room: `Floor` and `Ceiling` give the area, `Wall` the perimeter × ceiling height less the doors and windows in it,
+    `Skirting` the perimeter less the doors. Floor, wall and ceiling finishes are the room's own, as in its Properties.
+  - On a wall: one face, less its openings, or its `Length`. On a closed shape: `Area`, `Length` around it, or `Wall`.
+    On a line (choose `Object` to pick it): `Length`, or `Wall`. The wall height is in the leader's Properties.
+  - The list has the project's specifications, what the drawing already uses, then the usual finishes.
+  - A surface has one finish of each kind: giving another replaces it. Openings are only taken off where the walls are wall
+    objects, not loose lines.
+  - `SCHEDULE FinishQuantities` lists every surface with totals, and `TAKEOFF List` and the sync with ARTO have the totals.
 
 
 ## Column, beam and slab sizes

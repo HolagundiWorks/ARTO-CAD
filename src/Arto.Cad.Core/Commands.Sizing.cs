@@ -93,6 +93,7 @@ public static partial class Commands
             AngleDimEntity a => a with { Height = size },
             LeaderEntity l => l with { Height = size },
             RoomEntity o => o with { Height = size },
+            FinishEntity f => f with { Height = size },
             _ => null
         };
         foreach (var entity in s.Drawing.Entities.ToArray())

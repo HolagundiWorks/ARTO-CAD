@@ -199,6 +199,8 @@ public static partial class Dxf
                 lines.Add("RFLOOR|" + room.FloorFinish);
                 lines.Add("RWALL|" + room.WallFinish);
                 lines.Add("RCEIL|" + room.CeilingFinish);
+                // A line of its own, so that a room is still read by a version that knows nothing of it.
+                if (room.Outlined || room.Sized) lines.Add($"RSHOW|{(room.Outlined ? 1 : 0)}|{(room.Sized ? 1 : 0)}");
             }
             if (entity is WipeoutEntity blank)
             {
@@ -216,6 +218,12 @@ public static partial class Dxf
             {
                 lines.Add(string.Create(Invariant, $"TAG|{tag.Height:R}|{tag.Target}"));
                 lines.AddRange(tag.Points.Select(p => string.Create(Invariant, $"P|{p.X:R}|{p.Y:R}")));
+            }
+            if (entity is FinishEntity finish)
+            {
+                lines.Add(string.Create(Invariant, $"FINISH|{finish.Height:R}|{finish.Target}|{finish.Surface}|{finish.WallHeight:R}"));
+                lines.Add("FNAME|" + finish.Own);
+                lines.AddRange(finish.Points.Select(p => string.Create(Invariant, $"P|{p.X:R}|{p.Y:R}")));
             }
             if (entity.Group.Length > 0) lines.Add("GROUP|" + entity.Group);
             if (entity is DimEntity { Ends: not "Tick" } ended) lines.Add("DIMENDS|" + ended.Ends);
@@ -434,6 +442,11 @@ public static partial class Dxf
             {
                 if (Points() is { Length: > 1 } path) entity = new TagEntity(pointer[2], path, Parse(pointer[1]));
             }
+            else if (own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["FINISH", _, _, _, _]) is { } applied)
+            {
+                if (Points() is { Length: > 1 } path)
+                    entity = new FinishEntity(applied[2], path, Parse(applied[1]), applied[3], Value("FNAME")) { WallHeight = Parse(applied[4]) };
+            }
             else if (element is not null)
             {
                 if (Points() is { Length: > 1 } shape)
@@ -455,7 +468,8 @@ public static partial class Dxf
                     entity = new RoomEntity(outline, new(Parse(room[4]), Parse(room[5])), Value("RNAME"), Parse(room[2]))
                     {
                         Number = (int)Parse(room[1]), CeilingHeight = Parse(room[3]),
-                        FloorFinish = Value("RFLOOR"), WallFinish = Value("RWALL"), CeilingFinish = Value("RCEIL")
+                        FloorFinish = Value("RFLOOR"), WallFinish = Value("RWALL"), CeilingFinish = Value("RCEIL"),
+                        Outlined = Value("RSHOW").StartsWith('1'), Sized = Value("RSHOW").EndsWith('1')
                     };
             }
             else if (dim is not null)

@@ -43,7 +43,7 @@ internal sealed partial class MainWindow
         var schedules = new MenuFlyoutSubItem { Text = "Schedules" };
         foreach (var name in Schedules.Names)
         {
-            var entry = new MenuFlyoutItem { Text = name + "…" };
+            var entry = new MenuFlyoutItem { Text = (name == "FinishQuantities" ? "Finish quantities" : name) + "…" };
             entry.Click += (_, _) => Command("SCHEDULE", name);
             schedules.Items.Add(entry);
         }
