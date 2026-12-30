@@ -281,7 +281,7 @@ internal sealed partial class MainWindow : Window
         {
             session.Say($"{settings.Name} is working… (Esc stops it)");
             Refresh();
-            try { session.Say($"AI: {await agent.Ask(settings, sentence, attachments.Items.ToArray())}"); }
+            try { session.Say($"AI: {PlainWords.Of(await agent.Ask(settings, sentence, attachments.Items.ToArray()))}"); }
             catch (Exception exception) when (exception is InvalidOperationException or IOException
                 or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
             {
