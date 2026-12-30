@@ -19,7 +19,7 @@ public static partial class Commands
             if (target is null or LineEntity or HatchEntity
                 && s.Drawing.Entities.OfType<RoomEntity>().FirstOrDefault(r => s.Drawing.Visible(r) && Geo.Inside(r.Outline, pick.Point)) is { } room)
                 target = room;
-            if (target is null || target is TagEntity) { s.Say("Nothing there to tag."); continue; }
+            if (target is null or TagEntity or FinishEntity) { s.Say("Nothing there to tag."); continue; }
             var key = target.Key;
             if (key.Length == 0) s.Drawing.Replace(target with { Key = key = Guid.NewGuid().ToString("N")[..10] });
             var tip = pick.Point;

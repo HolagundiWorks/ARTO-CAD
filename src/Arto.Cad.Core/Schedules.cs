@@ -7,7 +7,7 @@ public sealed record Schedule(string Title, IReadOnlyList<string> Columns, IRead
 
 public static class Schedules
 {
-    public static readonly string[] Names = ["Openings", "Finishes", "Furniture", "Cabinets", "Walls", "Specifications", "Areas"];
+    public static readonly string[] Names = ["Openings", "Finishes", "FinishQuantities", "Furniture", "Cabinets", "Walls", "Specifications", "Areas"];
 
     private static string Number(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
 
@@ -15,6 +15,7 @@ public static class Schedules
     {
         "Openings" => Openings(drawing),
         "Finishes" => Finishes(drawing),
+        "FinishQuantities" => FinishQuantities(drawing),
         "Furniture" => Furniture(drawing),
         "Cabinets" => Cabinets(drawing),
         "Walls" => Walls(drawing),
@@ -57,6 +58,20 @@ public static class Schedules
         ["Room", "Name", "Area m²", "Floor", "Wall", "Ceiling", "Ceiling height"],
         drawing.Entities.OfType<RoomEntity>().OrderBy(r => r.Label, StringComparer.Ordinal).Select(r => (IReadOnlyList<string>)
             [r.Label, r.Name, Number(SquareMetres(drawing, r.Area)), r.FloorFinish, r.WallFinish, r.CeilingFinish, drawing.Format(r.CeilingHeight)]).ToList());
+
+    // Each surface with its finish, then the total of the finish when it is on more than one.
+    private static Schedule FinishQuantities(Drawing drawing)
+    {
+        var rows = new List<IReadOnlyList<string>>();
+        static string Two(double value) => value.ToString("0.00", CultureInfo.InvariantCulture);
+        static string Written(string unit) => unit == "m2" ? "m²" : unit;
+        foreach (var group in Arto.Cad.Finishes.Rows(drawing).GroupBy(r => (Name: r.Finish.ToUpperInvariant(), r.Unit)))
+        {
+            rows.AddRange(group.Select(r => (IReadOnlyList<string>)[r.Finish, r.Surface, r.Where, Two(r.Quantity), Written(r.Unit)]));
+            if (group.Count() > 1) rows.Add(["Total " + group.First().Finish, "", "", Two(group.Sum(r => r.Quantity)), Written(group.Key.Unit)]);
+        }
+        return new("Schedule of finish quantities", ["Finish", "Surface", "Where", "Quantity", "Unit"], rows);
+    }
 
     // Placed symbols other than openings and drawing annotations.
     private static Schedule Furniture(Drawing drawing) => new("Schedule of furniture and fixtures", ["Item", "Layer", "Nos", "Specification"],
@@ -130,7 +145,7 @@ public static class Schedules
     public static IEnumerable<Entity> Table(Drawing drawing, Schedule schedule, Pt at, string layer)
     {
         var h = drawing.TextHeight;
-        var widths = schedule.Columns.Select((c, i) => (schedule.Rows.Select(r => r[i].Length).Append(c.Length).Max() + 2) * h * 0.7).ToArray();
+        var widths = schedule.Columns.Select((c, i) => (schedule.Rows.Select(r => r[i].Length).Append(c.Length).Max() + 2) * h * 0.75).ToArray();
         var (total, step) = (widths.Sum(), h * 2);
         var rows = schedule.Rows.Prepend(schedule.Columns).ToList();
         var group = drawing.FreeGroup();

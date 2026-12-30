@@ -208,6 +208,14 @@ public static class Takeoff
             var area = (decimal)Math.Round(room.Area * metres * metres, 4);
             if (area > 0) yield return Row($"Floor area {room.Label} {room.Name}", "m2", area, room.Outline, room.Layer, "Area");
         }
+        foreach (var group in Finishes.Rows(drawing).GroupBy(f => (Name: f.Finish.ToUpperInvariant(), f.Surface)))
+        {
+            var quantity = (decimal)Math.Round(group.Sum(f => f.Quantity), 4);
+            if (quantity > 0)
+                yield return Row($"Finish {group.First().Finish}, {group.Key.Surface.ToLowerInvariant()}", group.First().Unit, quantity,
+                    group.SelectMany(f => f.Points), string.Join(", ", group.Select(f => f.Layer).Distinct().Order()),
+                    string.Join("; ", group.Select(f => f.Basis).Distinct()));
+        }
     }
 
     /// <summary>The face a wall gives up to beams over it: run in drawing units by depth in millimetres. What stands
@@ -234,7 +242,7 @@ public static class Takeoff
     }
 
     /// <summary>An opening's height in millimetres: its own, its type's, else from the floor or the sill up to the lintel.</summary>
-    private static double OpeningHeight(Drawing drawing, InsertEntity opening)
+    internal static double OpeningHeight(Drawing drawing, InsertEntity opening)
     {
         if (opening.Height > 0) return opening.Height;
         var window = opening.Block.StartsWith("WINDOW", StringComparison.Ordinal);

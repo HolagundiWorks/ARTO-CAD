@@ -21,6 +21,7 @@ public static class Grips
         RoomEntity r => [r.At, .. r.Outline],
         ElementEntity e => e.Points,
         TagEntity t => t.Points,
+        FinishEntity f => f.Points,
         DimEntity d => [d.A, d.B, d.Line],
         LeaderEntity l => l.Points,
         HatchEntity h => h.Outline,
@@ -67,6 +68,8 @@ public static class Grips
                 return w with { Path = path };
             case RoomEntity room:
                 return grip == 0 ? room with { At = to } : room with { Outline = room.Outline.Select((p, i) => i == grip - 1 ? to : p).ToArray() };
+            case FinishEntity finish:
+                return finish with { Points = With(finish.Points) };
             case TagEntity tag:
                 return tag with { Points = With(tag.Points) };
             case ElementEntity part:
