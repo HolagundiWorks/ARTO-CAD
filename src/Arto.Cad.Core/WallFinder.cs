@@ -31,7 +31,7 @@ public static class WallFinder
         public readonly double Length = line.Length;
         public readonly Entity Of = of;
         /// <summary>A block is never a wall face, but may be the frame of a window.</summary>
-        public readonly bool Wall = of is not InsertEntity;
+        public readonly bool Wall = of is not (InsertEntity or WallEntity);
         public readonly List<(double From, double To)> Used = [];
         public List<Side> Sides = [];
     }
@@ -59,6 +59,8 @@ public static class WallFinder
         public Dictionary<int, List<Curve>> Curves = [];
         public Dictionary<int, string> Known = [];
         public Grid<int> Near = new();
+        /// <summary>The walls already made.</summary>
+        public List<Band> Standing = [];
     }
 
     private sealed class Grid<T>
@@ -92,7 +94,7 @@ public static class WallFinder
 
     // Reading the drawing. Everything from here on is in millimetres.
 
-    private static Plan Gather(Drawing drawing, IEnumerable<Entity> chosen)
+    private static Plan Gather(Drawing drawing, IEnumerable<Entity> chosen, bool drawn = false)
     {
         var k = drawing.MetresPerUnit * 1000;
         var scale = Xf.Scale(default, k);
@@ -101,6 +103,8 @@ public static class WallFinder
         {
             if (entity is not (LineEntity or PolyEntity or ArcEntity or InsertEntity)) continue;
             var known = Kind(entity);
+            // What the user has just drawn is on whichever layer was current, so that layer does not make it a wall.
+            if (drawn && known == "A-WALL" && entity.Source.Length == 0) known = null;
             // A layer that says it is furniture, text or anything else is not looked at.
             if (known is not null and not ("A-WALL" or "A-DOOR" or "A-GLAZ")) continue;
             var curves = entity.Curves(drawing).Select(c => Scaled(c, k)).ToList();
@@ -115,6 +119,19 @@ public static class WallFinder
                 plan.Faces.Add(new(seg, entity, plan.Faces.Count));
             if (plan.Faces.Count > MostFaces) throw new InvalidOperationException($"Find walls in a part at a time: up to {MostFaces} lines.");
         }
+        // Walls made before are there to join to and to stand openings in; they are not looked for again.
+        var levels = plan.Entities.Select(e => e.Level).ToHashSet();
+        foreach (var wall in drawing.Entities.OfType<WallEntity>().Where(w => levels.Contains(w.Level)))
+            foreach (var stretch in wall.Stretches())
+            {
+                var side = (stretch.B - stretch.A).Unit.Left * (wall.Thickness / 2);
+                Face Made(Pt by) => new(new Seg((stretch.A + by) * k, (stretch.B + by) * k), wall, plan.Faces.Count);
+                var one = Made(side);
+                plan.Faces.Add(one);
+                var two = Made(side * -1);
+                plan.Faces.Add(two);
+                plan.Standing.Add(new(stretch.A * k, stretch.B * k, wall.Thickness * k, one, two));
+            }
         var grid = new Grid<Face>();
         foreach (var face in plan.Faces) grid.Add(face.A, face.B, face);
         foreach (var face in plan.Faces)
@@ -155,7 +172,7 @@ public static class WallFinder
         foreach (var face in plan.Faces)
             foreach (var side in face.Sides)
             {
-                if (side.Other.Index < face.Index) continue;
+                if (side.Other.Index < face.Index || face.Of is WallEntity || side.Other.Of is WallEntity) continue;
                 var size = sizes.MinBy(s => Math.Abs(s - Math.Abs(side.Gap)));
                 if (Math.Abs(size - Math.Abs(side.Gap)) > Slack(size)) continue;
                 if (Repeats(face, side)) continue;
@@ -225,7 +242,7 @@ public static class WallFinder
     }
 
     /// <summary>The bands that are walls: long ones of the main size, then whatever joins them.</summary>
-    private static List<Band> Walls(List<Band> bands, double main, Band? seed = null)
+    private static List<Band> Walls(List<Band> bands, double main, IReadOnlyList<Band> standing, Band? seed = null)
     {
         const double opening = 3700;
         var walls = new List<Band>();
@@ -254,11 +271,15 @@ public static class WallFinder
         var left = bands.OrderByDescending(Main).ThenByDescending(b => b.Length).ToList();
         if (seed is not null) Take(seed);
         else
+        {
+            walls.AddRange(standing);
+            foreach (var wall in standing) fresh.Enqueue(wall);
             foreach (var band in left.Where(b => Main(b) && b.Length >= 600).ToList())
             {
                 Take(band);
                 left.Remove(band);
             }
+        }
         while (true)
         {
             while (fresh.TryDequeue(out var wall))
@@ -437,21 +458,22 @@ public static class WallFinder
 
     /// <summary>Looks through some objects for the walls, doors and windows of a plan.</summary>
     /// <param name="main">The thickness of the main walls in millimetres, or zero for the usual one.</param>
-    public static FoundPlan Find(Drawing drawing, IReadOnlyCollection<int> ids, bool imperial, double main = 0)
+    /// <param name="drawn">The user drew it here, so the wall layer it is on says nothing.</param>
+    public static FoundPlan Find(Drawing drawing, IReadOnlyCollection<int> ids, bool imperial, double main = 0, bool drawn = false)
     {
         if (main <= 0) main = MainWall(imperial);
         var wanted = ids.ToHashSet();
-        var plan = Gather(drawing, drawing.Entities.Where(e => wanted.Contains(e.Id)));
+        var plan = Gather(drawing, drawing.Entities.Where(e => wanted.Contains(e.Id)), drawn);
         var (solid, lined) = Bands(plan, Sizes(imperial).Where(s => Math.Abs(s - main) > 2 * Slack(main)).Append(main).ToArray());
-        var walls = Walls(solid, main);
+        var walls = Walls(solid, main, plan.Standing);
         var taken = new HashSet<int>();
         var doors = Doors(plan, walls, taken);
         // The threshold lines across a doorway look like a piece of wall.
         var k = plan.Millimetres;
-        walls.RemoveAll(w => doors.Any(d => Math.Abs(Pt.Cross(d.Along, w.U)) < 0.02 && w.Length <= d.Width * k + 30
+        walls.RemoveAll(w => !plan.Standing.Contains(w) && doors.Any(d => Math.Abs(Pt.Cross(d.Along, w.U)) < 0.02 && w.Length <= d.Width * k + 30
             && ((w.A + w.B) * 0.5).DistanceTo(d.Middle * k) <= (d.Width * k - w.Length) / 2 + 40));
         var windows = Windows(plan, walls, lined, taken);
-        var wallIds = WallObjects(plan, walls, taken, windows);
+        var wallIds = WallObjects(plan, walls.Except(plan.Standing).ToList(), taken, windows);
         // Layers that name what is on them are believed, for whatever the shapes did not settle.
         HashSet<int> doorIds = doors.SelectMany(d => d.Ids).ToHashSet(), windowIds = windows.SelectMany(w => w.Ids).ToHashSet();
         foreach (var (id, known) in plan.Known)
@@ -490,6 +512,6 @@ public static class WallFinder
         var seed = solid.Where(b => b.One == face && b.Two == sides[0].Other || b.Two == face && b.One == sides[0].Other).MaxBy(b => b.Length);
         if (seed is null) return ([], 0);
         solid.Remove(seed);
-        return ([.. WallObjects(plan, Walls(solid, gap, seed), [], null).Order()], gap);
+        return ([.. WallObjects(plan, Walls(solid, gap, [], seed), [], null).Order()], gap);
     }
 }

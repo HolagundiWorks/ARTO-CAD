@@ -23,7 +23,7 @@ dotnet build ArtoCad.slnx
 
 | Work | Commands and short forms |
 | --- | --- |
-| Building | TAB, FINDWALLS `FW`, WALLWAND `WW`, DOOR `DR`, WINDOW `WIN`, GRID `GR`, COLUMN `COL`, BEAM `BM`, LINTEL `LT`, TRACE, LEVEL `LVL`, LEVELMARK `LM`, STAIR `ST`, LIBRARY `LIB` |
+| Building | TAB, RUN, FINDWALLS `FW`, WALLWAND `WW`, DOOR `DR`, WINDOW `WIN`, GRID `GR`, COLUMN `COL`, BEAM `BM`, LINTEL `LT`, TRACE, LEVEL `LVL`, LEVELMARK `LM`, STAIR `ST`, LIBRARY `LIB` |
 | Draw | LINE `L`, PLINE `PL`, RECTANG `REC`, CIRCLE `C`, ARC `A`, ELLIPSE `EL`, TEXT `T`, MTEXT `MT`, HATCH `H` |
 | Change | ERASE `E`, MOVE `M`, COPY `CO`, ROTATE `RO`, SCALE `SC`, MIRROR `MI`, OFFSET `O`, TRIM `TR`, EXTEND `EX`, FILLET `F`, CHAMFER `CHA`, STRETCH `S`, ARRAY `AR`, JOIN `J`, EXPLODE `X`, MATCHPROP `MA` |
 | Blocks | BLOCK `B`, INSERT `I` |
@@ -75,7 +75,7 @@ and give where the base point goes (0,0 by default). Layers go to the standard s
   section for each trade. Vehicles are with the furniture, and door and window elevations with the elevation blocks.
 - Blocks are shown as previews; press one to place it. Landscape holds trees, conifers and palms, shrubs and hedges, and
   groundcover.
-- The bottom bar has Ortho, Snap and its points, line weights and the drawing units.
+- The bottom bar has **Run**, Ortho, Snap and its points, line weights and the drawing units.
 - Each pane has a strip with its sections' icons stacked on it. The sections work as tabs, one open at a time. The pane
   opens over the drawing while the pointer is on it, or from an icon at that section, and collapses by itself. `LAYER`
   opens the layers. Selecting an object opens its properties, which stay until the selection is cleared.
@@ -134,8 +134,14 @@ and give where the base point goes (0,0 by default). Layers go to the standard s
 
 ## Walls, doors and windows
 
-- There is no tool that draws walls. Draw the two faces with `LINE`, `PLINE` or `OFFSET`, then `WALLWAND` makes them a wall,
-  or `FINDWALLS` or `TRACEWALLS` many at once. `WALL` stays for scripts and the AI agent only.
+- There is no tool that draws walls. Draw the two faces with `LINE`, `RECTANG` or `OFFSET`, and doors and windows as lines
+  if you like, then press **Run** in the bottom bar (`RUN`). It lights up the walls, then the doors, then the windows it
+  found, and its answers are buttons in the same place. With objects selected, it takes only those. Draw on and run again:
+  new walls join the ones already made, which are left alone. It asks for a thickness only when it finds no 230 mm or 9"
+  wall. `WALLWAND` makes walls of single lines, `FINDWALLS` of imports.
+- Quantities follow at once: the wall area by type less its doors and windows, and the number of each door and window.
+  `RUN` writes them in the command history and `TAKEOFF List` shows them again. A drawing in sync with ARTO sends them there.
+  Walls that were only put on a layer are lines, and are not counted. `WALL` stays for scripts and the AI agent only.
 - `DOOR` and `WINDOW` need two parallel lines on one layer, 50 to 600 mm apart, however they were drawn. Pick the middle of
   the opening. A door also asks for the side it opens to; it hinges on the jamb nearer that pick.
 - Erasing a door or window does not close the wall again: use `U`, or draw the faces.

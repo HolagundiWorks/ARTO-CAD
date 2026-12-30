@@ -10,7 +10,7 @@ for components and blocks: 25 mm stands for one inch, so 300 mm is 12".
 **Layers first.** IMPORT asks the user to match the file's layers to the standard ones. A matched layer is believed over
 the geometry.
 
-**No wall tool.** Users draw lines and turn them into walls with `WALLWAND`, `FINDWALLS` or `TRACEWALLS`. `WALL` is kept
+**No wall tool.** Users draw lines and turn them into walls with the Run button (`RUN`), `WALLWAND`, `FINDWALLS` or `TRACEWALLS`. `WALL` is kept
 for scripts and the AI agent (`ScriptOnly`), which build walls from coordinates, and is not offered to the user.
 
 **Doors and windows are components.** The library's door and window plans are no longer offered as blocks. They are kinds

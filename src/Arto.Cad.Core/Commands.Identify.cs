@@ -41,15 +41,42 @@ public static partial class Commands
     {
         var objects = Objects();
         yield return objects;
-        var ids = Chosen(s, objects).Where(s.Drawing.Editable).Select(e => e.Id).ToList();
+        foreach (var step in Identify(s, Plain(s, Chosen(s, objects)), false)) yield return step;
+    }
+
+    // Components already made are left as they are.
+    private static List<int> Plain(Session s, IEnumerable<Entity> of) => of
+        .Where(e => s.Drawing.Editable(e) && e is not WallEntity && !(e is InsertEntity insert && Openings.Letter(insert.Block) is not null)).Select(e => e.Id).ToList();
+
+    /// <summary>The Run button: makes walls, doors and windows of what was drawn, or of what is selected.</summary>
+    private static IEnumerable<Prompt> RunPlan(Session s)
+    {
+        if (Levels.IsView(s.Drawing.CurrentLevel)) throw new InvalidOperationException("RUN makes walls of a floor plan. Go to a floor first.");
+        var from = s.Selection.Count > 0 ? s.Selection.Select(s.Drawing.Find).OfType<Entity>().ToList() : [.. s.Drawing.Entities];
+        s.Show([]);
+        var ids = Plain(s, from);
+        if (ids.Count == 0) throw new InvalidOperationException("Nothing here to make walls of. Draw the two faces of each wall with LINE, PLINE or OFFSET first.");
+        foreach (var step in Identify(s, ids, true)) yield return step;
+    }
+
+    /// <param name="drawn">Drawn here by the user: the thickness is asked for only when the usual one finds nothing.</param>
+    private static IEnumerable<Prompt> Identify(Session s, List<int> ids, bool drawn)
+    {
         if (ids.Count == 0) yield break;
-        var imperial = s.Drawing.Info.GetValueOrDefault(Drawing.ImportSystem) is { Length: > 0 } system ? system == "imperial" : s.Drawing.Imperial;
+        var imperial = !drawn && s.Drawing.Info.GetValueOrDefault(Drawing.ImportSystem) is { Length: > 0 } system ? system == "imperial" : s.Drawing.Imperial;
         var main = WallFinder.MainWall(imperial);
-        while (true)
+        var found = drawn ? WallFinder.Find(s.Drawing, ids, imperial, main, true) : null;
+        bool None() => found is null || found.Walls.Count + found.Doors.Count + found.Windows.Count == 0;
+        if (drawn && None()) s.Say($"No walls {(imperial ? $"{main / 25.4:0.##}\"" : $"{main:0.#} mm")} thick were found. Choose Thickness if yours are different.");
+        while (None())
         {
             var size = new Prompt(Ask.Word, $"Main walls are {(imperial ? $"{main / 25.4:0.##}\"" : $"{main:0.#} mm")} thick <OK>", "OK", "Metric", "Imperial", "Thickness");
             yield return size;
-            if (size.Entered || size.Keyword == "OK") break;
+            if (size.Entered || size.Keyword == "OK")
+            {
+                found = WallFinder.Find(s.Drawing, ids, imperial, main, drawn);
+                break;
+            }
             if (size.Keyword is "Metric" or "Imperial")
             {
                 imperial = size.Keyword == "Imperial";
@@ -65,8 +92,7 @@ public static partial class Commands
             else s.Say("A wall is 50 to 600 mm thick.");
         }
 
-        var found = WallFinder.Find(s.Drawing, ids, imperial, main);
-        if (found.Walls.Count + found.Doors.Count + found.Windows.Count == 0)
+        if (found is null || None())
             throw new InvalidOperationException($"No walls {(imperial ? $"{main / 25.4:0.##}\"" : $"{main:0.#} mm")} thick were found. Check the size with CALIBRATE, or give another thickness.");
 
         // Each kind is lit up in the drawing while it is asked about, and nothing moves without a yes.
@@ -100,6 +126,17 @@ public static partial class Commands
         Materials.Sync(s.Drawing);
         ShowIdentified(s);
         s.Say(string.Join("; ", said) + ". WALLWAND picks a wall that was missed.");
+        SayQuantities(s);
+    }
+
+    // The quantities are worked out from the walls, doors and windows themselves, so they are new as soon as those are.
+    private static void SayQuantities(Session s)
+    {
+        var rows = Takeoff.Counted(s.Drawing).Where(r => r.Mark.StartsWith("Wall ", StringComparison.Ordinal)
+            || r.Mark.StartsWith("Door ", StringComparison.Ordinal) || r.Mark.StartsWith("Window ", StringComparison.Ordinal)).ToList();
+        if (rows.Count == 0) return;
+        s.Say("Quantities now:");
+        foreach (var row in rows) s.Say("  " + Takeoff.Line(row));
     }
 
     private static IEnumerable<Prompt> WallWand(Session s)
@@ -132,6 +169,7 @@ public static partial class Commands
         s.Show([]);
         s.Say(Convert(s, picked, how.Keyword != "Layer") + ".");
         Materials.Sync(s.Drawing);
+        if (how.Keyword != "Layer") SayQuantities(s);
     }
 
     private static IEnumerable<Prompt> Calibrate(Session s)

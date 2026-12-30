@@ -149,6 +149,7 @@ public static partial class Commands
         new("CHLAYER", [], "layer objects ⏎", ChangeLayer),
         new("TRACEWALLS", ["TW"], "objects: makes walls of parallel face lines", TraceWalls),
         new("FINDWALLS", ["FW"], "objects [Metric/Imperial/Thickness] OK Walls|Layer|No Component|Layer|No: makes walls, doors and windows of a plain plan, or only puts them on their layers", FindWalls),
+        new("RUN", [], "Walls|Layer|No Component|Layer|No: makes walls, doors and windows of what you drew, or of what is selected, and works out the quantities", RunPlan),
         new("WALLWAND", ["WW", "WAND"], "wall-line…: picks the walls joined to a line and makes walls of them", WallWand),
         new("CALIBRATE", ["CAL"], "objects point point real-length: scales an import to its true size", Calibrate),
         new("TOLEVEL", ["PLACE"], "objects base level place: moves part of an import onto a floor and the standard layers", ToLevel),

@@ -52,6 +52,8 @@ public sealed partial class Session
     private List<int> previous = [];
     public Prompt? Current => running?.Current;
     public bool Busy => running is not null;
+    /// <summary>The name of the command under way, or nothing.</summary>
+    public string Active => running is null ? "" : last;
     public List<string> Log { get; } = [];
     /// <summary>The cursor's place, for direct distance entry.</summary>
     public Pt Cursor { get; set; }

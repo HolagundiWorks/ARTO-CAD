@@ -6,7 +6,8 @@
   onto their layers. WALLWAND does it for the walls joined to one picked line.
 - IMPORT reads PDF line drawings, asks for the units or plot scale, and has you match the file's layers to the standard
   ones. CALIBRATE sets the size from a length you know.
-- The tool that draws walls is gone: draw lines, then make walls of them. WALL still works in scripts and for the AI agent.
+- The tool that draws walls is gone: draw lines, then press Run in the bottom bar (RUN) to make walls, doors and windows
+  of them. The quantities are shown at once, and TAKEOFF List now shows what is counted from the drawing. WALL still works in scripts and for the AI agent.
 - Doors and windows are components in the left pane and no longer blocks. Pocket and garage doors are new kinds.
 - More column and beam sizes, and slab thicknesses, in metric and trade inch sizes, saying which meet IS 13920 and IS 456.
   Blocks are named and drawn in the project's own system: 12" in one is 300 mm in the other.

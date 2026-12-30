@@ -70,7 +70,10 @@ public static class WallTrace
         if (runs.Count == 0) return (0, 0);
 
         Merge(runs, junction, 5 * mm);
-        Join(runs, 30 * mm);
+        // Walls made before are met as well, and stay as they are.
+        var standing = drawing.Entities.OfType<WallEntity>().Where(w => !ids.Contains(w.Id))
+            .SelectMany(w => w.Stretches().Select(s => new Run(s.A, s.B, w.Thickness, w.Level))).ToList();
+        Join(runs, standing, 30 * mm);
         runs.RemoveAll(r => r.A.DistanceTo(r.B) < shortest);
         var walls = Chains(drawing, runs, mm);
 
@@ -143,7 +146,7 @@ public static class WallTrace
     }
 
     // Each end that stops short of, or runs past, a crossing wall's centre line is brought to it.
-    private static void Join(List<Run> runs, double spare)
+    private static void Join(List<Run> runs, List<Run> standing, double spare)
     {
         foreach (var run in runs)
             foreach (var start in new[] { true, false })
@@ -151,7 +154,7 @@ public static class WallTrace
                 var (end, other) = start ? (run.A, run.B) : (run.B, run.A);
                 var along = (end - other).Unit;
                 Pt? best = null;
-                foreach (var cross in runs)
+                foreach (var cross in runs.Concat(standing))
                 {
                     if (cross == run || cross.Level != run.Level) continue;
                     var across = (cross.B - cross.A).Unit;

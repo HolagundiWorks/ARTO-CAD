@@ -118,6 +118,12 @@ public static class Takeoff
         return (rows, left);
     }
 
+    /// <summary>What is counted from the drawing by itself: walls less their openings, doors, windows, fixtures and floors.</summary>
+    public static IReadOnlyList<SheetRow> Counted(Drawing drawing) => Standing(drawing, "").ToList();
+
+    public static string Line(SheetRow row) =>
+        $"{row.Mark}: {row.Quantity.ToString(row.Unit == "nr" ? "0" : "0.00", CultureInfo.InvariantCulture)} {row.Unit}";
+
     private static IEnumerable<SheetRow> Standing(Drawing drawing, string drawingName)
     {
         // Sections and elevations show the floors again, so nothing is counted there.
@@ -252,7 +258,10 @@ public static partial class Commands
         if (choice == "List")
         {
             var rows = Takeoff.Rows(s.Drawing);
-            if (rows.Count == 0) s.Say("No takeoff yet. Use TAKEOFF Length, Area or Count.");
+            var counted = Takeoff.Counted(s.Drawing);
+            if (counted.Count > 0) s.Say("Counted from the drawing:");
+            foreach (var row in counted) s.Say("  " + Takeoff.Line(row));
+            if (rows.Count == 0 && counted.Count == 0) s.Say("No takeoff yet. Use TAKEOFF Length, Area or Count.");
             foreach (var row in rows) s.Say($"{row.Item}: {row.Quantity:0.00} {row.Unit}  ({row.Objects} objects; {row.Inputs})");
             s.Request("HISTORY", "show");
             yield break;
