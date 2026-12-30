@@ -44,14 +44,26 @@ public static partial class Commands
 
     private static IEnumerable<Prompt> ScheduleCommand(Session s)
     {
-        var which = new Prompt(Ask.Word, "Schedule", Schedules.Names);
+        var which = new Prompt(Ask.Word, "Schedule", [.. Schedules.Names, "Update", "Export"]);
         yield return which;
         if (which.Entered) yield break;
+        if (which.Keyword == "Update")
+        {
+            var changed = Schedules.Refresh(s.Drawing);
+            s.Say(changed == 0 ? "The tables placed are up to date." : $"{changed} table{(changed == 1 ? "" : "s")} brought up to date.");
+            yield break;
+        }
+        if (which.Keyword == "Export")
+        {
+            Export("All");
+            yield break;
+        }
         var schedule = Schedules.Of(s.Drawing, which.Keyword);
         s.Say(schedule.Title);
         foreach (var row in schedule.Rows.Prepend(schedule.Columns)) s.Say("  " + string.Join("  |  ", row));
-        var next = new Prompt(Ask.Word, "Put it <nowhere>", "Place");
+        var next = new Prompt(Ask.Word, "Put it <nowhere>", "Place", "Export");
         yield return next;
+        if (next.Keyword == "Export") Export(which.Keyword);
         if (next.Keyword != "Place") yield break;
         var layer = EnsureLayer(s, "A-ANNO-SCHD", 7);
         var at = new Prompt(Ask.Point, "Specify the top left corner of the table")
@@ -60,6 +72,13 @@ public static partial class Commands
         };
         yield return at;
         if (at.Entered) yield break;
-        foreach (var entity in Schedules.Table(s.Drawing, schedule, at.Point, layer).ToList()) s.Drawing.Add(entity);
+        foreach (var entity in Schedules.Table(s.Drawing, schedule, at.Point, layer, which.Keyword).ToList()) s.Drawing.Add(entity);
+
+        // A script never writes a file.
+        void Export(string name)
+        {
+            if (s.Scripting) throw new InvalidOperationException("Exporting a schedule is for the user, not a script.");
+            s.Request("EXPORTSCHEDULE", name);
+        }
     }
 }

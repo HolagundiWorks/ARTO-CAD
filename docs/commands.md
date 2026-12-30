@@ -23,13 +23,14 @@ dotnet build ArtoCad.slnx
 
 | Work | Commands and short forms |
 | --- | --- |
-| Building | TAB, RUN, FINDWALLS `FW`, WALLWAND `WW`, DOOR `DR`, WINDOW `WIN`, GRID `GR`, COLUMN `COL`, BEAM `BM`, LINTEL `LT`, TRACE, LEVEL `LVL`, LEVELMARK `LM`, STAIR `ST`, LIBRARY `LIB` |
+| Building | TAB, RUN, FINDWALLS `FW`, WALLWAND `WW`, DOOR `DR`, WINDOW `WIN`, GRID `GR`, COLUMN `COL`, BEAM `BM`, LINTEL `LT`, TRACE, LEVEL `LVL`, LEVELMARK `LM`, STAIR `ST`, LIFT `LF`, ESCALATOR `ESC`, BALUSTRADE `BAL`, STAIREDIT `SE`, LINEWALLS `LW`, OPENINGEDIT `OE`, LIBRARY `LIB` |
+| Number and wire | AUTONUMBER `NUM`, NUMBERCOPY, ELECTRICAL `ELEC`, AREATABLE `AT` |
 | Draw | LINE `L`, PLINE `PL`, RECTANG `REC`, CIRCLE `C`, ARC `A`, ELLIPSE `EL`, TEXT `T`, MTEXT `MT`, HATCH `H` |
 | Change | ERASE `E`, MOVE `M`, COPY `CO`, ROTATE `RO`, SCALE `SC`, MIRROR `MI`, OFFSET `O`, TRIM `TR`, EXTEND `EX`, FILLET `F`, CHAMFER `CHA`, STRETCH `S`, ARRAY `AR`, JOIN `J`, EXPLODE `X`, MATCHPROP `MA` |
 | Blocks | BLOCK `B`, INSERT `I` |
-| Notes | LEADER `LE` |
+| Notes | LEADER `LE`, TEXTALIGN `TA`, TEXTSPREAD `TS`, TEXTFIT `TF` |
 | Measure | DIMLINEAR `DLI`, DIMALIGNED `DAL`, DIMRADIUS `DRA`, DIMDIAMETER `DDI`, DIMANGULAR `DAN`, DIST `DI`, AREA `AA`, ROOMTAG `RT`, ROOMDIM `RDIM`, TAKEOFF `TO` |
-| Layers | LAYER `LA`, LAYMAP, FINDWALLS `FW`, -LAYER, LTSCALE, LWDISPLAY `LWT`, LAYISO, LAYUNISO, LAYOFF, LAYON, CHLAYER |
+| Layers | LAYER `LA`, LAYERSET, LAYERSTATE `LAS`, LAYMAP, FINDWALLS `FW`, -LAYER, LTSCALE, LWDISPLAY `LWT`, LAYISO, LAYUNISO, LAYOFF, LAYON, CHLAYER |
 | Other | UNITS `UN`, TEXTSIZE, U, REDO, ZOOM `Z`, PLOT, TITLEBLOCK `TB`, DRAWING `DRG`, NEW, OPEN, SAVE, SAVEAS, IMPORT, CALIBRATE `CAL`, RECOVER, AGENT `AI`, ATTACH, DETACH |
 
 ## Importing a plan and finding its walls
@@ -147,13 +148,50 @@ and give where the base point goes (0,0 by default). Layers go to the standard s
 - Erasing a door or window does not close the wall again: use `U`, or draw the faces.
 - `GRID` takes bay widths as `3000,4500` or `3x4000`, along X and then Y. `COLUMN Grid` puts a column at every crossing of
   the lines on the grid layer; the usual size is 230 x 450 mm.
+- `GRID Columns` draws the grid through the columns you select. Columns a little out of line share a grid line. Numbers run
+  along X and letters along Y. A new grid replaces the old one. `GRID Add` and `GRID Remove` change one line, and the
+  marks run on in order.
+- `COLUMN Round` draws a round column.
+- `LINEWALLS` makes a wall along each line selected, the line being the middle of the wall.
+- `OPENINGEDIT` gives several doors and windows one type, height or sill, or slides them along their walls.
 - `Size` in `DOOR` and `WINDOW` asks for a kind and a width, and makes the project type if there is none.
 - A wall that ends on another wall, or crosses it, opens the faces where they meet.
 
 ## Stairs
 
-`STAIR` draws a straight flight or a dog-leg with risers of at most 175 mm and treads of 250 mm. The rise is the height to
-**the next level**, or 3000 mm in a drawing without levels. Check the result against the building rules that apply.
+`STAIR` opens a form with a picture of the staircase: straight, dog-leg, L-shaped or U-shaped, with a landing or winders,
+and the sizes, handrail and bars. The height is the one to **the next level**, or 3000 mm in a drawing without levels. The
+greatest riser is 175 mm and the tread 250 mm until you change them. Then pick the corner of the first step and the way it
+climbs, and a place for the section. Enter leaves the section out. `-STAIR` asks for the same at the command bar.
+
+- `STAIREDIT` changes the sizes later. The plan and the section are drawn again where they stand.
+- The waist is measured square to the slope, from the inner corners of the steps. The CAD Kit's section measured it from the
+  nosings, so its slab came out thinner than its quantities said.
+- `SCHEDULE Stairs` gives the concrete, shuttering and finish, and `SCHEDULE Bars` the main and distribution bars. The bars
+  are a first count, with 40 diameters of anchorage; the structural engineer decides them.
+- `LIFT`, `ESCALATOR` and `BALUSTRADE` work the same way: a form, a place, and `STAIREDIT` for changes.
+
+Riser, tread and flight length outside the usual limits for homes are pointed out and never refused. Check the result
+against the building rules that apply.
+
+## Numbering
+
+`AUTONUMBER` (`NUM`) numbers what you select, in rows from the top left, in columns, or in the order picked. Set what goes
+before and after the number, the first number, the step and the digits: `C-01`, `C-02`. Writing is renumbered in place, doors
+and windows get their own numbers, and anything else gets a mark, which numbering it again replaces. With nothing selected,
+each click places the next number. `NUMBERCOPY` makes copies whose numbers go up.
+
+## Electrical points
+
+1. Place symbols from the library and join them with lines or polylines on `E-LITE` or `E-POWR`. A wire is joined to what it
+   touches, within 100 mm. A symbol from another drawing is told apart by its name; `ELECTRICAL Kind` says what it is.
+2. `ELECTRICAL` numbers them: `LP-01`, `FP-01`, `SB-01`. Those with a number keep it. `ELECTRICAL All` starts again.
+3. `ELECTRICAL Check` lists and selects what no wire joins to a switchboard.
+4. `SCHEDULE` has Boards, Points, Load, Circuits, Cables and Switches. `ELECTRICAL Set` changes the watts of a kind, the most on
+   a circuit, volts, phases, diversity, breaker margin and cable allowance.
+
+Breakers and cable sizes are a first estimate. They leave out voltage drop, grouping and heat, so an electrical engineer
+must check them.
 
 ## Symbol library
 
@@ -213,6 +251,11 @@ which keeps them in an estimate.
 - `LAYMAP` puts the layers of a drawing from elsewhere onto ARTO Draft's standard set. It lists its suggestions and moves
   nothing until you answer Yes; `LAYMAP Map` moves one layer by hand. The name an object came from is kept in the DXF.
   `LAYMAP ?` lists the standard layers.
+- A new drawing has the standard layers of every discipline, and `PURGE` leaves them. `LAYERSET` adds those a drawing lacks and
+  puts their colour, line type and weight back, for all or one discipline.
+- `LAYERSTATE` saves which layers are shown and locked and how they look, under a name, and brings that back.
+- `PERMIT` saves a copy of the drawing on building permit (`BP-`) layers for scrutiny programs. The drawing itself is not
+  changed. The names are the CAD Kit's; check them against what the authority asks for.
 - Layers can be CONTINUOUS, DASHED, HIDDEN, CENTER, PHANTOM or DOT: `-LAYER Ltype name type`. `LTSCALE` makes the dashes
   longer or shorter.
 - Give a layer a line weight with `-LAYER LWeight name 0.5`; without one, walls and columns plot heavy and the rest thin.
@@ -352,7 +395,8 @@ sizes.
 
 `SLAB` (`Thickness` changes how thick it is), `FLOOROPENING`, `SHAFT`, `DUCT`, `ROOF` (with slope and drain arrow), `PARAPET`, `RAMP` (length from rise and
 slope), `RAILING`, `COUNTER`, `CABINET` (a run of base, wall or tall units by width), `PARKING` (numbered bays),
-`COMPOUNDWALL`, `GATE`, `PLOTLINE` and `BUILTUP` (outlines for the area statement).
+`COMPOUNDWALL`, `GATE`, `PLOTLINE` and `BUILTUP` (outlines for the area statement; `BUILTUP Exempt` outlines what is left out of
+the FSI). `AREATABLE` numbers closed shapes and lists their areas. `LINEGRID` draws a plain grid of lines.
 
 ## Tags, specifications and schedules
 
@@ -360,7 +404,9 @@ slope), `RAILING`, `COUNTER`, `CABINET` (a run of base, wall or tall units by wi
   specification, or a room's finishes) and follow it; `?` means it has been erased.
 - `SPEC` sets one code's description; `SPECLIST` edits the whole list. The list travels in the project file.
 - `SCHEDULE` (File > Schedules): openings, finishes, furniture and fixtures, kitchen units, walls, specifications and
-  the area statement, listed or placed on the drawing. The area statement gives carpet and built-up
+  the area statement, columns, a structure summary, stairs, bars, levels, layers and the electrical ones, listed or placed on
+  the drawing. A placed table does not change by itself: `SCHEDULE Update` counts them all again. **Export** saves one as an
+  Excel or CSV file, and `SCHEDULE Export` puts all of them in one Excel workbook. The area statement gives carpet and built-up
   areas, coverage, FSI and setbacks from the `BUILTUP` and `PLOTLINE` outlines.
 
 ## A project as separate drawings
@@ -419,3 +465,5 @@ selector at the bottom (or `UNITS`) sets what a typed number means: with `ft` ch
 what is already drawn.
 
 `AUTODIM` (`ADIM`) adds dimension chains outside the walls of the current floor: openings, walls, then overall.
+`AUTODIM Rooms`, `Walls`, `Grid` and `Columns` dimension those instead, and `AUTODIM Clear` takes its dimensions out. Run again,
+it draws its own afresh.

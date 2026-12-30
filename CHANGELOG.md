@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- What the ARTO CAD Kit did in AutoCAD is now in ARTO Draft, in the new Tools menu and as commands:
+  - STAIR asks for the sizes in a form with a picture, then draws the plan and the section: straight, dog-leg, L- and U-shaped,
+    with landings or winders. LIFT, ESCALATOR and BALUSTRADE work the same way, and STAIREDIT changes any of them later.
+  - AUTONUMBER numbers objects in order, and NUMBERCOPY makes copies whose numbers go up.
+  - GRID Columns draws the grid through the columns you select. GRID Add and Remove change one line. COLUMN Round is new.
+  - New drawings have the standard layers of every discipline. LAYERSET restores them, LAYERSTATE keeps settings by name, and
+    PERMIT saves a copy on building permit layers.
+  - ELECTRICAL numbers points and checks their wiring, with schedules of boards, points, load, circuits, cables and switches.
+  - SCHEDULE has columns, structure, stairs, bars, levels and layers too. It brings placed tables up to date and exports to
+    Excel and CSV.
+  - AUTODIM dimensions rooms, walls, grid and columns. LINEWALLS, OPENINGEDIT, TEXTALIGN, TEXTSPREAD, TEXTFIT, AREATABLE and
+    LINEGRID are new. BUILTUP Exempt is left out of the FSI.
 - Text files and images can be given to the AI: the paperclip beside the command line, `ATTACH`, Ctrl+V or a drop on the
   drawing. `DETACH` removes them.
 - `AGENT` chooses the AI of the command bar, Claude, Codex (ChatGPT) or Gemini, and gives the setup text to connect other

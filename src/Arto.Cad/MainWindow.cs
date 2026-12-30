@@ -461,6 +461,10 @@ internal sealed partial class MainWindow : Window
                 case "DRAWING": await DrawingFiles(argument); break;
                 case "VIEW": await MakeView(argument); break;
                 case "AGENT": await SetUpAgent(); break;
+                case "DESIGN": await NewDesign(argument); break;
+                case "DESIGNEDIT": await ChangeDesign(argument); break;
+                case "EXPORTSCHEDULE": await ExportSchedule(argument); break;
+                case "PERMIT": await PermitCopy(); break;
                 case "ATTACH": await PickAttachments(); break;
                 case "DETACH": Detach(); break;
             }

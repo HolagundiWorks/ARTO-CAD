@@ -69,8 +69,6 @@ public sealed partial class Session
     public double WindowWidth { get; set; }
     public Pt ColumnSize { get; set; }
     public double BeamWidth { get; set; }
-    public double StairWidth { get; set; }
-    public bool Dogleg { get; set; }
     public IReadOnlyList<string> Snaps { get; set; } = SnapModes.Usual;
     public event Action? Updated;
     /// <summary>File and view commands the window carries out: NEW, OPEN, SAVE, SAVEAS, EXPORT, ZOOM, AGENT, HISTORY.</summary>

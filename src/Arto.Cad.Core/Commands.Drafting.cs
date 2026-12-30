@@ -339,7 +339,8 @@ public static partial class Commands
         var families = used.Select(n => DynamicBlocks.Parse(n)?.Block).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         var unused = s.Drawing.Blocks.Keys.Where(n => !used.Contains(n) && !(DynamicBlocks.Parse(n) is { } v && families.Contains(v.Block))).ToList();
         foreach (var name in unused) s.Drawing.Blocks.Remove(name);
-        var empty = s.Drawing.Layers.Select(l => l.Name).Where(name => name != "0" && name != s.Drawing.CurrentLayer
+        // The standard layers are there to be drawn on.
+        var empty = s.Drawing.Layers.Select(l => l.Name).Where(name => !LayerMap.IsStandard(name) && name != s.Drawing.CurrentLayer
             && !s.Drawing.Entities.Concat(s.Drawing.Blocks.Values.SelectMany(b => b.Entities))
                 .Any(e => e.Layer.Equals(name, StringComparison.OrdinalIgnoreCase))).ToList();
         foreach (var name in empty) s.Drawing.RemoveLayer(name);

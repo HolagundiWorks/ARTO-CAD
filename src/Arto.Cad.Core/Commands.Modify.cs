@@ -39,9 +39,8 @@ public static partial class Commands
             yield return to;
             if (to.Entered) yield break;
             var xf = Xf.Move(to.Point - from.Point);
-            foreach (var entity in chosen)
-                if (copy) s.Drawing.Add(entity.Apply(xf));
-                else s.Drawing.Replace(entity.Apply(xf));
+            if (copy) AddCopies(s.Drawing, chosen.Select(e => e.Apply(xf)));
+            else foreach (var entity in chosen) s.Drawing.Replace(entity.Apply(xf));
             if (!copy) yield break;
         }
     }
@@ -70,9 +69,9 @@ public static partial class Commands
         if (degrees.Entered) yield break;
         // A picked point gives the angle by its direction from the base point.
         var radians = degrees.Point != default ? (degrees.Point - about.Point).Angle : degrees.Value * Math.PI / 180;
-        foreach (var entity in chosen)
-            if (copy) s.Drawing.Add(entity.Apply(Xf.Rotate(about.Point, radians)));
-            else s.Drawing.Replace(entity.Apply(Xf.Rotate(about.Point, radians)));
+        var turned = chosen.Select(e => e.Apply(Xf.Rotate(about.Point, radians))).ToList();
+        if (copy) AddCopies(s.Drawing, turned);
+        else foreach (var entity in turned) s.Drawing.Replace(entity);
     }
 
     private static IEnumerable<Prompt> Scale(Session s)
@@ -110,9 +109,9 @@ public static partial class Commands
         var erase = new Prompt(Ask.Word, "Erase source objects? <No>", "Yes", "No");
         yield return erase;
         var xf = Xf.Mirror(a.Point, b.Point);
-        foreach (var entity in chosen)
-            if (erase.Keyword == "Yes") s.Drawing.Replace(entity.Apply(xf));
-            else s.Drawing.Add(entity.Apply(xf));
+        var turned = chosen.Select(e => e.Apply(xf)).ToList();
+        if (erase.Keyword != "Yes") AddCopies(s.Drawing, turned);
+        else foreach (var entity in turned) s.Drawing.Replace(entity);
     }
 
     private static IEnumerable<Prompt> Offset(Session s)
@@ -265,13 +264,13 @@ public static partial class Commands
             var full = Math.Abs(numbers[1]) >= 360;
             var step = numbers[1] * Math.PI / 180 / Math.Max(1, full ? numbers[0] : numbers[0] - 1);
             for (var i = 1; i < numbers[0]; i++)
-                foreach (var entity in chosen) s.Drawing.Add(entity.Apply(Xf.Rotate(centre, step * i)));
+                AddCopies(s.Drawing, chosen.Select(e => e.Apply(Xf.Rotate(centre, step * i))));
         }
         else
             for (var row = 0; row < numbers[0]; row++)
                 for (var column = 0; column < numbers[1]; column++)
                     if (row + column > 0)
-                        foreach (var entity in chosen) s.Drawing.Add(entity.Apply(Xf.Move(new(column * numbers[3], row * numbers[2]))));
+                        AddCopies(s.Drawing, chosen.Select(e => e.Apply(Xf.Move(new(column * numbers[3], row * numbers[2])))));
     }
 
     private static IEnumerable<Prompt> Join(Session s)

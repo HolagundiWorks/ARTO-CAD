@@ -7,3 +7,4 @@
 | [0005](0005-notes-and-material-hatches.md) | Notes, material hatches and placing imports | Accepted |
 | [0006](0006-title-block-templates.md) | Title block templates | Accepted |
 | [0007](0007-finding-walls.md) | Finding walls, doors and windows by rules | Accepted |
+| [0008](0008-cad-kit.md) | The ARTO CAD Kit in ARTO Draft | Accepted |

@@ -31,9 +31,13 @@ public sealed partial class Mcp(Func<Session> session, SkiaSharp.SKTypeface? fon
           WIPEOUT 0,0 900,0 900,400 0,400            (a blank patch over what is under it; end the line)
           AUTODIM All                                (dimension chains outside the walls)
           GRID 0,0 3x4000 3000,4500                  (column grid: bay widths along X, then along Y)
+          GRID Columns ALL                           (the grid through the columns selected; GRID Add and GRID Remove change one line)
           COLUMN Size 230 450 Grid                   (a column at every grid intersection; or give centre points)
           LEVEL New First 3000 / LEVEL Set Ground / LEVEL Copy First / LEVEL Trace Ground   (floors; only the current one is edited)
-          STAIR R 3000 W 1200 Dogleg 2000,500 @1,0  (rise, width, right-hand corner of the first step, direction of climbing)
+          STAIR R 3000 W 1200 Dogleg 2000,500 @1,0 9000,0  (rise, width, corner of the first step, direction of climbing, place of the
+                                                      section; or Straight, LShape, UShape. LIFT and ESCALATOR take a direction and a place too)
+          AUTONUMBER #12,#13  Prefix C- Digits 2     (numbers objects from the top left; end with a space)
+          ELECTRICAL Number                          (numbers lights, fans, switches and sockets; SCHEDULE Circuits then works their load)
           LIBRARY ?                                  (lists the symbols: furniture, plumbing, electrical, HVAC, interior)
           LIBRARY FURN-DoubleBed Rotate 90 2000,1500 (places a symbol, centred on the point)
           LAYER Set A-WALL

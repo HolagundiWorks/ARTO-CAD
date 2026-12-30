@@ -513,13 +513,11 @@ public sealed partial class Drawing
         Changed();
     }
 
-    /// <summary>A new drawing with the layers an architect starts from.</summary>
+    /// <summary>A new drawing with the standard layers of every discipline.</summary>
     public static Drawing New()
     {
         var drawing = new Drawing();
-        drawing.Layers.AddRange([
-            new("0", 7), new("A-WALL", 7), new("A-DOOR", 2), new("A-GLAZ", 4), new("A-COLS", 1), new("A-FLOR", 8),
-            new("A-FURN", 6), new("A-ANNO-TEXT", 3), new("A-ANNO-DIMS", 5), new("A-ANNO-PATT", 9)]);
+        drawing.Layers.AddRange(LayerMap.Standard);
         drawing.CurrentLayer = "A-WALL";
         return drawing;
     }

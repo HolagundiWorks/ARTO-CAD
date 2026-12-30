@@ -15,8 +15,78 @@ public static class LayerMap
         new("A-ANNO-TTLB", 7), new("S-COLS", 1), new("S-BEAM", 30, LineType: "HIDDEN"), new("S-LINT", 30, LineType: "DASHED"), new("S-FOOT", 30),
         new("E-LITE", 6), new("E-POWR", 2), new("P-FIXT", 6), new("P-PIPE", 4), new("M-HVAC", 140),
         new("A-LEVL", 8, LineType: "CENTER"), new("L-SITE", 3), new("C-PROP", 1, LineType: "PHANTOM"),
-        new("SK-CONC", 8), new("A-ANNO-SYMB", 7), new("A-ANNO-SECT", 7, LineType: "CENTER"), new("A-ANNO-NOTE", 1, LineType: "DASHED")
+        new("SK-CONC", 8), new("A-ANNO-SYMB", 7), new("A-ANNO-SECT", 7, LineType: "CENTER"), new("A-ANNO-NOTE", 1, LineType: "DASHED"),
+        new("A-ANNO-TAG", 7), new("A-ANNO-SCHD", 7), new("A-WALL-FNSH", 8), new("A-FLOR-OPNG", 8), new("A-HRAL", 8), new("A-CASE", 2),
+        new("A-RAMP", 2), new("A-PRKG", 8), new("A-SITE-PROP", 1, LineType: "CENTER"), new("A-SITE-GATE", 2), new("A-AREA-BLTP", 6, LineType: "DASHED"),
+        new("S-SLAB", 30, LineType: "DASHED"), new("S-REBR", 1), new("E-ANNO-IDEN", 3), new("M-DUCT", 6)
     ];
+
+    /// <summary>The standard layers by discipline, as they can be put into a drawing that lacks them.</summary>
+    public static readonly IReadOnlyDictionary<string, Func<Layer, bool>> Sets = new Dictionary<string, Func<Layer, bool>>
+    {
+        ["All"] = _ => true,
+        ["Architecture"] = l => l.Name.StartsWith("A-", StringComparison.Ordinal),
+        ["Structural"] = l => l.Name.StartsWith("S-", StringComparison.Ordinal),
+        ["Electrical"] = l => l.Name.StartsWith("E-", StringComparison.Ordinal) || l.Name.StartsWith("M-", StringComparison.Ordinal),
+        ["Plumbing"] = l => l.Name.StartsWith("P-", StringComparison.Ordinal),
+        ["Site"] = l => l.Name.StartsWith("L-", StringComparison.Ordinal) || l.Name.StartsWith("C-", StringComparison.Ordinal) || l.Name.StartsWith("A-SITE", StringComparison.Ordinal)
+    };
+
+    /// <summary>Adds the layers of a set the drawing does not have, and gives those it has their standard colour, line and weight.</summary>
+    public static (int Added, int Changed) Put(Drawing drawing, string set)
+    {
+        var (added, changed) = (0, 0);
+        foreach (var layer in Standard.Where(Sets[set]))
+        {
+            var had = drawing.Layers.FirstOrDefault(l => l.Name.Equals(layer.Name, StringComparison.OrdinalIgnoreCase));
+            var wanted = had is null ? layer : had with { Color = layer.Color, LineType = layer.LineType, Weight = layer.Weight };
+            if (had == wanted) continue;
+            if (had is null) added++;
+            else changed++;
+            drawing.SetLayer(wanted);
+        }
+        return (added, changed);
+    }
+
+    private const string StateKey = "arto.layerstate.";
+
+    /// <summary>The names of the saved layer settings.</summary>
+    public static IReadOnlyList<string> States(Drawing drawing) =>
+        drawing.Info.Keys.Where(k => k.StartsWith(StateKey, StringComparison.Ordinal)).Select(k => k[StateKey.Length..]).Order(StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>Keeps which layers are shown and locked, and how they look, under a name.</summary>
+    public static void SaveState(Drawing drawing, string name)
+    {
+        if (name.Length is 0 or > 30 || !name.All(c => char.IsLetterOrDigit(c) || c is '-' or '_')) throw new InvalidOperationException("Name it with up to 30 letters, digits, - or _.");
+        drawing.Info[StateKey + (StateNamed(drawing, name) ?? name)] = string.Join(';', drawing.Layers.Select(l =>
+            string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{l.Name}={l.Color},{(l.Visible ? 1 : 0)},{(l.Locked ? 1 : 0)},{l.LineType},{l.Weight}")));
+        drawing.Changed();
+    }
+
+    public static string? StateNamed(Drawing drawing, string name) => States(drawing).FirstOrDefault(s => s.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    public static void RemoveState(Drawing drawing, string name)
+    {
+        if (drawing.Info.Remove(StateKey + name)) drawing.Changed();
+    }
+
+    /// <summary>Puts the layers back as they were saved. Layers made since are left as they are.</summary>
+    public static int RestoreState(Drawing drawing, string name)
+    {
+        var count = 0;
+        foreach (var part in drawing.Info[StateKey + name].Split(';').Select(p => p.Split('=')))
+        {
+            if (part is not [var layer, var values] || values.Split(',') is not [var color, var shown, var locked, var type, var weight]) continue;
+            if (drawing.Layers.FirstOrDefault(l => l.Name.Equals(layer, StringComparison.OrdinalIgnoreCase)) is not { } had) continue;
+            drawing.SetLayer(had with
+            {
+                Color = int.TryParse(color, out var c) ? Math.Clamp(c, 1, 255) : had.Color, Visible = shown == "1", Locked = locked == "1",
+                LineType = LineTypes.Known(type), Weight = double.TryParse(weight, System.Globalization.CultureInfo.InvariantCulture, out var w) ? LineWeights.Known(w) : 0
+            });
+            count++;
+        }
+        return count;
+    }
 
     // The first rule that fits wins, so writing and hatching are known before what they are written on.
     private static readonly (string[] Words, string Layer)[] Rules =

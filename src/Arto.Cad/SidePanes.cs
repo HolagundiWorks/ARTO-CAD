@@ -67,7 +67,7 @@ internal sealed partial class LeftPane : UserControl
         var elements = new (string Icon, string Text, string Command)[]
         {
             ("wall", "Pick walls", "WALLWAND"), ("wall", "Find walls", "FINDWALLS"), ("door", "Door", "DOOR"), ("window", "Window", "WINDOW"), ("column", "Column", "COLUMN"),
-            ("beam", "Beam", "BEAM"), ("lintel", "Lintel", "LINTEL"), ("grid", "Grid", "GRID"), ("stair", "Stair", "STAIR"), ("levels", "Levels", "LEVEL"),
+            ("beam", "Beam", "BEAM"), ("lintel", "Lintel", "LINTEL"), ("grid", "Grid", "GRID"), ("stair", "Stair", "STAIR"), ("column", "Lift", "LIFT"), ("stair", "Escalator", "ESCALATOR"), ("beam", "Balustrade", "BALUSTRADE"), ("levels", "Levels", "LEVEL"),
             ("levelmark", "Level mark", "LEVELMARK"), ("cross", "X line", "XLINE"),
             ("tiles", "Slab", "SLAB"), ("cross", "Floor opening", "FLOOROPENING"), ("cross", "Shaft", "SHAFT"), ("cross", "Duct", "DUCT"),
             ("floorplan", "Roof", "ROOF"), ("wall", "Parapet", "PARAPET"), ("stair", "Ramp", "RAMP"), ("beam", "Railing", "RAILING"),

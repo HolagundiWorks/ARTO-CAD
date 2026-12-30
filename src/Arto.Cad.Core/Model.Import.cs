@@ -65,7 +65,7 @@ public sealed partial class Drawing
     public int Paste(Drawing clip, Pt by)
     {
         var move = Xf.Move(by);
-        foreach (var entity in Incoming(clip)) Add(entity.Apply(move));
+        Commands.AddCopies(this, Incoming(clip).Select(e => e.Apply(move)));
         return clip.Entities.Count;
     }
 

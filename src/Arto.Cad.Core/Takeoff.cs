@@ -203,6 +203,12 @@ public static class Takeoff
             yield return Row($"Plaster, {name} ({Standards.Show(drawing, drawing.Imperial ? imperial : metric)} thick)", "m2",
                 (decimal)Math.Round(area, 4), path, string.Join(", ", layers.Order()), "Length x height - openings, each face");
         }
+        foreach (var (mark, stair, _, count) in StructureSchedules.Stairs(drawing))
+        {
+            var where = Design.In(drawing).Where(p => p.Design is StairDesign && p.Mark == mark).SelectMany(p => Geo.Flatten(p.Anchor.Curves(drawing))).ToList();
+            yield return Row($"Stair {mark} concrete", "m3", (decimal)Math.Round(stair.Concrete * count, 4), where, "A-STRS", "Waist + steps + landing");
+            yield return Row($"Stair {mark} shuttering", "m2", (decimal)Math.Round(stair.Shuttering * count, 4), where, "A-STRS", "Soffit + risers + edges");
+        }
         foreach (var room in entities.OfType<RoomEntity>())
         {
             var area = (decimal)Math.Round(room.Area * metres * metres, 4);

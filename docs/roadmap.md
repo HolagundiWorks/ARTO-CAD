@@ -10,7 +10,7 @@ command-line agent.
 
 Typing and mouse drawing by a person, the file dialogs, drawings made in AutoCAD, an agent run with Claude Code, Codex or Gemini signed in, attaching files in the window,
 accessibility, display scaling. `FINDWALLS`, `WALLWAND` and PDF import on plans from real projects: they have been tested
-only on plans made for the tests.
+only on plans made for the tests. The size form of `STAIR`, the Tools menu, and the Excel and permit files saved from the window.
 
 ## From MynaCAD, in order
 

@@ -82,7 +82,22 @@ public static partial class Commands
     private static IEnumerable<Prompt> Shaft(Session s) => Outlined(s, ElementEntity.Shaft, () => 0, "A-FLOR-OPNG", 8, LineTypes.Continuous);
     private static IEnumerable<Prompt> Duct(Session s) => Outlined(s, ElementEntity.Duct, () => 0, "M-DUCT", 6, LineTypes.Continuous);
     private static IEnumerable<Prompt> PlotOutline(Session s) => Outlined(s, ElementEntity.Plot, () => 0, "A-SITE-PROP", 1, "CENTER");
-    private static IEnumerable<Prompt> BuiltUpOutline(Session s) => Outlined(s, ElementEntity.BuiltUp, () => 0, "A-AREA-BLTP", 6, "DASHED");
+    private static IEnumerable<Prompt> BuiltUpOutline(Session s)
+    {
+        var corners = new List<Pt>();
+        var exempt = false;
+        do
+        {
+            var again = false;
+            foreach (var prompt in Corners(s, corners, exempt ? "area exempt from FSI" : "built-up area", exempt ? [] : ["Exempt"]))
+            {
+                yield return prompt;
+                if (prompt.Keyword == "Exempt") { exempt = again = true; break; }
+            }
+            if (!again) break;
+        } while (true);
+        if (corners.Count > 2) Add(s, Make(s, exempt ? ElementEntity.Exempt : ElementEntity.BuiltUp, corners, 0, "A-AREA-BLTP", 6, "DASHED"));
+    }
 
     private static IEnumerable<Prompt> Roof(Session s)
     {
