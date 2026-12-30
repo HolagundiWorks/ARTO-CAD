@@ -12,6 +12,7 @@ public static class TextEdit
         return entity switch
         {
             RoomEntity r => [new("Room name", r.Name, (d, v) => d.Replace(Now<RoomEntity>(d) with { Name = Full(v).ToUpperInvariant() }))],
+            FinishEntity f => [new("Finish", f.Name(drawing), (d, v) => Finishes.Rename(d, Now<FinishEntity>(d), v))],
             TextEntity t => [new("Text", t.Text, (d, v) => d.Replace(Now<TextEntity>(d) with { Text = Full(v) }))],
             MTextEntity m => [new("Text", m.Text, (d, v) => d.Replace(Now<MTextEntity>(d) with { Text = Full(v) }))],
             LeaderEntity l => [new("Text", l.Text, (d, v) => d.Replace(Now<LeaderEntity>(d) with { Text = Full(v) }))],

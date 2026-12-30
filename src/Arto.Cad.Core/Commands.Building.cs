@@ -85,12 +85,42 @@ public static partial class Commands
     {
         while (true)
         {
-            var pick = new Prompt(Ask.Point, "Pick inside a room", "Outline");
+            // Outline is the earlier name of Polyline, kept for scripts.
+            var pick = new Prompt(Ask.Point, "Pick inside a room, or draw it", s.Scripting ? ["Rectangle", "Polyline", "Object", "Outline"] : ["Rectangle", "Polyline", "Object"]);
             yield return pick;
             if (pick.Entered) yield break;
             var outline = new List<Pt>();
             var at = pick.Point;
-            if (pick.Keyword == "Outline")
+            var drawn = pick.Keyword is "Rectangle" or "Polyline" or "Outline";
+            if (pick.Keyword == "Rectangle")
+            {
+                var first = new Prompt(Ask.Point, "Specify first corner of the room");
+                yield return first;
+                if (first.Entered) continue;
+                Pt[] Box(Pt p) => [first.Point, new(p.X, first.Point.Y), p, new(first.Point.X, p.Y)];
+                var second = new Prompt(Ask.Point, "Specify opposite corner of the room")
+                {
+                    From = first.Point, Preview = p => [new PolyEntity([.. Box(p).Select(q => new Vertex(q))], true)]
+                };
+                yield return second;
+                if (second.Entered) continue;
+                outline = [.. Box(second.Point)];
+            }
+            else if (pick.Keyword == "Object")
+            {
+                var shape = new Prompt(Ask.Object, "Select a closed polyline");
+                yield return shape;
+                if (shape.Entered || shape.Object is null) continue;
+                if (shape.Object is WallEntity or ElementEntity || Edit.PathOf(shape.Object, s.Drawing) is not (var curves, true))
+                {
+                    if (s.Scripting) throw new InvalidOperationException("That is not a closed polyline.");
+                    s.Say("That is not a closed polyline.");
+                    continue;
+                }
+                outline = Geo.Flatten(curves);
+                if (outline.Count > 1 && outline[^1].DistanceTo(outline[0]) <= Geo.Eps) outline.RemoveAt(outline.Count - 1);
+            }
+            else if (drawn)
             {
                 while (true)
                 {
@@ -103,8 +133,6 @@ public static partial class Commands
                     if (corner.Entered) break;
                     outline.Add(corner.Point);
                 }
-                if (outline.Count < 3) continue;
-                at = new(outline.Average(p => p.X), outline.Average(p => p.Y));
             }
             else
             {
@@ -116,6 +144,19 @@ public static partial class Commands
                 }
                 outline = found;
             }
+            if (pick.Keyword.Length > 0)
+            {
+                var wrong = outline.Count < 3 || Geo.Area(outline.Select((p, i) => (Curve)new Seg(p, outline[(i + 1) % outline.Count])).ToList()) <= Geo.Eps
+                    ? "A room needs three corners that are not in line."
+                    : RoomSize.Crosses(outline) ? "The outline crosses itself, so it has no one area. Draw it again." : "";
+                if (wrong.Length > 0)
+                {
+                    if (s.Scripting) throw new InvalidOperationException(wrong);
+                    s.Say(wrong);
+                    continue;
+                }
+                at = RoomSize.Middle(outline);
+            }
             var name = new Prompt(Ask.Text, $"Room name <{s.RoomName}>") { Rest = true };
             yield return name;
             if (!name.Entered) s.RoomName = name.Text.Trim().ToUpperInvariant();
@@ -123,9 +164,10 @@ public static partial class Commands
             var number = s.Drawing.Entities.OfType<RoomEntity>().Where(r => Openings.Floor(r.Level) == floor).Select(r => r.Number).DefaultIfEmpty(0).Max() + 1;
             var room = (RoomEntity)Add(s, new RoomEntity(outline, at, s.RoomName, s.Drawing.TextHeight)
             {
-                Number = number, CeilingHeight = 3 / s.Drawing.MetresPerUnit, Layer = EnsureLayer(s, "A-ROOM", 3)
+                Number = number, CeilingHeight = 3 / s.Drawing.MetresPerUnit, Layer = EnsureLayer(s, "A-ROOM", 3),
+                Outlined = drawn, Sized = true
             });
-            s.Say($"{room.Label} {room.Name}, {room.AreaText(s.Drawing)}.");
+            s.Say($"{room.Label} {room.Name}, {room.SizeText(s.Drawing)}, {room.AreaText(s.Drawing)}.");
         }
     }
 }

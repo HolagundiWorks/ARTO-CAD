@@ -155,6 +155,7 @@ public static class Properties
                 title = "Room";
                 items.Add(new("Number", space.Label, null));
                 Words("Name", space.Name, (r, v) => r with { Name = v.ToUpperInvariant() });
+                items.Add(new(RoomSize.Of(space.Outline).Exact ? "Length × breadth" : "Average length × breadth", space.SizeText(drawing).Replace("Avg ", ""), null));
                 items.Add(new("Area", space.AreaText(drawing), null));
                 items.Add(new("Perimeter", drawing.Format(space.Perimeter), null));
                 Words("Floor finish", space.FloorFinish, (r, v) => r with { FloorFinish = v });
@@ -162,8 +163,22 @@ public static class Properties
                 Words("Ceiling finish", space.CeilingFinish, (r, v) => r with { CeilingFinish = v });
                 Size("Ceiling height", space.CeilingHeight, (d, v) => d.Replace(Now<RoomEntity>(d) with { CeilingHeight = v }));
                 Size("Text height", space.Height, (d, v) => d.Replace(Now<RoomEntity>(d) with { Height = v }));
+                Shown("Show size", space.Sized, (r, v) => r with { Sized = v });
+                Shown("Show outline", space.Outlined, (r, v) => r with { Outlined = v });
+                void Shown(string label, bool value, Func<RoomEntity, bool, RoomEntity> with) =>
+                    items.Add(new(label, value ? "Yes" : "No", editable ? (d, v) => d.Replace(with(Now<RoomEntity>(d), v == "Yes")) : null, ["Yes", "No"]));
                 void Words(string label, string value, Func<RoomEntity, string, RoomEntity> with) =>
                     items.Add(new(label, value, editable ? (d, v) => d.Replace(with(Now<RoomEntity>(d), v.Trim())) : null));
+                break;
+            case FinishEntity finish:
+                title = "Finish";
+                items.Add(new("Finish", finish.Name(drawing), editable ? (d, v) => Finishes.Rename(d, Now<FinishEntity>(d), v) : null));
+                items.Add(new("Surface", finish.Surface, null));
+                items.Add(new("Quantity", finish.QuantityText(drawing), null));
+                if (finish.Surface == "Wall" && finish.Found(drawing) is { } surface and not RoomEntity)
+                    Size("Wall height", finish.WallHeight > 0 ? finish.WallHeight : Finishes.UsualHeight(drawing, surface),
+                        (d, v) => d.Replace(Now<FinishEntity>(d) with { WallHeight = v }));
+                Size("Text height", finish.Height, (d, v) => d.Replace(Now<FinishEntity>(d) with { Height = v }));
                 break;
             case LineEntity line when line.Layer.Contains("WALL", StringComparison.OrdinalIgnoreCase) && Wall.Of(drawing, line) is { } wall:
                 title = "Wall";

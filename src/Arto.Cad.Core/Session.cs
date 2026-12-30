@@ -17,6 +17,8 @@ public sealed class Prompt(Ask kind, string message, params string[] keywords)
     public bool Rest { get; init; }
     /// <summary>Typed coordinates are sizes from <see cref="From"/>, not places.</summary>
     public bool Offsets { get; init; }
+    /// <summary>Answers to choose from in the window's list, each with the words to show; another may still be typed.</summary>
+    public IReadOnlyList<(string Value, string Text)> Offers { get; init; } = [];
     /// <summary>What the drawing would gain if the cursor's point were accepted.</summary>
     public Func<Pt, IEnumerable<Entity>>? Preview { get; init; }
 

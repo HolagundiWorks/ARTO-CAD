@@ -26,6 +26,9 @@ public sealed partial class Mcp(Func<Session> session, SkiaSharp.SKTypeface? fon
           DOOR W 900 2000,0 1700,800                 (or a width of your own)
           WINDOW W1 4000,0                           (cuts the wall and places the window)
           ROOM 3000,2000 Bedroom                     (a point inside the walls, then the name)
+          ROOM Polyline 0,0 5000,0 5000,3000 0,3000  Store   (a room by its corners, two spaces, then the name; or Rectangle and two corners)
+          FINISH 3000,2000 Floor 4500,3500 Vitrified tile    (a point on the surface; Floor, Wall, Ceiling or Skirting of a room, Area, Length
+                                                      or Wall of anything else; where its note goes; the finish. Quantities follow the drawing)
           ROOMDIM All                                (clear width and depth inside every room; or a point inside one)
           OVERKILL ALL                               (removes objects drawn twice; finish with a space)
           WIPEOUT 0,0 900,0 900,400 0,400            (a blank patch over what is under it; end the line)
@@ -372,7 +375,8 @@ public sealed partial class Mcp(Func<Session> session, SkiaSharp.SKTypeface? fon
                 LeaderEntity le => new { points = le.Points.Take(20).Select(P), text = le.Text },
                 InsertEntity i => new { block = i.Block, at = P(i.At), scale = i.ScaleX, rotationDeg = i.Rotation * 180 / Math.PI, code = i.Code, number = i.Number },
                 WallEntity w => new { type = w.Type, core = w.Core, finish = w.Finish, closed = w.Closed, path = w.Path.Take(100).Select(P) },
-                RoomEntity r => new { name = r.Name, label = r.Label, area = r.AreaText(drawing), outline = r.Outline.Take(100).Select(P) },
+                RoomEntity r => new { name = r.Name, label = r.Label, size = r.SizeText(drawing), area = r.AreaText(drawing), outline = r.Outline.Take(100).Select(P) },
+                FinishEntity f => new { finish = f.Name(drawing), surface = f.Surface, quantity = f.QuantityText(drawing), points = f.Points.Select(P) },
                 ElementEntity el2 => new { element = el2.Element, size = el2.Size, height = el2.Height, points = el2.Points.Take(100).Select(P) },
                 DimEntity d => new { from = P(d.A), to = P(d.B), value = drawing.Format(d.Value) },
                 RadialDimEntity rd => new { center = P(rd.Center), diameter = rd.Diameter, value = drawing.Format(rd.Value) },
