@@ -12,9 +12,9 @@ public static partial class Commands
         new(element, points, size, s.Drawing.TextHeight) { Layer = EnsureLayer(s, layer, color, lineType) };
 
     /// <summary>Asks for the corners of a shape: a rectangle by two corners, or its corners one by one.</summary>
-    private static IEnumerable<Prompt> Corners(Session s, List<Pt> corners, string what)
+    private static IEnumerable<Prompt> Corners(Session s, List<Pt> corners, string what, params string[] more)
     {
-        var first = new Prompt(Ask.Point, $"Specify first corner of the {what}", "Polygon");
+        var first = new Prompt(Ask.Point, $"Specify first corner of the {what}", ["Polygon", .. more]);
         yield return first;
         if (first.Entered) yield break;
         if (first.Keyword == "Polygon")
@@ -53,13 +53,51 @@ public static partial class Commands
         if (corners.Count > 2) Add(s, Make(s, element, corners, size(), layer, color, lineType));
     }
 
-    private static IEnumerable<Prompt> Slab(Session s) =>
-        Outlined(s, ElementEntity.Slab, () => Mm(s, Standards.Height(s.Drawing, "slab")), "S-SLAB", 30, "DASHED");
+    private static IEnumerable<Prompt> Slab(Session s)
+    {
+        var thick = Standards.Height(s.Drawing, "slab");
+        while (true)
+        {
+            var corners = new List<Pt>();
+            var again = false;
+            foreach (var prompt in Corners(s, corners, $"slab ({Standards.Show(s.Drawing, thick)} thick)", "Thickness"))
+            {
+                yield return prompt;
+                if (prompt.Keyword == "Thickness") { again = true; break; }
+            }
+            if (!again)
+            {
+                if (corners.Count > 2) Add(s, Make(s, ElementEntity.Slab, corners, Mm(s, thick), "S-SLAB", 30, "DASHED"));
+                yield break;
+            }
+            var wanted = new Prompt(Ask.Distance, $"Slab thickness, usually {string.Join(", ", Standards.Slabs(s.Drawing.Imperial).Select(t => Standards.Show(s.Drawing, t)))}");
+            yield return wanted;
+            if (wanted.Entered || wanted.Value <= 0) continue;
+            thick = Millimetres(s, wanted.Value);
+            s.Say(Standards.Basis("slab", thick));
+        }
+    }
+
     private static IEnumerable<Prompt> FloorOpening(Session s) => Outlined(s, ElementEntity.Opening, () => 0, "A-FLOR-OPNG", 8, LineTypes.Continuous);
     private static IEnumerable<Prompt> Shaft(Session s) => Outlined(s, ElementEntity.Shaft, () => 0, "A-FLOR-OPNG", 8, LineTypes.Continuous);
     private static IEnumerable<Prompt> Duct(Session s) => Outlined(s, ElementEntity.Duct, () => 0, "M-DUCT", 6, LineTypes.Continuous);
     private static IEnumerable<Prompt> PlotOutline(Session s) => Outlined(s, ElementEntity.Plot, () => 0, "A-SITE-PROP", 1, "CENTER");
-    private static IEnumerable<Prompt> BuiltUpOutline(Session s) => Outlined(s, ElementEntity.BuiltUp, () => 0, "A-AREA-BLTP", 6, "DASHED");
+    private static IEnumerable<Prompt> BuiltUpOutline(Session s)
+    {
+        var corners = new List<Pt>();
+        var exempt = false;
+        do
+        {
+            var again = false;
+            foreach (var prompt in Corners(s, corners, exempt ? "area exempt from FSI" : "built-up area", exempt ? [] : ["Exempt"]))
+            {
+                yield return prompt;
+                if (prompt.Keyword == "Exempt") { exempt = again = true; break; }
+            }
+            if (!again) break;
+        } while (true);
+        if (corners.Count > 2) Add(s, Make(s, exempt ? ElementEntity.Exempt : ElementEntity.BuiltUp, corners, 0, "A-AREA-BLTP", 6, "DASHED"));
+    }
 
     private static IEnumerable<Prompt> Roof(Session s)
     {

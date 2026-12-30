@@ -29,7 +29,7 @@ public sealed record TagEntity(string Target, IReadOnlyList<Pt> Points, double H
             }
             case InsertEntity insert:
                 var name = DynamicBlocks.Parse(insert.Block)?.Block ?? insert.Block;
-                return Lines(name, Specifications.Words(drawing, name));
+                return Lines(insert.TypeCode.Length > 0 ? insert.TypeCode : name, Specifications.Words(drawing, name));
             case RoomEntity room:
             {
                 string Finish(string what, string code) => code.Length == 0 ? "" : $"{what} {code}  {Specifications.Words(drawing, code)}".TrimEnd();
@@ -46,6 +46,8 @@ public sealed record TagEntity(string Target, IReadOnlyList<Pt> Points, double H
                     element.Element == ElementEntity.Slab ? drawing.Format(element.Size) : "", Specifications.Words(drawing, element.Note));
             case HatchEntity hatch:
                 return Lines(hatch.Pattern, Specifications.Words(drawing, hatch.Pattern));
+            case not InsertEntity when Design.Read(entity) is { } design:
+                return Lines(design.Mark, $"{design.Design.Name} {design.View}".ToLowerInvariant());
             case { TypeCode.Length: > 0 }:
             {
                 var group = entity.Layer.Contains("BEAM", StringComparison.OrdinalIgnoreCase) ? Standards.Beam : Standards.Column;

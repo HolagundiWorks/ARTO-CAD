@@ -10,7 +10,8 @@ namespace Arto.Cad;
 public sealed record ElementEntity(string Element, IReadOnlyList<Pt> Points, double Size, double Height) : Entity, IComposite
 {
     public const string Slab = "SLAB", Opening = "OPENING", Shaft = "SHAFT", Duct = "DUCT", Roof = "ROOF", Ramp = "RAMP",
-        Railing = "RAILING", Counter = "COUNTER", Cabinet = "CABINET", Parking = "PARKING", Plot = "PLOT", BuiltUp = "BUILTUP";
+        Railing = "RAILING", Counter = "COUNTER", Cabinet = "CABINET", Parking = "PARKING", Plot = "PLOT", BuiltUp = "BUILTUP",
+        Exempt = "EXEMPT";
 
     /// <summary>A roof's fall, a ramp's rise, or a cabinet's or bay's name.</summary>
     public string Note { get; init; } = "";
@@ -18,7 +19,7 @@ public sealed record ElementEntity(string Element, IReadOnlyList<Pt> Points, dou
     public double Angle { get; init; }
     public override string Kind => Element;
 
-    public bool Outline => Element is Slab or Opening or Shaft or Duct or Roof or Cabinet or Parking or Plot or BuiltUp;
+    public bool Outline => Element is Slab or Opening or Shaft or Duct or Roof or Cabinet or Parking or Plot or BuiltUp or Exempt;
     /// <summary>In square drawing units; zero for a railing or counter.</summary>
     public double Area => Element == Ramp ? Points[0].DistanceTo(Points[1]) * Size : Outline ? Geo.Area(Sides(Points, true).Cast<Curve>().ToList()) : 0;
     public double Length => Sides(Points, false).Sum(s => s.Length);
@@ -38,7 +39,7 @@ public sealed record ElementEntity(string Element, IReadOnlyList<Pt> Points, dou
             Roof => Note.Length > 0 ? $"ROOF {Note}" : "ROOF",
             Ramp => $"UP {Note}".TrimEnd(),
             Cabinet or Parking => Note,
-            Plot => $"PLOT {SquareMetres()}", BuiltUp => $"BUILT-UP {SquareMetres()}",
+            Plot => $"PLOT {SquareMetres()}", BuiltUp => $"BUILT-UP {SquareMetres()}", Exempt => $"FSI EXEMPT {SquareMetres()}",
             _ => ""
         };
     }

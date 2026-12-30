@@ -15,8 +15,9 @@ public sealed partial class Mcp
                Then inner walls, each starting and ending on another wall so the junctions clean up.
             4. Doors and windows: DOOR W <width> <middle on wall> <point on the swing side near the hinge>; WINDOW W <width> <middle>.
                Take widths from get_standards so codes match the schedules.
-            5. Columns, beams and slab when asked: GRID, COLUMN, BEAM, SLAB x1,y1 x2,y2 (tab "Structural"). Stairs: STAIR.
-               Lighting and power go in calls with tab "Electrical", fittings and pipes with tab "Plumbing", and the
+            5. Columns, beams and slab when asked: GRID, COLUMN, BEAM, SLAB x1,y1 x2,y2 (tab "Structural"). Stairs: STAIR, with a place for its section too;
+               LIFT, ESCALATOR and BALUSTRADE likewise, and STAIREDIT to change one. GRID Columns draws the grid through columns.
+               Lighting and power go in calls with tab "Electrical" (wires are PLINE from symbol to symbol, then ELECTRICAL Number), fittings and pipes with tab "Plumbing", and the
                plot, planting and vehicles with tab "Site". get_guide "layers" lists where each thing belongs.
             6. ROOM and a point inside each room, with its name. Furniture and fittings from LIBRARY ?.
                Keep each section and elevation on its own level named Section-... or Elevation-..., never on a floor, and
@@ -32,7 +33,8 @@ public sealed partial class Mcp
             3. AUTODIM All gives the outer chains (openings, walls, overall). Add inner sizes with DIMLINEAR; DIMCONTINUE carries a chain on.
             4. Specifications: SPEC a code with its description, material, finish and make, and give walls and openings their codes (STANDARDS, WALLTYPE).
             5. TAG objects to say what they are; LEADER for notes; HATCH for materials; LINTEL and LEVELMARK where levels matter.
-            6. SCHEDULE Openings, Finishes, Walls, Specifications, Areas places a table beside the plan. get_schedules reads them.
+            6. SCHEDULE Openings, Finishes, Walls, Specifications, Areas, Columns, Structure, Stairs, Bars places a table beside the plan;
+               SCHEDULE Update counts the placed ones again. get_schedules reads them.
             7. SECTION and ELEVATION are generated from the plan; put them clear of it, then dimension their heights.
             8. view_drawing with a region to read details closely; text must not overlap lines or other text.
                Look at each tab on its own (view_drawing tab "Electrical") to see what that sheet will show.

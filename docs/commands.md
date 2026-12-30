@@ -23,17 +23,42 @@ dotnet build ArtoCad.slnx
 
 | Work | Commands and short forms |
 | --- | --- |
-| Building | TAB, WALL `WA`, DOOR `DR`, WINDOW `WIN`, GRID `GR`, COLUMN `COL`, BEAM `BM`, LINTEL `LT`, TRACE, LEVEL `LVL`, LEVELMARK `LM`, STAIR `ST`, LIBRARY `LIB` |
+| Building | TAB, RUN, FINDWALLS `FW`, WALLWAND `WW`, DOOR `DR`, WINDOW `WIN`, GRID `GR`, COLUMN `COL`, BEAM `BM`, LINTEL `LT`, TRACE, LEVEL `LVL`, LEVELMARK `LM`, STAIR `ST`, LIFT `LF`, ESCALATOR `ESC`, BALUSTRADE `BAL`, STAIREDIT `SE`, LINEWALLS `LW`, OPENINGEDIT `OE`, LIBRARY `LIB` |
+| Number and wire | AUTONUMBER `NUM`, NUMBERCOPY, ELECTRICAL `ELEC`, AREATABLE `AT` |
 | Draw | LINE `L`, PLINE `PL`, RECTANG `REC`, CIRCLE `C`, ARC `A`, ELLIPSE `EL`, TEXT `T`, MTEXT `MT`, HATCH `H` |
 | Change | ERASE `E`, MOVE `M`, COPY `CO`, ROTATE `RO`, SCALE `SC`, MIRROR `MI`, OFFSET `O`, TRIM `TR`, EXTEND `EX`, FILLET `F`, CHAMFER `CHA`, STRETCH `S`, ARRAY `AR`, JOIN `J`, EXPLODE `X`, MATCHPROP `MA` |
 | Blocks | BLOCK `B`, INSERT `I` |
-| Notes | LEADER `LE` |
-| Measure | DIMLINEAR `DLI`, DIMALIGNED `DAL`, DIMRADIUS `DRA`, DIMDIAMETER `DDI`, DIMANGULAR `DAN`, DIST `DI`, AREA `AA`, ROOMTAG `RT`, ROOMDIM `RDIM`, TAKEOFF `TO` |
-| Layers | LAYER `LA`, LAYMAP, -LAYER, LTSCALE, LWDISPLAY `LWT`, LAYISO, LAYUNISO, LAYOFF, LAYON, CHLAYER |
-| Other | UNITS `UN`, TEXTSIZE, U, REDO, ZOOM `Z`, PLOT, TITLEBLOCK `TB`, DRAWING `DRG`, SHEETS, NEW, OPEN, SAVE, SAVEAS, IMPORT, RECOVER, AGENT `AI` |
+| Notes | LEADER `LE`, TEXTALIGN `TA`, TEXTSPREAD `TS`, TEXTFIT `TF` |
+| Measure | DIMLINEAR `DLI`, DIMALIGNED `DAL`, DIMRADIUS `DRA`, DIMDIAMETER `DDI`, DIMANGULAR `DAN`, ROOM `RM`, FINISH `FIN`, DIST `DI`, AREA `AA`, ROOMTAG `RT`, ROOMDIM `RDIM`, TAKEOFF `TO` |
+| Layers | LAYER `LA`, LAYERSET, LAYERSTATE `LAS`, LAYMAP, FINDWALLS `FW`, -LAYER, LTSCALE, LWDISPLAY `LWT`, LAYISO, LAYUNISO, LAYOFF, LAYON, CHLAYER |
+| Other | UNITS `UN`, TEXTSIZE, U, REDO, ZOOM `Z`, PLOT, TITLEBLOCK `TB`, DRAWING `DRG`, SHEETS, NEW, OPEN, SAVE, SAVEAS, IMPORT, CALIBRATE `CAL`, RECOVER, AGENT `AI`, ATTACH, DETACH |
 
-IMPORT asks for the units the file is drawn in, shows its size in them, and can bring the file in as one block.
-What is imported comes in on the Concept tab, each object remembering the layer it was on. `TOLEVEL` (`PLACE`) then
+## Importing a plan and finding its walls
+
+1. `IMPORT` takes a DWG, a DXF or a PDF. It asks for the units the file is drawn in and shows its size in them. A PDF
+   holds the sheet and not the building, so it asks for metric or imperial and the scale it was plotted at.
+2. If the file has layers, each is listed with a standard layer beside it, chosen by its name where that is plain. Change
+   any that are wrong, or leave them as sketch. What is matched goes to its layer and is taken for what the layer says.
+3. `CALIBRATE` (`CAL`) starts by itself: pick the two ends of a length you know and type its real length. Enter keeps the
+   size. Do this before anything else, since walls are told by their thickness.
+4. `FINDWALLS` (`FW`) looks for walls, then doors, then windows. It lights up each kind and asks before changing it: walls
+   become walls or only go to A-WALL, and doors and windows become components or only go to A-DOOR and A-GLAZ.
+5. `WALLWAND` (`WW`) is for a few walls: pick one face line, and the walls of that thickness joined to it are taken.
+
+**What is a wall.** Two parallel lines as far apart as a wall is thick. The main wall is 230 mm in a metric drawing and 9"
+in an imperial one; each is used as it is, never converted from the other. **Thickness** changes it. Thinner and thicker
+sizes count only where they join a main wall. Evenly repeated lines, such as treads and hatching, are left out. A window is
+lines inside a gap or band of wall, and a door an arc hinged on a wall with its leaf.
+
+**What is missed.** Sliding doors and plain gaps without an arc, unless their layer or block name says what they are;
+curved walls; and a plan that is all inside one block, until it is exploded. Look at what is lit up before you accept it.
+
+**PDF.** A PDF plotted from a CAD program holds lines and can be read, with its layers if they were plotted. A scan or a
+photo has no lines, and is refused. Text comes in as text where the PDF has it, and curves as short lines or arcs. Blocks
+and dimensions are plain lines.
+
+IMPORT can also bring a file in as one block. What is not matched to a layer comes in on the Concept tab, each object
+remembering the layer it was on. `TOLEVEL` (`PLACE`) then
 moves a chosen part onto a floor: pick the objects and a base point that is the same on every floor, name the level,
 and give where the base point goes (0,0 by default). Layers go to the standard set; it asks about names it cannot place.
 
@@ -44,12 +69,14 @@ and give where the base point goes (0,0 by default). Layers go to the standard s
   depth and angle. Type a value and press Enter. A wall's length can change only when one end is free; where both meet
   other walls, use STRETCH. A door or window keeps its width, which is cut into the wall.
 - `BEAM` draws a beam in plan, as a rectangle of its width between two points, on S-BEAM.
-- The right pane has **Layers**, with eye and padlock toggles; the current layer is in bold blue. Doors and windows have their own
-  sections, then the blocks in a section for each trade. Vehicles are
-  with the furniture.
+- **Doors** and **Windows** in the left pane are building components, not blocks: press a kind, then a width, and pick the
+  wall. The width becomes a type of the project. **Building** lists the project's types, with the usual column, beam and
+  slab sizes. Sizes are shown in the project's units.
+- The right pane has **Layers**, with eye and padlock toggles; the current layer is in bold blue. Then the blocks in a
+  section for each trade. Vehicles are with the furniture, and door and window elevations with the elevation blocks.
 - Blocks are shown as previews; press one to place it. Landscape holds trees, conifers and palms, shrubs and hedges, and
   groundcover.
-- The bottom bar has Ortho, Snap and its points, line weights and the drawing units.
+- The bottom bar has **Run**, Ortho, Snap and its points, line weights and the drawing units.
 - Each pane has a strip with its sections' icons stacked on it. The sections work as tabs, one open at a time. The pane
   opens over the drawing while the pointer is on it, or from an icon at that section, and collapses by itself. `LAYER`
   opens the layers. Selecting an object opens its properties, which stay until the selection is cleared.
@@ -64,8 +91,8 @@ and give where the base point goes (0,0 by default). Layers go to the standard s
 - **Trace**, in the bottom bar, turns on and off showing another floor, another discipline, or both, faded under what you are drawing. Choose
   which with a right-click on the drawing; the first time, the button takes the floor below. It can be snapped to but not
   changed. `LEVEL Trace` and `TRACE` do the same. While a command runs, a right-click is Enter.
-- Under a discipline tab the right pane offers only that discipline's blocks and layers: Working drawing has doors,
-  windows, furniture, interior, sanitary, people and elevation blocks; Electrical has electrical and air conditioning;
+- Under a discipline tab the right pane offers only that discipline's blocks and layers: Working drawing has
+  furniture, interior, sanitary, people and elevation blocks; Electrical has electrical and air conditioning;
   Plumbing has plumbing; Site plan has landscape and vehicles; Structural has none, since the frame is drawn.
 - The Layers tab of the right pane sets the current layer and each layer's visibility and lock. **Edit layers…** opens all
   their properties: name, colour, line type and weight, and adds or deletes layers.
@@ -108,20 +135,63 @@ and give where the base point goes (0,0 by default). Layers go to the standard s
 
 ## Walls, doors and windows
 
-- `WALL` draws the two faces of a wall on A-WALL. The points are on the centre line; choose **Left** or **Right** to put
-  them on a face. Thickness comes from the walling material; see Walls and rooms.
+- There is no tool that draws walls. Draw the two faces with `LINE`, `RECTANG` or `OFFSET`, and doors and windows as lines
+  if you like, then press **Run** in the bottom bar (`RUN`). It lights up the walls, then the doors, then the windows it
+  found, and its answers are buttons in the same place. With objects selected, it takes only those. Draw on and run again:
+  new walls join the ones already made, which are left alone. It asks for a thickness only when it finds no 230 mm or 9"
+  wall. `WALLWAND` makes walls of single lines, `FINDWALLS` of imports.
+- Quantities follow at once: the wall area by type less its doors and windows, and the number of each door and window.
+  `RUN` writes them in the command history and `TAKEOFF List` shows them again. A drawing in sync with ARTO sends them there.
+  Walls that were only put on a layer are lines, and are not counted. `WALL` stays for scripts and the AI agent only.
 - `DOOR` and `WINDOW` need two parallel lines on one layer, 50 to 600 mm apart, however they were drawn. Pick the middle of
   the opening. A door also asks for the side it opens to; it hinges on the jamb nearer that pick.
 - Erasing a door or window does not close the wall again: use `U`, or draw the faces.
 - `GRID` takes bay widths as `3000,4500` or `3x4000`, along X and then Y. `COLUMN Grid` puts a column at every crossing of
   the lines on the grid layer; the usual size is 230 x 450 mm.
-- A wall that ends on another wall, or crosses it, opens the faces where they meet. Draw a corner as one `WALL` run, or
-  square it with `FILLET` (radius 0); two walls drawn separately into a corner are not mitred.
+- `GRID Columns` draws the grid through the columns you select. Columns a little out of line share a grid line. Numbers run
+  along X and letters along Y. A new grid replaces the old one. `GRID Add` and `GRID Remove` change one line, and the
+  marks run on in order.
+- `COLUMN Round` draws a round column.
+- `LINEWALLS` makes a wall along each line selected, the line being the middle of the wall.
+- `OPENINGEDIT` gives several doors and windows one type, height or sill, or slides them along their walls.
+- `Size` in `DOOR` and `WINDOW` asks for a kind and a width, and makes the project type if there is none.
+- A wall that ends on another wall, or crosses it, opens the faces where they meet.
 
 ## Stairs
 
-`STAIR` draws a straight flight or a dog-leg with risers of at most 175 mm and treads of 250 mm. The rise is the height to
-**the next level**, or 3000 mm in a drawing without levels. Check the result against the building rules that apply.
+`STAIR` opens a form with a picture of the staircase: straight, dog-leg, L-shaped or U-shaped, with a landing or winders,
+and the sizes, handrail and bars. The height is the one to **the next level**, or 3000 mm in a drawing without levels. The
+greatest riser is 175 mm and the tread 250 mm until you change them. Then pick the corner of the first step and the way it
+climbs, and a place for the section. Enter leaves the section out. `-STAIR` asks for the same at the command bar.
+
+- `STAIREDIT` changes the sizes later. The plan and the section are drawn again where they stand.
+- The waist is measured square to the slope, from the inner corners of the steps. The CAD Kit's section measured it from the
+  nosings, so its slab came out thinner than its quantities said.
+- `SCHEDULE Stairs` gives the concrete, shuttering and finish, and `SCHEDULE Bars` the main and distribution bars. The bars
+  are a first count, with 40 diameters of anchorage; the structural engineer decides them.
+- `LIFT`, `ESCALATOR` and `BALUSTRADE` work the same way: a form, a place, and `STAIREDIT` for changes.
+
+Riser, tread and flight length outside the usual limits for homes are pointed out and never refused. Check the result
+against the building rules that apply.
+
+## Numbering
+
+`AUTONUMBER` (`NUM`) numbers what you select, in rows from the top left, in columns, or in the order picked. Set what goes
+before and after the number, the first number, the step and the digits: `C-01`, `C-02`. Writing is renumbered in place, doors
+and windows get their own numbers, and anything else gets a mark, which numbering it again replaces. With nothing selected,
+each click places the next number. `NUMBERCOPY` makes copies whose numbers go up.
+
+## Electrical points
+
+1. Place symbols from the library and join them with lines or polylines on `E-LITE` or `E-POWR`. A wire is joined to what it
+   touches, within 100 mm. A symbol from another drawing is told apart by its name; `ELECTRICAL Kind` says what it is.
+2. `ELECTRICAL` numbers them: `LP-01`, `FP-01`, `SB-01`. Those with a number keep it. `ELECTRICAL All` starts again.
+3. `ELECTRICAL Check` lists and selects what no wire joins to a switchboard.
+4. `SCHEDULE` has Boards, Points, Load, Circuits, Cables and Switches. `ELECTRICAL Set` changes the watts of a kind, the most on
+   a circuit, volts, phases, diversity, breaker margin and cable allowance.
+
+Breakers and cable sizes are a first estimate. They leave out voltage drop, grouping and heat, so an electrical engineer
+must check them.
 
 ## Symbol library
 
@@ -181,6 +251,11 @@ which keeps them in an estimate.
 - `LAYMAP` puts the layers of a drawing from elsewhere onto ARTO Draft's standard set. It lists its suggestions and moves
   nothing until you answer Yes; `LAYMAP Map` moves one layer by hand. The name an object came from is kept in the DXF.
   `LAYMAP ?` lists the standard layers.
+- A new drawing has the standard layers of every discipline, and `PURGE` leaves them. `LAYERSET` adds those a drawing lacks and
+  puts their colour, line type and weight back, for all or one discipline.
+- `LAYERSTATE` saves which layers are shown and locked and how they look, under a name, and brings that back.
+- `PERMIT` saves a copy of the drawing on building permit (`BP-`) layers for scrutiny programs. The drawing itself is not
+  changed. The names are the CAD Kit's; check them against what the authority asks for.
 - Layers can be CONTINUOUS, DASHED, HIDDEN, CENTER, PHANTOM or DOT: `-LAYER Ltype name type`. `LTSCALE` makes the dashes
   longer or shorter.
 - Give a layer a line weight with `-LAYER LWeight name 0.5`; without one, walls and columns plot heavy and the rest thin.
@@ -200,11 +275,22 @@ which keeps them in an estimate.
 ## AI
 
 Start a line with `/` to give it to the AI. A sentence that does not begin with a command goes to it too, as does
-anything typed after Tab on an empty line. This needs
-[Claude Code](https://claude.com/claude-code), or the Claude desktop app, installed and signed in. Turn the AI on once with `AGENT`. The agent's online
-service receives what it reads from your drawing. Undo with `U`.
+anything typed after Tab on an empty line. Undo with `U`.
 
-Claude Desktop, Claude Code or another MCP client can draw too: see [Drawing with Claude](mcp.md).
+`AGENT` (View > AI agent) turns it on and chooses the AI: Claude, Codex (ChatGPT) or Gemini. The one you choose must be
+installed and signed in; the window says whether it was found. Its online service receives your request, what you attach
+and what it reads from your drawing.
+
+Give the AI a brief, a room list, a sketch or a photo to work from:
+
+- Press the paperclip beside the command line, or type `ATTACH`, and pick the files.
+- Paste files or a copied picture with Ctrl+V, or drop files on the drawing.
+
+Text (`txt`, `md`, `csv`, `tsv`, `json`, `xml`, `log`) and images (`png`, `jpg`, `webp`, `bmp`, `gif`) can be attached, 10 at most, each
+up to 25 MB. Images are made smaller for the AI. The names stay above the command line for your next requests until you press one to
+remove it, or type `DETACH` to remove all. Attachments are not saved with the drawing.
+
+Other AI apps can draw too: see [Drawing with an AI](mcp.md).
 The first ARTO Draft window you open is the one it works on.
 
 ## Door and window codes
@@ -254,8 +340,7 @@ with `BCLOSE` to change a block's own objects.
 
 ## Walls and rooms
 
-- `WALL` draws each run as one object with a type. `Material` picks the walling and `Thickness` one of the sizes it is
-  made in; a size no walling is made in is refused. `Style` picks a type by its code, and `WALLTYPE` changes or adds
+- A wall is one object with a type. Its walling and thickness are changed in Properties, and `WALLTYPE` changes or adds
   types of your own and updates the walls that use them.
 
   | Material (code) | Millimetres | Inches |
@@ -270,8 +355,7 @@ with `BCLOSE` to change a block's own objects.
 
   A wall is drawn at its material's thickness, without plaster. In imperial projects a wall type's own sizes are rounded
   to the quarter inch.
-- Plaster is a treatment on the faces: **Plaster** in `WALL`, or `PLASTER` on walls already drawn, or the wall's
-  properties. None, Single (12 mm, ½"), Double (20 mm, ¾") or Mixed (double one face, single the other). It is not
+- Plaster is a treatment on the faces: `PLASTER` on walls, or the wall's properties. None, Single (12 mm, ½"), Double (20 mm, ¾") or Mixed (double one face, single the other). It is not
   drawn; the takeoff counts its area face by face.
 - Where walls meet, of the same or different thickness, they are merged: faces and hatches run into one another and a
   corner between two separate walls is filled. The thicker wall runs through and the thinner is measured to its face.
@@ -282,15 +366,53 @@ with `BCLOSE` to change a block's own objects.
 - Wall joins and door and window gaps are worked out from the walls and openings, so moving a door closes the old gap
   and opens a new one. Moving, copying or erasing a wall takes its doors and windows with it. Drag its grips to reshape it.
 - Walls of two face lines, as imported plans have them, still work, and a wall drawn against them is drawn the same way.
-- `ROOM` (`RM`): pick inside walls, or type `Outline` and pick the corners. It shows the name, number (GF-R01) and area.
-  Finishes and ceiling height are in Properties.
+- `ROOM` (`RM`): pick inside walls, or draw it: `Rectangle` and two corners, `Polyline` and each corner (Enter closes it), or
+  `Object` and a closed polyline that is already drawn. It shows the name, number (GF-R01), length × breadth and area, and
+  keeps the name, size and outline as one object, in the file too. `Rectangle` and `Polyline` also draw the outline.
+  - The area is always that of the outline itself. Curves of a picked polyline are taken as short straight pieces.
+  - A room that is not a rectangle shows averages, marked `Avg`. With four sides it is the average of each opposite pair.
+    With any other shape it is the area divided by the greatest breadth, and by the greatest length, measured along the
+    longest side. Average length × average breadth is therefore not the area of such a room.
+  - Finishes, ceiling height, and whether the size and outline show are in Properties. Rooms from before this keep their look.
+- `FINISH` (`FIN`): point at a surface, choose its finish from the list (or type your own), then the surface, then where the
+  text goes. The leader shows the finish and its quantity, and both follow the drawing.
+  - In a room: `Floor` and `Ceiling` give the area, `Wall` the perimeter × ceiling height less the doors and windows in it,
+    `Skirting` the perimeter less the doors. Floor, wall and ceiling finishes are the room's own, as in its Properties.
+  - On a wall: one face, less its openings, or its `Length`. On a closed shape: `Area`, `Length` around it, or `Wall`.
+    On a line (choose `Object` to pick it): `Length`, or `Wall`. The wall height is in the leader's Properties.
+  - The list has the project's specifications, what the drawing already uses, then the usual finishes.
+  - A surface has one finish of each kind: giving another replaces it. Openings are only taken off where the walls are wall
+    objects, not loose lines.
+  - `SCHEDULE FinishQuantities` lists every surface with totals, and `TAKEOFF List` and the sync with ARTO have the totals.
 
+
+## Column, beam and slab sizes
+
+| | Metric (mm) | Imperial |
+| --- | --- | --- |
+| Columns | 230×230, 230×300, 230×450, 300×300, 300×450, 300×600, 450×450, 450×600, 600×600 | 9"×9", 9"×12", 9"×18", 12"×12", 12"×18", 12"×24", 18"×18", 18"×24", 24"×24" |
+| Beams | 230×300, 230×380, 230×450, 230×600, 300×450, 300×600, 300×750 | 9"×12", 9"×15", 9"×18", 9"×24", 12"×18", 12"×24", 12"×30" |
+| Slabs | 100, 125, 150, 175, 200 | 4", 5", 6", 7", 8" |
+
+An inch size is the trade size beside the metric one, 12" for 300 mm, and not a conversion of it. Blocks follow the same
+rule: one drawn to 12" is placed at 300 mm in a metric project, and the other way round.
+
+The sizes are common practice in India; no code lists them. The codes give limits, shown when the pointer is on a size:
+
+- IS 13920:2016, 7.1.1: a column in a frame that resists earthquakes is at least 300 mm on its shorter side. The 230 mm
+  columns are under it.
+- IS 13920:2016, 6.1: a beam is at least 200 mm wide, and its width at least 0.3 of its depth.
+- IS 456:2000, figure 1: a slab of 95, 110, 125, 150 or 170 mm gives 1, 1.5, 2, 3 or 4 hours of fire resistance.
+
+These limits were taken from published summaries and not from the codes themselves. The structural engineer decides the
+sizes.
 
 ## Slabs, roofs, kitchens and site
 
-`SLAB`, `FLOOROPENING`, `SHAFT`, `DUCT`, `ROOF` (with slope and drain arrow), `PARAPET`, `RAMP` (length from rise and
+`SLAB` (`Thickness` changes how thick it is), `FLOOROPENING`, `SHAFT`, `DUCT`, `ROOF` (with slope and drain arrow), `PARAPET`, `RAMP` (length from rise and
 slope), `RAILING`, `COUNTER`, `CABINET` (a run of base, wall or tall units by width), `PARKING` (numbered bays),
-`COMPOUNDWALL`, `GATE`, `PLOTLINE` and `BUILTUP` (outlines for the area statement).
+`COMPOUNDWALL`, `GATE`, `PLOTLINE` and `BUILTUP` (outlines for the area statement; `BUILTUP Exempt` outlines what is left out of
+the FSI). `AREATABLE` numbers closed shapes and lists their areas. `LINEGRID` draws a plain grid of lines.
 
 ## Tags, specifications and schedules
 
@@ -298,7 +420,9 @@ slope), `RAILING`, `COUNTER`, `CABINET` (a run of base, wall or tall units by wi
   specification, or a room's finishes) and follow it; `?` means it has been erased.
 - `SPEC` sets one code's description; `SPECLIST` edits the whole list. The list travels in the project file.
 - `SCHEDULE` (File > Schedules): openings, finishes, furniture and fixtures, kitchen units, walls, specifications and
-  the area statement, listed or placed on the drawing. The area statement gives carpet and built-up
+  the area statement, columns, a structure summary, stairs, bars, levels, layers and the electrical ones, listed or placed on
+  the drawing. A placed table does not change by itself: `SCHEDULE Update` counts them all again. **Export** saves one as an
+  Excel or CSV file, and `SCHEDULE Export` puts all of them in one Excel workbook. The area statement gives carpet and built-up
   areas, coverage, FSI and setbacks from the `BUILTUP` and `PLOTLINE` outlines.
 
 ## A project as separate drawings
@@ -357,3 +481,5 @@ selector at the bottom (or `UNITS`) sets what a typed number means: with `ft` ch
 what is already drawn.
 
 `AUTODIM` (`ADIM`) adds dimension chains outside the walls of the current floor: openings, walls, then overall.
+`AUTODIM Rooms`, `Walls`, `Grid` and `Columns` dimension those instead, and `AUTODIM Clear` takes its dimensions out. Run again,
+it draws its own afresh.

@@ -7,6 +7,8 @@ namespace Arto.Cad;
 /// </summary>
 public static class WallTrace
 {
+    public const int Most = 4000;
+
     private sealed class Face(Seg line, Entity of)
     {
         public Seg Line { get; } = line;
@@ -28,7 +30,7 @@ public static class WallTrace
         double thinnest = 60 * mm, thickest = 450 * mm, junction = 500 * mm, shortest = 100 * mm;
         var faces = drawing.Entities.Where(e => ids.Contains(e.Id) && e is LineEntity or PolyEntity)
             .SelectMany(e => e.Curves(drawing).OfType<Seg>().Where(s => s.Length > Geo.Eps).Select(s => new Face(s, e))).ToList();
-        if (faces.Count > 4000) throw new InvalidOperationException("Trace a part at a time: up to 4000 lines.");
+        if (faces.Count > Most) throw new InvalidOperationException($"Trace a part at a time: up to {Most} lines.");
 
         // Every two faces that could be the two sides of one wall, the nearest first.
         var pairs = new List<(double Gap, int One, int Two)>();
@@ -68,7 +70,10 @@ public static class WallTrace
         if (runs.Count == 0) return (0, 0);
 
         Merge(runs, junction, 5 * mm);
-        Join(runs, 30 * mm);
+        // Walls made before are met as well, and stay as they are.
+        var standing = drawing.Entities.OfType<WallEntity>().Where(w => !ids.Contains(w.Id))
+            .SelectMany(w => w.Stretches().Select(s => new Run(s.A, s.B, w.Thickness, w.Level))).ToList();
+        Join(runs, standing, 30 * mm);
         runs.RemoveAll(r => r.A.DistanceTo(r.B) < shortest);
         var walls = Chains(drawing, runs, mm);
 
@@ -141,7 +146,7 @@ public static class WallTrace
     }
 
     // Each end that stops short of, or runs past, a crossing wall's centre line is brought to it.
-    private static void Join(List<Run> runs, double spare)
+    private static void Join(List<Run> runs, List<Run> standing, double spare)
     {
         foreach (var run in runs)
             foreach (var start in new[] { true, false })
@@ -149,7 +154,7 @@ public static class WallTrace
                 var (end, other) = start ? (run.A, run.B) : (run.B, run.A);
                 var along = (end - other).Unit;
                 Pt? best = null;
-                foreach (var cross in runs)
+                foreach (var cross in runs.Concat(standing))
                 {
                     if (cross == run || cross.Level != run.Level) continue;
                     var across = (cross.B - cross.A).Unit;

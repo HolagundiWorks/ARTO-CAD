@@ -20,44 +20,6 @@ public static partial class Commands
         return [.. bays];
     }
 
-    private static IEnumerable<Prompt> Grid(Session s)
-    {
-        var mm = 0.001 / s.Drawing.MetresPerUnit;
-        var at = new Prompt(Ask.Point, "Specify the first grid intersection");
-        yield return at;
-        if (at.Entered) yield break;
-        var across = new Prompt(Ask.Text, "Bay widths along X (3000,4500 or 3x4000)");
-        yield return across;
-        var up = new Prompt(Ask.Text, "Bay widths along Y");
-        yield return up;
-        var xs = Stations(at.Point.X, across.Entered ? [] : Bays(s, across.Text));
-        var ys = Stations(at.Point.Y, up.Entered ? [] : Bays(s, up.Text));
-        if (xs.Length < 2 && ys.Length < 2) yield break;
-
-        var layer = EnsureLayer(s, "A-GRID", 8, "CENTER");
-        var level = s.Drawing.Levels.Count > 0 ? Drawing.EveryLevel : "";
-        // The bubbles have a layer of their own, so that they are not dashed like the axes.
-        var marks = EnsureLayer(s, "A-GRID-IDEN", 8);
-        var (extend, radius) = (1500 * mm, 300 * mm);
-        void Axis(Pt from, Pt to, string mark)
-        {
-            s.Drawing.Add(new LineEntity(from, to) { Layer = layer, Level = level });
-            var bubble = from - (to - from).Unit * radius;
-            s.Drawing.Add(new CircleEntity(bubble, radius) { Layer = marks, Level = level });
-            s.Drawing.Add(new TextEntity(bubble - new Pt(0, radius * 0.55), radius * 1.1, 0, mark, 1) { Layer = marks, Level = level });
-        }
-        if (xs.Length > 1)
-            for (var i = 0; i < xs.Length; i++)
-                Axis(new(xs[i], ys[0] - extend), new(xs[i], ys[^1] + extend), (i + 1).ToString(CultureInfo.InvariantCulture));
-        if (ys.Length > 1)
-            for (var i = 0; i < ys.Length; i++)
-                Axis(new(xs[0] - extend, ys[i]), new(xs[^1] + extend, ys[i]), Letters(i));
-
-        static double[] Stations(double from, double[] bays) => bays.Aggregate(new List<double> { from }, (all, bay) => { all.Add(all[^1] + bay); return all; }).ToArray();
-        // A to Z, then AA, AB and on.
-        static string Letters(int i) => i < 26 ? ((char)('A' + i)).ToString() : Letters(i / 26 - 1) + Letters(i % 26);
-    }
-
     /// <summary>Where the lines of the grid layer cross.</summary>
     private static List<Pt> Intersections(Drawing drawing)
     {
@@ -78,17 +40,26 @@ public static partial class Commands
         while (true)
         {
             var type = Standards.Find(s.Drawing, Standards.Column, s.ColumnType);
-            var (w, d) = type is not null ? (type.Width * mm, type.Height * mm)
+            // A round column is held as a width without a depth.
+            var round = type is null && s.ColumnSize is { X: > 0, Y: < 0 };
+            var (w, d) = round ? (s.ColumnSize.X, s.ColumnSize.X) : type is not null ? (type.Width * mm, type.Height * mm)
                 : s.ColumnSize is { X: > 0, Y: > 0 } kept ? (kept.X, kept.Y) : (230 * mm, 450 * mm);
             var what = type is null ? "" : type.Code + ", ";
-            var pick = new Prompt(Ask.Point, $"Specify column centre ({what}size {s.Drawing.Format(w)} x {s.Drawing.Format(d)})",
-                [.. Standards.All(s.Drawing, Standards.Column).Select(t => t.Code), "Size", "Grid"])
+            var pick = new Prompt(Ask.Point, $"Specify column centre ({what}{(round ? $"round {s.Drawing.Format(w)}" : $"size {s.Drawing.Format(w)} x {s.Drawing.Format(d)}")})",
+                [.. Standards.All(s.Drawing, Standards.Column).Select(t => t.Code), "Size", "Round", "Grid"])
             {
                 Preview = p => [Make(p)]
             };
             yield return pick;
             if (pick.Entered) yield break;
-            if (pick.Keyword is not ("" or "Size" or "Grid")) { s.ColumnType = pick.Keyword; continue; }
+            if (pick.Keyword is not ("" or "Size" or "Round" or "Grid")) { s.ColumnType = pick.Keyword; continue; }
+            if (pick.Keyword == "Round")
+            {
+                var across = new Prompt(Ask.Distance, "Specify the diameter");
+                yield return across;
+                if (!across.Entered && across.Value > 0) (s.ColumnType, s.ColumnSize) = ("", new(across.Value, -1));
+                continue;
+            }
             if (pick.Keyword == "Size")
             {
                 s.ColumnType = "";
@@ -111,7 +82,8 @@ public static partial class Commands
             }
             s.Drawing.Add(Make(pick.Point) with { Layer = layer, TypeCode = code });
 
-            PolyEntity Make(Pt c) => new(
+            // Two half circles make an outline that is a column like any other.
+            PolyEntity Make(Pt c) => round ? new([new(c - new Pt(w / 2, 0), 1), new(c + new Pt(w / 2, 0), 1)], true) : new(
                 [new(c + new Pt(-w / 2, -d / 2)), new(c + new Pt(w / 2, -d / 2)), new(c + new Pt(w / 2, d / 2)), new(c + new Pt(-w / 2, d / 2))], true);
         }
     }
@@ -124,7 +96,7 @@ public static partial class Commands
         {
             var type = Standards.Find(s.Drawing, Standards.Beam, s.BeamType);
             var width = type is not null ? type.Width * mm : s.BeamWidth > 0 ? s.BeamWidth : 230 * mm;
-            var what = type is null ? "" : $"{type.Code} depth {type.Height:0}, ";
+            var what = type is null ? "" : $"{type.Code} depth {Standards.Show(s.Drawing, type.Height)}, ";
             var start = new Prompt(Ask.Point, $"Specify beam start ({what}width {s.Drawing.Format(width)})",
                 [.. Standards.All(s.Drawing, Standards.Beam).Select(t => t.Code), "Width"]);
             yield return start;

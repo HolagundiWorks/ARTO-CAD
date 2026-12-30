@@ -30,7 +30,8 @@ internal sealed partial class LayerPanel : UserControl
         foreach (var (icon, text, words) in new (string, string, string[])[]
         {
             ("view", "Isolate layers of objects", ["LAYISO"]), ("layers", "Restore isolated layers", ["LAYUNISO"]),
-            ("checkmark", "Turn all layers on", ["LAYON"]), ("map", "Map to standard layers…", ["LAYMAP", "Suggest"])
+            ("checkmark", "Turn all layers on", ["LAYON"]), ("map", "Map to standard layers…", ["LAYMAP", "Suggest"]),
+            ("layers", "Put back the standard layers", ["LAYERSET", "All"]), ("save", "Save these layer settings…", ["LAYERSTATE", "Save"]), ("layers", "Bring back saved settings…", ["LAYERSTATE", "Restore"])
         })
         {
             var item = new MenuFlyoutItem { Text = text, Icon = Icons.Get(icon) };

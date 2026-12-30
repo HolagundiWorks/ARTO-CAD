@@ -73,12 +73,13 @@ internal sealed partial class Settings : UserControl
         units.Flyout = chosen;
 
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        foreach (var control in new FrameworkElement[] { ortho, polar, snap, choose, track, weights, units }) row.Children.Add(control);
+        foreach (var control in new FrameworkElement[] { run, ortho, polar, snap, choose, track, weights, units }) row.Children.Add(control);
         Content = row;
     }
 
     public void Refresh()
     {
+        ShowRun();
         ortho.IsChecked = session.Ortho;
         polar.IsChecked = session.Polar && !session.Ortho;
         track.IsChecked = session.ObjectTracking;
@@ -97,6 +98,50 @@ internal sealed partial class Settings : UserControl
     }
 
     /// <summary>A setting of the window's own, put before the others.</summary>
+    private readonly StackPanel run = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
+    private string runShown = "-";
+
+    /// <summary>
+    /// The Run button, which makes walls of what is drawn. While it asks, or a room or a finish is being given, the
+    /// answers stand in its place, so that nothing needs typing.
+    /// </summary>
+    private void ShowRun()
+    {
+        var asking = session.Active is "RUN" or "ROOM" or "FINISH" && session.Current is not null;
+        var state = asking ? $"{session.PromptText}{string.Join('|', session.Current!.Offers)}" : "";
+        if (state == runShown) return;
+        runShown = state;
+        run.Children.Clear();
+        void Add(object content, string name, Action act)
+        {
+            var button = new Button { Content = content, Height = 24, MinHeight = 24, MinWidth = 0, Padding = new(8, 0, 8, 0) };
+            Named(button, name);
+            button.Click += (_, _) => act();
+            run.Children.Add(button);
+        }
+        if (!asking)
+        {
+            // What is selected is kept, so that a part can be run alone.
+            Add(Icons.Label("wall", "Run"), "Run: make walls, doors and windows of what you drew", () =>
+            {
+                if (session.Busy) session.Cancel();
+                session.Submit("RUN");
+            });
+            return;
+        }
+        if (session.Current!.Offers is { Count: > 0 } offers)
+        {
+            // A name that is not in the list is typed in the command bar.
+            var list = new ComboBox { ItemsSource = offers.Select(o => o.Text).ToArray(), Height = 24, MinHeight = 24, MinWidth = 200, PlaceholderText = "Choose a finish" };
+            Named(list, session.PromptText);
+            list.SelectionChanged += (_, _) => { if (list.SelectedIndex >= 0) session.Submit(offers[list.SelectedIndex].Value); };
+            list.Loaded += (_, _) => list.IsDropDownOpen = true;
+            run.Children.Add(list);
+        }
+        foreach (var keyword in session.Current!.Keywords) Add(keyword, keyword, () => session.Submit(keyword));
+        Add("Cancel", "Cancel", session.Cancel);
+    }
+
     public void Lead(FrameworkElement control) => ((StackPanel)Content).Children.Insert(0, control);
 
     private static ToggleButton Toggle(string icon, string text, string name)

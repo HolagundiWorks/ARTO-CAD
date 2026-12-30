@@ -10,7 +10,7 @@ namespace Arto.Cad;
 internal static partial class Pane
 {
 
-    public static Button Tool(string icon, string text, Action run)
+    public static Button Tool(string icon, string text, Action run, string tip = "")
     {
         var button = new Button
         {
@@ -18,7 +18,7 @@ internal static partial class Pane
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left
         };
         AutomationProperties.SetName(button, text);
-        ToolTipService.SetToolTip(button, text);
+        ToolTipService.SetToolTip(button, tip.Length > 0 ? tip : text);
         button.Click += (_, _) => run();
         return button;
     }
@@ -66,14 +66,14 @@ internal sealed partial class LeftPane : UserControl
         };
         var elements = new (string Icon, string Text, string Command)[]
         {
-            ("wall", "Wall", "WALL"), ("door", "Door", "DOOR"), ("window", "Window", "WINDOW"), ("column", "Column", "COLUMN"),
-            ("beam", "Beam", "BEAM"), ("lintel", "Lintel", "LINTEL"), ("grid", "Grid", "GRID"), ("stair", "Stair", "STAIR"), ("levels", "Levels", "LEVEL"),
+            ("wall", "Pick walls", "WALLWAND"), ("wall", "Find walls", "FINDWALLS"), ("door", "Door", "DOOR"), ("window", "Window", "WINDOW"), ("column", "Column", "COLUMN"),
+            ("beam", "Beam", "BEAM"), ("lintel", "Lintel", "LINTEL"), ("grid", "Grid", "GRID"), ("stair", "Stair", "STAIR"), ("column", "Lift", "LIFT"), ("stair", "Escalator", "ESCALATOR"), ("beam", "Balustrade", "BALUSTRADE"), ("levels", "Levels", "LEVEL"),
             ("levelmark", "Level mark", "LEVELMARK"), ("cross", "X line", "XLINE"),
             ("tiles", "Slab", "SLAB"), ("cross", "Floor opening", "FLOOROPENING"), ("cross", "Shaft", "SHAFT"), ("cross", "Duct", "DUCT"),
             ("floorplan", "Roof", "ROOF"), ("wall", "Parapet", "PARAPET"), ("stair", "Ramp", "RAMP"), ("beam", "Railing", "RAILING"),
             ("tiles", "Counter", "COUNTER"), ("tiles", "Cabinets", "CABINET"), ("column", "Parking", "PARKING"),
             ("wall", "Compound", "COMPOUNDWALL"), ("door", "Gate", "GATE"), ("floorplan", "Plot line", "PLOTLINE"),
-            ("floorplan", "Built-up", "BUILTUP"), ("list", "Tag", "TAG"),
+            ("floorplan", "Built-up", "BUILTUP"), ("list", "Tag", "TAG"), ("floorplan", "Room", "ROOM"), ("tiles", "Finish", "FINISH"),
             ("levels", "Section", "SECTION"), ("levels", "Elevation", "ELEVATION")
         };
         var stack = new StackPanel { Spacing = 4, Padding = new(4) };
@@ -84,6 +84,8 @@ internal sealed partial class LeftPane : UserControl
                 .Select(h => (h.Second.Icon, h.Second.Text, (Action)(() => command(["HATCH", h.First]))))), false)),
             new("building", "Building", Pane.Section("building", "Building",
                 Pane.Tools(elements.Select(e => (e.Icon, e.Text, (Action)(() => command([e.Command]))))), false)),
+            new("door", "Doors", Pane.Section("door", "Doors", doors, false)),
+            new("window", "Windows", Pane.Section("window", "Windows", windows, false)),
             new("annotation", "Annotation", Pane.Section("annotation", "Annotation", Symbols(command), false)),
             new("tiles", "Project types", Pane.Section("tiles", "Project types", types, false))
         ];
@@ -94,27 +96,65 @@ internal sealed partial class LeftPane : UserControl
 
     private readonly Action<string[]> command;
     private readonly StackPanel types = new() { Spacing = 4 };
+    private readonly StackPanel doors = new(), windows = new();
     private string listed = "";
+    private bool? system;
+
+    // A size as the command line takes it: in the units the project types in.
+    private static string Typed(Drawing drawing, double millimetres) =>
+        (millimetres * 0.001 / drawing.MetresPerUnit / drawing.Typed).ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
+
+    // Doors and windows by kind, each opening the widths it is made in. A size chosen is drawn into a wall and becomes
+    // one of the project's types.
+    private void ListComponents()
+    {
+        var imperial = session.Drawing.Imperial;
+        if (system == imperial) return;
+        system = imperial;
+        foreach (var (group, list) in new[] { (Standards.Door, doors), (Standards.Window, windows) })
+        {
+            var pictures = RightPane.Pictures(Components.Kinds.Where(k => k.Group == group).Select(k => ($"{group}:{k.Kind}", k.Kind)),
+                (name, side) => Components.Preview(name.Split(':')[0], name.Split(':')[1], side));
+            pictures.ItemClick += (_, args) =>
+            {
+                var item = (StackPanel)args.ClickedItem;
+                var kind = ((string)item.Tag).Split(':')[1];
+                var sizes = new MenuFlyout();
+                foreach (var width in Components.Widths(group, kind, imperial))
+                {
+                    var size = new MenuFlyoutItem { Text = Standards.Show(session.Drawing, width) };
+                    size.Click += (_, _) => command([group.ToUpperInvariant(), "Size", kind, Typed(session.Drawing, width)]);
+                    sizes.Items.Add(size);
+                }
+                sizes.ShowAt(item);
+            };
+            list.Children.Clear();
+            list.Children.Add(pictures);
+        }
+    }
 
     // The sizes the project is built to; choosing one starts drawing it.
     private void ListTypes()
     {
         var drawing = session.Drawing;
-        var rows = WallTypes.All(drawing).Select(t => (Icon: "wall", Text: $"{t.Code}  {t.Material} {t.Core + 2 * t.Finish:0}", Words: new[] { "WALL", "Style", t.Code }))
-            .Concat(Standards.Groups.SelectMany(group => Standards.All(drawing, group).Select(t =>
-                (Icon: group, Text: $"{t.Code}  {t.Width:0} × {t.Height:0} {t.Kind}".TrimEnd(), Words: new[] { group.ToUpperInvariant(), t.Code }))))
+        var rows = Standards.Groups.SelectMany(group => Standards.All(drawing, group).Select(t =>
+                (Icon: group, Text: $"{t.Code}  {Standards.Show(drawing, t.Width)} × {Standards.Show(drawing, t.Height)} {t.Kind}".TrimEnd(),
+                    Words: new[] { group.ToUpperInvariant(), t.Code }, Tip: Standards.Basis(group, t.Width, t.Height))))
+            .Concat(Standards.Slabs(drawing.Imperial).Select(t =>
+                (Icon: "tiles", Text: $"Slab  {Standards.Show(drawing, t)}", Words: new[] { "SLAB", "Thickness", Typed(drawing, t) }, Tip: Standards.Basis("slab", t))))
             .ToList();
         var now = string.Join('|', rows.Select(r => r.Text));
         if (now == listed) return;
         listed = now;
         types.Children.Clear();
         types.Children.Add(Pane.Tool("list", "Edit standards…", () => command(["STANDARDS"])));
-        foreach (var (icon, text, words) in rows) types.Children.Add(Pane.Tool(icon, text, () => command(words)));
+        foreach (var (icon, text, words, tip) in rows) types.Children.Add(Pane.Tool(icon, text, () => command(words), tip));
     }
 
     public void Refresh()
     {
         ListTypes();
+        ListComponents();
         var (title, items) = Properties.Of(session.Drawing, session.Selection);
         // Controls are kept while the same things are selected, so that the one in use keeps the focus.
         var state = $"{title}|{string.Join(',', session.Selection)}|" +
@@ -221,6 +261,7 @@ internal sealed partial class RightPane : UserControl
     private readonly Session session;
     private readonly List<Action> offer = [];
     private string tab = "";
+    private bool imperial;
 
     public IReadOnlyList<PaneSection> Sections => sections;
 
@@ -231,14 +272,13 @@ internal sealed partial class RightPane : UserControl
         layers = new(session, command);
         var stack = new StackPanel { Spacing = 4, Padding = new(4) };
         sections.Add(new("layers", "Layers", Pane.Section("layers", "Layers", layers, true)));
-        // Vehicles sit with the furniture.
+        // Vehicles sit with the furniture. Doors and windows are components, in the left pane; only their elevations are blocks.
         foreach (var (icon, title, groups) in new (string, string, string[])[]
         {
-            ("door", "Doors", ["DOOR"]), ("window", "Windows", ["WIND"]),
             ("electrical", "Electrical", ["ELEC"]), ("plumbing", "Plumbing", ["PLMB"]),
             ("furniture", "Furniture and vehicles", ["FURN", "VEHC"]), ("landscape", "Landscape", ["TREE", "PALM", "SHRB", "PERN", "LAND"]),
             ("air", "Air conditioning", ["HVAC"]), ("interior", "Interior", ["INTR"]),
-            ("people", "People", ["PEOP"]), ("elevation", "Elevation blocks", ["ELVN"])
+            ("people", "People", ["PEOP"]), ("elevation", "Elevation blocks", ["ELVN", "WIND"])
         })
         {
             var list = new StackPanel();
@@ -250,7 +290,7 @@ internal sealed partial class RightPane : UserControl
                 foreach (var group in groups.Where(g => Disciplines.Offers(session.Drawing.Tab, g)))
                 {
                     if (groups.Length > 1) list.Children.Add(new TextBlock { Text = Library.Groups[group].Title, Margin = new(0, 4, 0, 4), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-                    list.Children.Add(Symbols(Library.Names.Where(n => Library.Group(n) == group), command));
+                    list.Children.Add(Symbols(Library.Names.Where(n => Library.Group(n) == group && !Components.Replaces(n)), session.Drawing.Imperial, command));
                 }
             }
             section.RegisterPropertyChangedCallback(Expander.IsExpandedProperty, (_, _) => Fill());
@@ -271,9 +311,9 @@ internal sealed partial class RightPane : UserControl
 
     public void Refresh()
     {
-        if (tab != session.Drawing.Tab)
+        if (tab != session.Drawing.Tab || imperial != session.Drawing.Imperial)
         {
-            tab = session.Drawing.Tab;
+            (tab, imperial) = (session.Drawing.Tab, session.Drawing.Imperial);
             foreach (var show in offer) show();
         }
         layers.Refresh();
@@ -285,7 +325,7 @@ internal sealed partial class RightPane : UserControl
     /// Pictures, three across. A kind with several symbols is one picture, which opens them to choose from; a symbol
     /// is placed by a press.
     /// </summary>
-    private static GridView Symbols(IEnumerable<string> names, Action<string[]> command)
+    private static GridView Symbols(IEnumerable<string> names, bool imperial, Action<string[]> command)
     {
         var grid = Pictures(names.GroupBy(Library.Family).Select(kind => (kind.First(),
             Spaced().Replace(kind.Key[(kind.Key.IndexOf('-') + 1)..], " ") + (kind.Count() > 1 ? $" ({kind.Count()})" : ""))));
@@ -295,7 +335,7 @@ internal sealed partial class RightPane : UserControl
             var name = (string)item.Tag;
             var members = Library.Members(Library.Family(name)).ToList();
             if (members.Count < 2) { command(["LIBRARY", name]); return; }
-            var choice = Pictures(members.Select(m => (m, Library.State(m))));
+            var choice = Pictures(members.Select(m => (m, Library.Label(m, imperial))));
             choice.MaxHeight = 360;
             choice.Width = 248;
             var flyout = new Flyout { Content = choice, Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Left };

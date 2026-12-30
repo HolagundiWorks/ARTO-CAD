@@ -101,7 +101,9 @@ public static partial class Commands
         var move = Xf.Move((to.Entered ? default : to.Point) - from.Point);
 
         var parts = ids.Select(s.Drawing.Find).OfType<Entity>().Where(e => e.Key != Materials.Mark).ToList();
-        static string Source(Entity e) => e.Source.Length > 0 ? e.Source : e.Layer;
+        // What has already been put on a standard layer stays there.
+        static string Source(Entity e) => e.Layer != "0" && !Disciplines.Sketch(e.Layer) && LayerMap.IsStandard(e.Layer) ? e.Layer
+            : e.Source.Length > 0 ? e.Source : e.Layer;
         var targets = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         foreach (var group in parts.GroupBy(Source, StringComparer.OrdinalIgnoreCase))
         {
@@ -130,7 +132,7 @@ public static partial class Commands
         {
             var target = targets[Source(part)];
             if (target is null) { kept++; continue; }
-            s.Drawing.Replace(part.Apply(move) with { Id = part.Id, Layer = Take(target), Level = floor, Source = Source(part) });
+            s.Drawing.Replace(part.Apply(move) with { Id = part.Id, Layer = Take(target), Level = floor, Source = part.Source.Length > 0 ? part.Source : part.Layer });
             placed++;
         }
         // What the placed blocks are made of goes to the standard layers its names point to.

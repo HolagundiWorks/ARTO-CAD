@@ -118,6 +118,12 @@ public static class Takeoff
         return (rows, left);
     }
 
+    /// <summary>What is counted from the drawing by itself: walls less their openings, doors, windows, fixtures and floors.</summary>
+    public static IReadOnlyList<SheetRow> Counted(Drawing drawing) => Standing(drawing, "").ToList();
+
+    public static string Line(SheetRow row) =>
+        $"{row.Mark}: {row.Quantity.ToString(row.Unit == "nr" ? "0" : "0.00", CultureInfo.InvariantCulture)} {row.Unit}";
+
     private static IEnumerable<SheetRow> Standing(Drawing drawing, string drawingName)
     {
         // Sections and elevations show the floors again, so nothing is counted there.
@@ -197,10 +203,24 @@ public static class Takeoff
             yield return Row($"Plaster, {name} ({Standards.Show(drawing, drawing.Imperial ? imperial : metric)} thick)", "m2",
                 (decimal)Math.Round(area, 4), path, string.Join(", ", layers.Order()), "Length x height - openings, each face");
         }
+        foreach (var (mark, stair, _, count) in StructureSchedules.Stairs(drawing))
+        {
+            var where = Design.In(drawing).Where(p => p.Design is StairDesign && p.Mark == mark).SelectMany(p => Geo.Flatten(p.Anchor.Curves(drawing))).ToList();
+            yield return Row($"Stair {mark} concrete", "m3", (decimal)Math.Round(stair.Concrete * count, 4), where, "A-STRS", "Waist + steps + landing");
+            yield return Row($"Stair {mark} shuttering", "m2", (decimal)Math.Round(stair.Shuttering * count, 4), where, "A-STRS", "Soffit + risers + edges");
+        }
         foreach (var room in entities.OfType<RoomEntity>())
         {
             var area = (decimal)Math.Round(room.Area * metres * metres, 4);
             if (area > 0) yield return Row($"Floor area {room.Label} {room.Name}", "m2", area, room.Outline, room.Layer, "Area");
+        }
+        foreach (var group in Finishes.Rows(drawing).GroupBy(f => (Name: f.Finish.ToUpperInvariant(), f.Surface)))
+        {
+            var quantity = (decimal)Math.Round(group.Sum(f => f.Quantity), 4);
+            if (quantity > 0)
+                yield return Row($"Finish {group.First().Finish}, {group.Key.Surface.ToLowerInvariant()}", group.First().Unit, quantity,
+                    group.SelectMany(f => f.Points), string.Join(", ", group.Select(f => f.Layer).Distinct().Order()),
+                    string.Join("; ", group.Select(f => f.Basis).Distinct()));
         }
     }
 
@@ -228,7 +248,7 @@ public static class Takeoff
     }
 
     /// <summary>An opening's height in millimetres: its own, its type's, else from the floor or the sill up to the lintel.</summary>
-    private static double OpeningHeight(Drawing drawing, InsertEntity opening)
+    internal static double OpeningHeight(Drawing drawing, InsertEntity opening)
     {
         if (opening.Height > 0) return opening.Height;
         var window = opening.Block.StartsWith("WINDOW", StringComparison.Ordinal);
@@ -252,7 +272,10 @@ public static partial class Commands
         if (choice == "List")
         {
             var rows = Takeoff.Rows(s.Drawing);
-            if (rows.Count == 0) s.Say("No takeoff yet. Use TAKEOFF Length, Area or Count.");
+            var counted = Takeoff.Counted(s.Drawing);
+            if (counted.Count > 0) s.Say("Counted from the drawing:");
+            foreach (var row in counted) s.Say("  " + Takeoff.Line(row));
+            if (rows.Count == 0 && counted.Count == 0) s.Say("No takeoff yet. Use TAKEOFF Length, Area or Count.");
             foreach (var row in rows) s.Say($"{row.Item}: {row.Quantity:0.00} {row.Unit}  ({row.Objects} objects; {row.Inputs})");
             s.Request("HISTORY", "show");
             yield break;

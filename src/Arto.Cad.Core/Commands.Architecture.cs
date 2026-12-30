@@ -160,13 +160,28 @@ public static partial class Commands
                 : (door ? s.DoorWidth : s.WindowWidth) is var kept and > 0 ? kept : (door ? 900 : 1200) * mm;
             var what = type is null ? "" : $"{type.Code} {type.Kind}, ";
             var pick = new Prompt(Ask.Point, $"Pick the middle of the {word} on a wall ({what}width {s.Drawing.Format(width)})",
-                [.. Standards.All(s.Drawing, group).Select(t => t.Code), "Width"])
+                [.. Standards.All(s.Drawing, group).Select(t => t.Code), "Width", "Size"])
             {
                 Preview = p => Walls.Find(s.Drawing, p) is { } at
                     ? [new LineEntity(at.Middle - at.Along * (width / 2), at.Middle + at.Along * (width / 2))] : []
             };
             yield return pick;
             if (pick.Entered) yield break;
+            if (pick.Keyword == "Size")
+            {
+                var kinds = Components.Kinds.Where(k => k.Group == group).Select(k => k.Kind).ToArray();
+                var kind = new Prompt(Ask.Word, $"Kind of {word}", kinds);
+                yield return kind;
+                if (kind.Entered) continue;
+                var widths = Components.Widths(group, kind.Keyword, s.Drawing.Imperial);
+                var size = new Prompt(Ask.Distance, $"Width, usually {string.Join(", ", widths.Select(w => Standards.Show(s.Drawing, w)))}");
+                yield return size;
+                if (size.Entered || size.Value <= 0) continue;
+                var code = Components.Type(s.Drawing, group, kind.Keyword, Millimetres(s, size.Value)).Code;
+                if (door) s.DoorType = code;
+                else s.WindowType = code;
+                continue;
+            }
             if (pick.Keyword is not ("" or "Width"))
             {
                 if (door) s.DoorType = pick.Keyword;
@@ -226,47 +241,5 @@ public static partial class Commands
                 return new LineEntity(hinge, hinge + place.Along.Left * (y * width));
             }
         }
-    }
-}
-
-public static partial class Commands
-{
-    private static IEnumerable<Prompt> Stairs(Session s)
-    {
-        var drawing = s.Drawing;
-        var mm = 0.001 / drawing.MetresPerUnit;
-        // Up to the next level, when there is one above.
-        var here = drawing.Levels.FirstOrDefault(l => l.Name.Equals(drawing.CurrentLevel, StringComparison.OrdinalIgnoreCase));
-        var above = here is null ? null : drawing.Levels.Where(l => l.Elevation > here.Elevation).MinBy(l => l.Elevation);
-        var rise = above is null ? 3000 * mm : above.Elevation - here!.Elevation;
-        var (width, dogleg) = (s.StairWidth > 0 ? s.StairWidth : 1000 * mm, s.Dogleg);
-        Prompt start;
-        while (true)
-        {
-            start = new Prompt(Ask.Point,
-                $"Specify the right-hand corner of the first step (rise {drawing.Format(rise)}, width {drawing.Format(width)}, {(dogleg ? "dog-leg" : "straight")})",
-                "Rise", "Width", "Straight", "Dogleg");
-            yield return start;
-            if (start.Entered) yield break;
-            if (start.Keyword.Length == 0) break;
-            if (start.Keyword is "Straight" or "Dogleg") { s.Dogleg = dogleg = start.Keyword == "Dogleg"; continue; }
-            var enter = new Prompt(Ask.Distance, start.Keyword == "Rise" ? "Specify floor-to-floor height" : "Specify flight width");
-            yield return enter;
-            if (enter.Entered || enter.Value <= 0) continue;
-            if (start.Keyword == "Rise") rise = enter.Value;
-            else s.StairWidth = width = enter.Value;
-        }
-        if (rise > 12000 * mm) throw new InvalidOperationException("A stair climbs one floor: the rise is more than 12 m.");
-        var stair = Stair.For(rise, width, dogleg, 175 * mm, 250 * mm);
-        var layer = EnsureLayer(s, "A-STRS", 2);
-        var towards = new Prompt(Ask.Point, "Specify the direction of climbing")
-        {
-            From = start.Point,
-            Preview = p => p.DistanceTo(start.Point) > Geo.Eps ? stair.Plan(start.Point, (p - start.Point).Angle, 125 * mm, layer) : []
-        };
-        yield return towards;
-        if (towards.Entered) yield break;
-        foreach (var part in stair.Plan(start.Point, (towards.Point - start.Point).Angle, 125 * mm, layer).ToList()) drawing.Add(part);
-        s.Say($"{stair.Risers} risers of {stair.Riser / mm:0} mm, treads of {stair.Going / mm:0} mm, {(dogleg ? "two flights" : "one flight")}.");
     }
 }

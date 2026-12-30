@@ -3,13 +3,14 @@
 ## Have now
 
 Draw and change commands, layers and layer panel, blocks, linear, aligned, radius, diameter and angle dimensions, hatching by pick or object, room
-tags, layer line types and lineweights, multi-line text, leaders, ellipses, takeoff with CSV export, DXF read and write, DWG open and import, PDF plot, autosave with `RECOVER`, MCP server and
+tags, layer line types and lineweights, multi-line text, leaders, ellipses, takeoff with CSV export, DXF read and write, DWG open and import, import of PDF line drawings, finding walls, doors and windows in a plain plan, PDF plot, autosave with `RECOVER`, MCP server and
 command-line agent.
 
 ## Not yet checked
 
-Typing and mouse drawing by a person, the file dialogs, drawings made in AutoCAD, an agent run with Claude Code,
-accessibility, display scaling.
+Typing and mouse drawing by a person, the file dialogs, drawings made in AutoCAD, an agent run with Claude Code, Codex or Gemini signed in, attaching files in the window,
+accessibility, display scaling. `FINDWALLS`, `WALLWAND` and PDF import on plans from real projects: they have been tested
+only on plans made for the tests. The size form of `STAIR`, the Tools menu, and the Excel and permit files saved from the window.
 
 ## From MynaCAD, in order
 
@@ -30,4 +31,4 @@ The order is a proposal. The MynaCAD source is kept outside this repository; its
 ## Left out
 
 MynaHub and MynaOps links, `.osp` project files, the local language model, the Pomodoro timer, and the macOS, Linux and
-web builds. PDF underlay and import are left out because ARTO does not take quantities from PDF drawings.
+web builds. PDF underlay is left out.

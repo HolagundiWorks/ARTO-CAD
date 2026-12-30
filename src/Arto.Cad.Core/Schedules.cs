@@ -7,7 +7,8 @@ public sealed record Schedule(string Title, IReadOnlyList<string> Columns, IRead
 
 public static class Schedules
 {
-    public static readonly string[] Names = ["Openings", "Finishes", "Furniture", "Cabinets", "Walls", "Specifications", "Areas"];
+    public static readonly string[] Names = ["Openings", "Finishes", "FinishQuantities", "Furniture", "Cabinets", "Walls", "Specifications", "Areas",
+        "Columns", "Structure", "Stairs", "Bars", "Levels", "Layers", "Boards", "Points", "Load", "Circuits", "Cables", "Switches"];
 
     private static string Number(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
 
@@ -15,12 +16,20 @@ public static class Schedules
     {
         "Openings" => Openings(drawing),
         "Finishes" => Finishes(drawing),
+        "FinishQuantities" => FinishQuantities(drawing),
         "Furniture" => Furniture(drawing),
         "Cabinets" => Cabinets(drawing),
         "Walls" => Walls(drawing),
         "Specifications" => new("Specifications", ["Code", "Description", "Material", "Finish", "Make"],
             Specifications.All(drawing).Select(s => (IReadOnlyList<string>)[s.Code, s.Description, s.Material, s.Finish, s.Make]).ToList()),
         "Areas" => Areas(drawing),
+        "Columns" => StructureSchedules.ColumnTable(drawing),
+        "Structure" => StructureSchedules.Summary(drawing),
+        "Stairs" => StructureSchedules.StairTable(drawing),
+        "Bars" => StructureSchedules.Bars(drawing),
+        "Levels" => StructureSchedules.LevelTable(drawing),
+        "Layers" => StructureSchedules.LayerTable(drawing),
+        "Boards" or "Points" or "Load" or "Circuits" or "Cables" or "Switches" => Electrical.Schedule(drawing, name),
         _ => throw new InvalidOperationException($"Schedules are {string.Join(", ", Names)}.")
     };
 
@@ -57,6 +66,20 @@ public static class Schedules
         ["Room", "Name", "Area m²", "Floor", "Wall", "Ceiling", "Ceiling height"],
         drawing.Entities.OfType<RoomEntity>().OrderBy(r => r.Label, StringComparer.Ordinal).Select(r => (IReadOnlyList<string>)
             [r.Label, r.Name, Number(SquareMetres(drawing, r.Area)), r.FloorFinish, r.WallFinish, r.CeilingFinish, drawing.Format(r.CeilingHeight)]).ToList());
+
+    // Each surface with its finish, then the total of the finish when it is on more than one.
+    private static Schedule FinishQuantities(Drawing drawing)
+    {
+        var rows = new List<IReadOnlyList<string>>();
+        static string Two(double value) => value.ToString("0.00", CultureInfo.InvariantCulture);
+        static string Written(string unit) => unit == "m2" ? "m²" : unit;
+        foreach (var group in Arto.Cad.Finishes.Rows(drawing).GroupBy(r => (Name: r.Finish.ToUpperInvariant(), r.Unit)))
+        {
+            rows.AddRange(group.Select(r => (IReadOnlyList<string>)[r.Finish, r.Surface, r.Where, Two(r.Quantity), Written(r.Unit)]));
+            if (group.Count() > 1) rows.Add(["Total " + group.First().Finish, "", "", Two(group.Sum(r => r.Quantity)), Written(group.Key.Unit)]);
+        }
+        return new("Schedule of finish quantities", ["Finish", "Surface", "Where", "Quantity", "Unit"], rows);
+    }
 
     // Placed symbols other than openings and drawing annotations.
     private static Schedule Furniture(Drawing drawing) => new("Schedule of furniture and fixtures", ["Item", "Layer", "Nos", "Specification"],
@@ -96,6 +119,13 @@ public static class Schedules
         Row("Total carpet area m²", Number(rooms.Sum(r => SquareMetres(drawing, r.Area))));
         var total = built.Sum(b => SquareMetres(drawing, b.Area));
         Row("Total built-up area m²", built.Count > 0 ? Number(total) : "Draw it with BUILTUP");
+        // What the bye-laws leave out of the floor space index, drawn with BUILTUP Exempt inside the built-up outline.
+        var exempt = elements.Where(e => e.Element == ElementEntity.Exempt).Sum(e => SquareMetres(drawing, e.Area));
+        if (exempt > 0)
+        {
+            Row("Exempt from FSI m²", Number(exempt));
+            Row("Area counted in FSI m²", Number(Math.Max(0, total - exempt)));
+        }
         var plot = elements.FirstOrDefault(e => e.Element == ElementEntity.Plot);
         if (plot is null)
         {
@@ -109,7 +139,7 @@ public static class Schedules
         if (site > 0 && ground.Count > 0)
         {
             Row("Ground coverage %", Number(ground.Sum(b => SquareMetres(drawing, b.Area)) / site * 100));
-            Row("FSI", Number(total / site));
+            Row("FSI", Number(Math.Max(0, total - exempt) / site));
             var north = North.Angle(drawing);
             var middle = new Pt(plot.Points.Average(p => p.X), plot.Points.Average(p => p.Y));
             for (var i = 0; i < plot.Points.Count; i++)
@@ -127,14 +157,15 @@ public static class Schedules
     }
 
     /// <summary>The table as ruled writing with its top left corner at a point, in one group.</summary>
-    public static IEnumerable<Entity> Table(Drawing drawing, Schedule schedule, Pt at, string layer)
+    /// <param name="name">The schedule it is, so that it can be brought up to date; empty for a table that only stands.</param>
+    public static IEnumerable<Entity> Table(Drawing drawing, Schedule schedule, Pt at, string layer, string name = "")
     {
         var h = drawing.TextHeight;
-        var widths = schedule.Columns.Select((c, i) => (schedule.Rows.Select(r => r[i].Length).Append(c.Length).Max() + 2) * h * 0.7).ToArray();
+        var widths = schedule.Columns.Select((c, i) => (schedule.Rows.Select(r => r[i].Length).Append(c.Length).Max() + 2) * h * 0.75).ToArray();
         var (total, step) = (widths.Sum(), h * 2);
         var rows = schedule.Rows.Prepend(schedule.Columns).ToList();
         var group = drawing.FreeGroup();
-        var made = new List<Entity> { new TextEntity(at + new Pt(0, h * 0.8), h * 1.2, 0, schedule.Title) };
+        var made = new List<Entity> { new TextEntity(at + new Pt(0, h * 0.8), h * 1.2, 0, schedule.Title) { TypeCode = name.Length > 0 ? TableMark + name : "" } };
         for (var r = 0; r <= rows.Count; r++) made.Add(new LineEntity(at - new Pt(0, step * r), at + new Pt(total, -step * r)));
         for (var (c, x) = (0, 0.0); c <= widths.Length; x += c < widths.Length ? widths[c] : 0, c++)
             made.Add(new LineEntity(at + new Pt(x, 0), at + new Pt(x, -step * rows.Count)));
@@ -142,5 +173,31 @@ public static class Schedules
             for (var (c, x) = (0, 0.0); c < widths.Length; x += widths[c], c++)
                 if (rows[r][c].Length > 0) made.Add(new TextEntity(at + new Pt(x + h * 0.6, -step * r - h * 1.5), h, 0, rows[r][c]));
         return made.Select(e => e with { Layer = layer, Group = group });
+    }
+
+    private const string TableMark = "@TABLE|";
+
+    /// <summary>Counts every table placed on the drawing again, each where it stands. Returns how many changed.</summary>
+    public static int Refresh(Drawing drawing)
+    {
+        var changed = 0;
+        foreach (var title in drawing.Entities.OfType<TextEntity>().Where(t => t.TypeCode.StartsWith(TableMark, StringComparison.Ordinal)).ToList())
+        {
+            var name = title.TypeCode[TableMark.Length..];
+            if (!Names.Contains(name)) continue;
+            var was = drawing.Entities.Where(e => e.Id == title.Id || title.Group.Length > 0 && e.Group == title.Group && e.Level == title.Level).ToList();
+            var height = title.Height / 1.2;
+            var made = Table(drawing, Of(drawing, name), default, title.Layer, name).ToList();
+            // Its own size of writing and its place are kept.
+            var fit = Xf.Scale(default, height / drawing.TextHeight);
+            var move = Xf.Move(title.At - new Pt(0, height * 0.8));
+            made = made.Select(e => e.Apply(fit).Apply(move)).ToList();
+            static string Words(IEnumerable<Entity> table) => string.Join('\n', table.OfType<TextEntity>().Select(t => t.Text).Order(StringComparer.Ordinal));
+            if (Words(was) == Words(made)) continue;
+            drawing.Remove(was.Select(e => e.Id).ToList());
+            foreach (var entity in made) drawing.Add(entity with { Level = title.Level });
+            changed++;
+        }
+        return changed;
     }
 }

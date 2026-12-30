@@ -19,8 +19,14 @@ public sealed partial class Mcp
         ["S-LINT"] = "lintels", ["S-FOOT"] = "footings", ["E-LITE"] = "lighting and switches", ["E-POWR"] = "power points",
         ["P-FIXT"] = "sanitary fittings", ["P-PIPE"] = "pipes and drains", ["M-HVAC"] = "air conditioning", ["L-SITE"] = "site and landscape",
         ["C-PROP"] = "property boundary", ["0"] = "block contents", ["S-SLAB"] = "slabs", ["A-HRAL"] = "railings",
-        ["A-CASE"] = "counters and cabinets", ["A-ANNO-TAG"] = "tags", ["A-ANNO-SCHD"] = "schedule tables"
+        ["A-CASE"] = "counters and cabinets", ["A-ANNO-TAG"] = "tags", ["A-ANNO-SCHD"] = "schedule tables",
+        ["A-WALL-FNSH"] = "wall finish lines", ["A-FLOR-OPNG"] = "openings in slabs", ["A-RAMP"] = "ramps", ["A-PRKG"] = "parking bays",
+        ["S-REBR"] = "reinforcement", ["E-ANNO-IDEN"] = "electrical numbers", ["M-DUCT"] = "ducts",
+        ["A-SITE-PROP"] = "plot outline", ["A-SITE-GATE"] = "gates", ["A-AREA-BLTP"] = "built-up outline"
     };
+
+    /// <summary>What a standard layer is for, or nothing.</summary>
+    public static string UseOf(string layer) => LayerUse.GetValueOrDefault(layer, "");
 
     private static string LayerGuide() =>
         "The drawing has one set of layers, and tabs that show a discipline's part of it:\n" +

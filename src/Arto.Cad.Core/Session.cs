@@ -17,6 +17,8 @@ public sealed class Prompt(Ask kind, string message, params string[] keywords)
     public bool Rest { get; init; }
     /// <summary>Typed coordinates are sizes from <see cref="From"/>, not places.</summary>
     public bool Offsets { get; init; }
+    /// <summary>Answers to choose from in the window's list, each with the words to show; another may still be typed.</summary>
+    public IReadOnlyList<(string Value, string Text)> Offers { get; init; } = [];
     /// <summary>What the drawing would gain if the cursor's point were accepted.</summary>
     public Func<Pt, IEnumerable<Entity>>? Preview { get; init; }
 
@@ -52,6 +54,8 @@ public sealed partial class Session
     private List<int> previous = [];
     public Prompt? Current => running?.Current;
     public bool Busy => running is not null;
+    /// <summary>The name of the command under way, or nothing.</summary>
+    public string Active => running is null ? "" : last;
     public List<string> Log { get; } = [];
     /// <summary>The cursor's place, for direct distance entry.</summary>
     public Pt Cursor { get; set; }
@@ -67,8 +71,6 @@ public sealed partial class Session
     public double WindowWidth { get; set; }
     public Pt ColumnSize { get; set; }
     public double BeamWidth { get; set; }
-    public double StairWidth { get; set; }
-    public bool Dogleg { get; set; }
     public IReadOnlyList<string> Snaps { get; set; } = SnapModes.Usual;
     public event Action? Updated;
     /// <summary>File and view commands the window carries out: NEW, OPEN, SAVE, SAVEAS, EXPORT, ZOOM, AGENT, HISTORY.</summary>
@@ -77,6 +79,13 @@ public sealed partial class Session
     public string PromptText => Current is { } p
         ? p.Keywords.Length > 0 ? $"{p.Message} [{string.Join('/', p.Keywords)}]:" : $"{p.Message}:"
         : "Command:";
+
+    /// <summary>Lights up some objects while a command asks about them.</summary>
+    internal void Show(IEnumerable<int> ids)
+    {
+        Selection.Clear();
+        Selection.AddRange(ids);
+    }
 
     public void Say(string line)
     {
@@ -120,6 +129,11 @@ public sealed partial class Session
         if (command is null)
         {
             Fail($"Unknown command \"{name}\". Type HELP for the list.");
+            return;
+        }
+        if (command.ScriptOnly && !scripting)
+        {
+            Fail($"{command.Name} is not a drawing tool any more. Draw the two faces with LINE or PLINE, then WALLWAND (WW) makes them a wall.");
             return;
         }
         last = command.Name;

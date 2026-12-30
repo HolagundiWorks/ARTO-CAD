@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+- What the ARTO CAD Kit did in AutoCAD is now in ARTO Draft, in the new Tools menu and as commands:
+  - STAIR asks for the sizes in a form with a picture, then draws the plan and the section: straight, dog-leg, L- and U-shaped,
+    with landings or winders. LIFT, ESCALATOR and BALUSTRADE work the same way, and STAIREDIT changes any of them later.
+  - AUTONUMBER numbers objects in order, and NUMBERCOPY makes copies whose numbers go up.
+  - GRID Columns draws the grid through the columns you select. GRID Add and Remove change one line. COLUMN Round is new.
+  - New drawings have the standard layers of every discipline. LAYERSET restores them, LAYERSTATE keeps settings by name, and
+    PERMIT saves a copy on building permit layers.
+  - ELECTRICAL numbers points and checks their wiring, with schedules of boards, points, load, circuits, cables and switches.
+  - SCHEDULE has columns, structure, stairs, bars, levels and layers too. It brings placed tables up to date and exports to
+    Excel and CSV.
+  - AUTODIM dimensions rooms, walls, grid and columns. LINEWALLS, OPENINGEDIT, TEXTALIGN, TEXTSPREAD, TEXTFIT, AREATABLE and
+    LINEGRID are new. BUILTUP Exempt is left out of the FSI.
+- Text files and images can be given to the AI: the paperclip beside the command line, `ATTACH`, Ctrl+V or a drop on the
+  drawing. `DETACH` removes them.
+- `AGENT` chooses the AI of the command bar, Claude, Codex (ChatGPT) or Gemini, and gives the setup text to connect other
+  AI apps to the open drawing.
+- FINDWALLS finds the walls, doors and windows of a plain plan by rules, and makes components of them or only sorts them
+  onto their layers. WALLWAND does it for the walls joined to one picked line.
+- IMPORT reads PDF line drawings, asks for the units or plot scale, and has you match the file's layers to the standard
+  ones. CALIBRATE sets the size from a length you know.
+- The tool that draws walls is gone: draw lines, then press Run in the bottom bar (RUN) to make walls, doors and windows
+  of them. The quantities are shown at once, and TAKEOFF List now shows what is counted from the drawing. WALL still works in scripts and for the AI agent.
+- Doors and windows are components in the left pane and no longer blocks. Pocket and garage doors are new kinds.
+- More column and beam sizes, and slab thicknesses, in metric and trade inch sizes, saying which meet IS 13920 and IS 456.
+  Blocks are named and drawn in the project's own system: 12" in one is 300 mm in the other.
 - Fixed: a drawing with many dense hatches could be saved and then not opened. Far larger drawings now open, and one too
   large to open again is not saved over the file.
 - Fixed: a second dialog opened over another closed the app.

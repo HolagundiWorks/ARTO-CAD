@@ -16,7 +16,7 @@ public static class Standards
 {
     public const string Door = "door", Window = "window", Column = "column", Beam = "beam";
     public static readonly string[] Groups = [Door, Window, Column, Beam];
-    public static readonly string[] DoorKinds = ["Swing", "Double", "Sliding", "Folding"];
+    public static readonly string[] DoorKinds = ["Swing", "Double", "Sliding", "Folding", "Pocket", "Garage"];
     public static readonly string[] WindowKinds = ["Fixed", "Sliding", "Casement", "Ventilator"];
     /// <summary>Heights and depths the project keeps, with their usual values.</summary>
     public static readonly (string Key, string Label, double Usual)[] Levels =
@@ -26,9 +26,39 @@ public static class Standards
     {
         [Door] = [new("D1", "Swing", 900, 2100), new("D2", "Swing", 750, 2100), new("D3", "Double", 1500, 2100), new("D4", "Sliding", 1800, 2100)],
         [Window] = [new("W1", "Sliding", 1200, 1200, 900), new("W2", "Casement", 900, 1200, 900), new("V1", "Ventilator", 600, 450, 2100)],
-        [Column] = [new("C1", "", 230, 230), new("C2", "", 230, 300), new("C3", "", 230, 450)],
-        [Beam] = [new("B1", "", 230, 450), new("B2", "", 230, 300)]
+        [Column] =
+        [
+            new("C1", "", 230, 230), new("C2", "", 230, 300), new("C3", "", 230, 450), new("C4", "", 300, 300), new("C5", "", 300, 450),
+            new("C6", "", 300, 600), new("C7", "", 450, 450), new("C8", "", 450, 600), new("C9", "", 600, 600)
+        ],
+        [Beam] =
+        [
+            new("B1", "", 230, 450), new("B2", "", 230, 300), new("B3", "", 230, 380), new("B4", "", 230, 600), new("B5", "", 300, 450),
+            new("B6", "", 300, 600), new("B7", "", 300, 750)
+        ]
     };
+
+    /// <summary>The slab thicknesses offered, in millimetres: whole millimetres, or whole inches in an imperial project.</summary>
+    public static double[] Slabs(bool imperial) => imperial ? [4 * 25.4, 5 * 25.4, 6 * 25.4, 7 * 25.4, 8 * 25.4] : [100, 125, 150, 175, 200];
+
+    /// <summary>
+    /// What a column, beam or slab size rests on. The Indian Standards set least sizes; the sizes themselves are common
+    /// practice. Sizes are in millimetres, and a trade inch counts as 25 mm, so that 12" meets a least size of 300 mm.
+    /// </summary>
+    public static string Basis(string group, double width, double depth = 0)
+    {
+        var least = Math.Min(width, depth);
+        return group switch
+        {
+            Column when least >= 300 => "Meets the 300 mm least side of IS 13920:2016, 7.1.1. The size is common practice.",
+            Column => "Common practice. Under the 300 mm least side of IS 13920:2016, 7.1.1, for frames that resist earthquakes.",
+            Beam when width >= 200 && width >= 0.3 * depth => "Meets the 200 mm least width and 0.3 width to depth of IS 13920:2016, 6.1. The size is common practice.",
+            Beam => "Outside the 200 mm least width or 0.3 width to depth of IS 13920:2016, 6.1.",
+            "slab" => (width >= 170 ? "4 hours" : width >= 150 ? "3 hours" : width >= 125 ? "2 hours" : width >= 110 ? "1.5 hours" : width >= 95 ? "1 hour" : "less than 1 hour")
+                + " of fire resistance by thickness, IS 456:2000, figure 1. The size is common practice; the span decides it.",
+            _ => ""
+        };
+    }
 
     private static string Prefix(string group) => $"std.{group}.";
 
@@ -53,8 +83,16 @@ public static class Standards
     {
         [Door] = [Inches("D1", "Swing", 36, 84), Inches("D2", "Swing", 30, 84), Inches("D3", "Double", 60, 84), Inches("D4", "Sliding", 72, 84)],
         [Window] = [Inches("W1", "Sliding", 48, 48, 36), Inches("W2", "Casement", 36, 48, 36), Inches("V1", "Ventilator", 24, 18, 84)],
-        [Column] = [Inches("C1", "", 9, 9), Inches("C2", "", 9, 12), Inches("C3", "", 9, 18)],
-        [Beam] = [Inches("B1", "", 9, 18), Inches("B2", "", 9, 12)]
+        [Column] =
+        [
+            Inches("C1", "", 9, 9), Inches("C2", "", 9, 12), Inches("C3", "", 9, 18), Inches("C4", "", 12, 12), Inches("C5", "", 12, 18),
+            Inches("C6", "", 12, 24), Inches("C7", "", 18, 18), Inches("C8", "", 18, 24), Inches("C9", "", 24, 24)
+        ],
+        [Beam] =
+        [
+            Inches("B1", "", 9, 18), Inches("B2", "", 9, 12), Inches("B3", "", 9, 15), Inches("B4", "", 9, 24), Inches("B5", "", 12, 18),
+            Inches("B6", "", 12, 24), Inches("B7", "", 12, 30)
+        ]
     };
 
     public static ComponentType? Find(Drawing drawing, string group, string code) =>

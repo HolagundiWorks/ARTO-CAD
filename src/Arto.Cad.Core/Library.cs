@@ -70,6 +70,22 @@ public static class Library
         return System.Text.RegularExpressions.Regex.Replace(rest, "(?<=[a-z])(?=[A-Z0-9])", " ");
     }
 
+    /// <summary>Whether a symbol was drawn to inch sizes; the others are metric.</summary>
+    internal static bool InInches(string name) =>
+        Group(name) is "DOOR" or "WIND" || System.Text.RegularExpressions.Regex.IsMatch(name, @"\d(in|ft)$|(?-i:US(?![a-z]))");
+
+    /// <summary>What a symbol is called in the list, with any size in its name in the project's own units.</summary>
+    public static string Label(string name, bool imperial)
+    {
+        var state = State(name);
+        if (imperial || !InInches(name)) return state;
+        return System.Text.RegularExpressions.Regex.Replace(state, @"\s*(\d+)(?:x(\d+))?\s*(in|ft)$", m =>
+        {
+            string Size(System.Text.RegularExpressions.Group g) => (int.Parse(g.Value, System.Globalization.CultureInfo.InvariantCulture) * (m.Groups[3].Value == "ft" ? 300 : 25)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return $" {Size(m.Groups[1])}{(m.Groups[2].Success ? " × " + Size(m.Groups[2]) : "")}";
+        }).Trim();
+    }
+
     /// <summary>The name of the block a symbol is placed as.</summary>
     public static string BlockName(string name) =>
         Members(Family(name)).Count < 2 ? name : $"{Family(name)}~{DynamicBlocks.Clean(State(name))}";
@@ -121,7 +137,8 @@ public static class Library
         var parts = source.Entities.SelectMany(e => e is InsertEntity insert ? insert.Contents(source) : [e]).ToList();
         var points = parts.SelectMany(e => Geo.Flatten(e.Curves(source))).ToList();
         if (points.Count == 0) throw new InvalidOperationException($"The symbol {name} is empty.");
-        var factor = source.MetresPerUnit / drawing.MetresPerUnit;
+        // Drawn at the sizes of the project's own system: 12" for 300 mm, and 300 mm for 12".
+        var factor = source.MetresPerUnit / drawing.MetresPerUnit * (InInches(name) == drawing.Imperial ? 1 : drawing.Imperial ? 25.4 / 25 : 25 / 25.4);
         var middle = new Pt((points.Min(p => p.X) + points.Max(p => p.X)) / 2, (points.Min(p => p.Y) + points.Max(p => p.Y)) / 2);
         var scale = Xf.Scale(default, factor);
         // Everything goes on layer 0, so that it takes the layer of where it is placed.

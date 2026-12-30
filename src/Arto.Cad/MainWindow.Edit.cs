@@ -59,6 +59,7 @@ internal sealed partial class MainWindow
             case VirtualKey.C: EditCommand("COPYCLIP"); return true;
             case VirtualKey.X: EditCommand("CUTCLIP"); return true;
             case VirtualKey.V when clipHeld: EditCommand("PASTECLIP"); return true;
+            case VirtualKey.V when PasteAttachments(): return true;
             case VirtualKey.A when input.Text.Length == 0: session.SelectAll(); return true;
             default: return false;
         }
