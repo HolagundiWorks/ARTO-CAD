@@ -22,3 +22,5 @@ On 2026-12-27 ARTO Sheets moved to its own repository, [ARTO-Sheets](https://git
 drawing engine.
 
 On 2026-12-28 ARTO Sheets was dropped from the suite. Title blocks are designed and plots made in ARTO Draft.
+
+On 2026-12-29 it was put back: besides sheets of drawings it now places views of the ARTO Model, and `SHEETS` opens it.

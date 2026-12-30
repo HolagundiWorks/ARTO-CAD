@@ -11,7 +11,7 @@
 - Fixed: title block rows given a place no longer land on the rows already there.
 - Faster: drawings with hundreds of walls, doors and windows save several times quicker, and rooms are found sooner.
 - ZOOM Extents keeps the drawing clear of the command bar and its history.
-- ARTO Sheets is no longer part of the suite.
+- `SHEETS` opens ARTO Sheets on the folder of the saved drawing.
 - A project is kept as a file for each floor and discipline, the site and each section and elevation, named for it.
   DRAWING Split does the same to a single drawing.
 - PLOT asks for the area first and turns the paper to suit it, at the largest standard scale that fits.

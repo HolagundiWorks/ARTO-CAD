@@ -174,6 +174,7 @@ public static partial class Commands
         Window("SAVEAS", [], "save DXF under a new name"),
         Window("IMPORT", [], "bring a DWG or DXF into this drawing"),
         Window("RECOVER", [], "open unsaved work left by a crash"),
+        Window("SHEETS", [], "opens ARTO Sheets on this drawing's folder"),
         new("PLOT", ["PRINT"], "pick an area, or Enter for the whole drawing, to PDF [Paper/Block/Scale/Colour]", PlotCommand, true),
         Window("TITLEBLOCK", ["TB", "NAMEPLATE"], "design the title block used when plotting"),
         new("PROJECT", ["PJ"], "project, client, sheet and firm details; in scripts field value, or ?",

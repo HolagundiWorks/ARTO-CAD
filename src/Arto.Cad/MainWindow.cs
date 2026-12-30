@@ -448,6 +448,7 @@ internal sealed partial class MainWindow : Window
                 case "SYNC": SyncProject(); break;
                 case "VERSIONS": await VersionHistory(); break;
                 case "NOTES": await NotesWindow(); break;
+                case "SHEETS": OpenSheets(); break;
                 case "OSNAP": await SnapDialog.Show(session, root.XamlRoot); Refresh(); break;
                 case "RECOVER": await Recover(); break;
                 case "PLOT": await PlotSheet(argument); break;

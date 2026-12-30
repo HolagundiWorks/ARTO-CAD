@@ -14,6 +14,7 @@ internal static partial class Icons
 {
     private static readonly Dictionary<string, string> Drawn = new()
     {
+        ["refresh"] = "F1 M 16 6 A 10 10 0 1 0 26 16 L 24 16 A 8 8 0 1 1 16 8 L 16 11 L 22 7 L 16 3 Z",
         ["wall"] = "F0 M 2 6 H 30 V 26 H 2 Z M 4 8 V 12 H 15 V 8 Z M 17 8 V 12 H 28 V 8 Z M 4 14 V 18 H 9 V 14 Z M 11 14 V 18 H 21 V 14 Z M 23 14 V 18 H 28 V 14 Z M 4 20 V 24 H 15 V 20 Z M 17 20 V 24 H 28 V 20 Z",
         ["door"] = "F1 M 6 4 H 8 V 28 H 6 Z M 8 4 C 19.05 4 28 12.95 28 24 H 26 C 26 14.06 17.94 6 8 6 Z M 4 26 H 28 V 28 H 4 Z",
         ["window"] = "F0 M 3 9 H 29 V 23 H 3 Z M 5 11 V 15 H 27 V 11 Z M 5 17 V 21 H 27 V 17 Z",
