@@ -198,7 +198,7 @@ public static partial class Commands
                     var name = Words("Room name", "ROOM");
                     if (typed) yield return name;
                     var p = at.Point;
-                    var found = Boundary.Find(s.Drawing, p) is { } outline
+                    var found = Boundary.Room(s.Drawing, p) is { } outline
                         ? $"{Math.Abs(outline.Select((v, i) => Pt.Cross(v, outline[(i + 1) % outline.Count])).Sum()) / 2 * s.Drawing.MetresPerUnit * s.Drawing.MetresPerUnit:0.00} m²"
                         : "";
                     var area = Words("Area", found);

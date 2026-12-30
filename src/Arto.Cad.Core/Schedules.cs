@@ -156,12 +156,20 @@ public static class Schedules
         return new("Area statement", ["Item", "Value"], rows);
     }
 
+    /// <summary>The most room words take on the drawing, in text heights. Capitals are wider than small letters.</summary>
+    public static double Wide(string text) => text.Sum(c => c switch
+    {
+        'M' or 'W' or 'm' or 'w' => 1.3,
+        ' ' or 'i' or 'l' or 'j' or '.' or ',' or ':' or ';' or '\'' => 0.5,
+        _ => char.IsUpper(c) ? 1.1 : 0.9
+    });
+
     /// <summary>The table as ruled writing with its top left corner at a point, in one group.</summary>
     /// <param name="name">The schedule it is, so that it can be brought up to date; empty for a table that only stands.</param>
     public static IEnumerable<Entity> Table(Drawing drawing, Schedule schedule, Pt at, string layer, string name = "")
     {
         var h = drawing.TextHeight;
-        var widths = schedule.Columns.Select((c, i) => (schedule.Rows.Select(r => r[i].Length).Append(c.Length).Max() + 2) * h * 0.75).ToArray();
+        var widths = schedule.Columns.Select((c, i) => (schedule.Rows.Select(r => Wide(r[i])).Append(Wide(c)).Max() + 1.4) * h).ToArray();
         var (total, step) = (widths.Sum(), h * 2);
         var rows = schedule.Rows.Prepend(schedule.Columns).ToList();
         var group = drawing.FreeGroup();

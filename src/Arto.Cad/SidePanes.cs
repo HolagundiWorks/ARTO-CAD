@@ -34,6 +34,8 @@ internal static partial class Pane
         {
             if (i % 2 == 0) grid.RowDefinitions.Add(new() { Height = GridLength.Auto });
             var button = Tool(icon, text, run);
+            // Narrower at the sides than a button on a row of its own, so that the longest name fits.
+            button.Padding = new(4, 0, 4, 0);
             Grid.SetRow(button, i / 2);
             Grid.SetColumn(button, i % 2);
             grid.Children.Add(button);

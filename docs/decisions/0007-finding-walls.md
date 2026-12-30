@@ -15,6 +15,8 @@ for scripts and the AI agent (`ScriptOnly`), which build walls from coordinates,
 
 **Doors and windows are components.** The library's door and window plans are no longer offered as blocks. They are kinds
 of `DOOR` and `WINDOW`, which cut the wall and are counted in schedules. Door and window blocks in an imported plan are
-replaced by components when `FINDWALLS` is told to. `LIBRARY` by name still places the old symbols, so scripts keep working.
+replaced by components when `FINDWALLS` is told to. A wall drawn with a gap for the opening is
+run through it, or up to the wall that crosses at its other side, since a wall is measured whole and its openings taken off.
+Walls of different types on the two sides stay two. `LIBRARY` by name still places the old symbols, so scripts keep working.
 
 **PDF.** Read with PdfPig (Apache-2.0), lines only. Scans are refused: tracing pictures needs a different method.

@@ -18,12 +18,18 @@
   drawing. `DETACH` removes them.
 - `AGENT` chooses the AI of the command bar, Claude, Codex (ChatGPT) or Gemini, and gives the setup text to connect other
   AI apps to the open drawing.
+- Fixed: furniture drawn as lines or polylines was taken off the area of a room picked inside walls.
+- Fixed: zoom extents and the picture for the AI cut off the words of leaders and dimensions, and long names in a schedule
+  table ran over the next column.
+- The AI's answer is shown as plain text, without Markdown marks.
 - FINDWALLS finds the walls, doors and windows of a plain plan by rules, and makes components of them or only sorts them
   onto their layers. WALLWAND does it for the walls joined to one picked line.
 - IMPORT reads PDF line drawings, asks for the units or plot scale, and has you match the file's layers to the standard
   ones. CALIBRATE sets the size from a length you know.
 - The tool that draws walls is gone: draw lines, then press Run in the bottom bar (RUN) to make walls, doors and windows
   of them. The quantities are shown at once, and TAKEOFF List now shows what is counted from the drawing. WALL still works in scripts and for the AI agent.
+- A wall drawn with a gap for a door or window becomes one wall that runs through it, so the wall over the opening is in
+  the quantities, the hatch and the model.
 - Doors and windows are components in the left pane and no longer blocks. Pocket and garage doors are new kinds.
 - More column and beam sizes, and slab thicknesses, in metric and trade inch sizes, saying which meet IS 13920 and IS 456.
   Blocks are named and drawn in the project's own system: 12" in one is 300 mm in the other.

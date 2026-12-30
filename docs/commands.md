@@ -141,11 +141,13 @@ and give where the base point goes (0,0 by default). Layers go to the standard s
   new walls join the ones already made, which are left alone. It asks for a thickness only when it finds no 230 mm or 9"
   wall. `WALLWAND` makes walls of single lines, `FINDWALLS` of imports.
 - Quantities follow at once: the wall area by type less its doors and windows, and the number of each door and window.
+  Where the wall was drawn with a gap for a door or window, the made wall runs through it, so the wall over the door is
+  counted and only the opening is taken off.
   `RUN` writes them in the command history and `TAKEOFF List` shows them again. A drawing in sync with ARTO sends them there.
   Walls that were only put on a layer are lines, and are not counted. `WALL` stays for scripts and the AI agent only.
 - `DOOR` and `WINDOW` need two parallel lines on one layer, 50 to 600 mm apart, however they were drawn. Pick the middle of
   the opening. A door also asks for the side it opens to; it hinges on the jamb nearer that pick.
-- Erasing a door or window does not close the wall again: use `U`, or draw the faces.
+- Erasing a door or window closes a made wall again. In a wall that is still lines it does not: use `U`, or draw the faces.
 - `GRID` takes bay widths as `3000,4500` or `3x4000`, along X and then Y. `COLUMN Grid` puts a column at every crossing of
   the lines on the grid layer; the usual size is 230 x 450 mm.
 - `GRID Columns` draws the grid through the columns you select. Columns a little out of line share a grid line. Numbers run
@@ -369,6 +371,8 @@ with `BCLOSE` to change a block's own objects.
 - `ROOM` (`RM`): pick inside walls, or draw it: `Rectangle` and two corners, `Polyline` and each corner (Enter closes it), or
   `Object` and a closed polyline that is already drawn. It shows the name, number (GF-R01), length × breadth and area, and
   keeps the name, size and outline as one object, in the file too. `Rectangle` and `Polyline` also draw the outline.
+  - Picked inside made walls, a room is bounded by walls and columns, so furniture in it does not reduce its area. To divide
+    an open space, put the dividing line on `A-WALL`, or draw each room with `Polyline`.
   - The area is always that of the outline itself. Curves of a picked polyline are taken as short straight pieces.
   - A room that is not a rectangle shows averages, marked `Avg`. With four sides it is the average of each opposite pair.
     With any other shape it is the area divided by the greatest breadth, and by the greatest length, measured along the

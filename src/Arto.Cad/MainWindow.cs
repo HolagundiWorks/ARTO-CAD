@@ -179,8 +179,12 @@ internal sealed partial class MainWindow : Window
         drawing.Children.Add(canvas);
         // At the top right, as AutoCAD has its view cube, clear of the pane's strip.
         northDial = new NorthDial(session, Run) { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 8, 56, 0) };
-        Grid.SetRow(northDial, 1);
-        drawing.Children.Add(northDial);
+        // The pane is half clear and opens over it, so it goes while the pane is open. The arrow itself follows the level.
+        var corner = new Grid { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
+        corner.Children.Add(northDial);
+        rightHost.OnShown(open => corner.Visibility = open ? Visibility.Collapsed : Visibility.Visible);
+        Grid.SetRow(corner, 1);
+        drawing.Children.Add(corner);
         Grid.SetRow(bar, 1);
         drawing.Children.Add(bar);
         var levels = new ScrollViewer
@@ -277,7 +281,7 @@ internal sealed partial class MainWindow : Window
         {
             session.Say($"{settings.Name} is working… (Esc stops it)");
             Refresh();
-            try { session.Say($"AI: {await agent.Ask(settings, sentence, attachments.Items.ToArray())}"); }
+            try { session.Say($"AI: {PlainWords.Of(await agent.Ask(settings, sentence, attachments.Items.ToArray()))}"); }
             catch (Exception exception) when (exception is InvalidOperationException or IOException
                 or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
             {

@@ -84,6 +84,10 @@ internal sealed partial class AutoPane : UserControl
         LostFocus += (_, _) => { if (!inside) timer.Start(); };
     }
 
+    /// <summary>Told whether the pane lies open over the drawing, each time that changes.</summary>
+    public void OnShown(Action<bool> tell) =>
+        body.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => tell(body.Visibility == Visibility.Visible));
+
     /// <summary>Opens the pane at a section.</summary>
     public void Open(PaneSection section)
     {

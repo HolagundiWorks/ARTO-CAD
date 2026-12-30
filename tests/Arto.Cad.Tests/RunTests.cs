@@ -51,13 +51,16 @@ public class RunTests
         Type(session, "RUN", "Walls", "Component", "Component");
         Assert.False(session.Busy, session.PromptText);
         var drawing = session.Drawing;
-        // Its two pieces, on either side of the door, run up to the centre lines of the outer walls.
+        // It is one wall that runs through the door, up to the centre lines of the outer walls.
         var thin = drawing.Entities.OfType<WallEntity>().Where(w => Math.Abs(w.Thickness - 115) < 1).ToList();
+        Assert.Single(thin);
         Assert.Equal([115.0, 3885.0], thin.SelectMany(w => w.Path).Select(p => p.Y).Where(y => y is < 1000 or > 3000).Order().Select(y => Math.Round(y, 3)));
         var counted = Takeoff.Counted(drawing);
         Assert.Single(counted, r => r.Mark.StartsWith("Door", StringComparison.Ordinal) && r.Quantity == 1);
         Assert.Single(counted, r => r.Mark.StartsWith("Window", StringComparison.Ordinal) && r.Quantity == 1);
         Assert.True(Wall(session, "230") < before);
+        // 3.54 m between the faces of the outer walls and 3 m high, less the door.
+        Assert.Equal(3.54m * 3 - 0.9m * 2.1m, Wall(session, "115"), 2);
 
         // A third run has nothing left to do, and leaves the components alone.
         var components = drawing.Entities.OfType<InsertEntity>().Count();

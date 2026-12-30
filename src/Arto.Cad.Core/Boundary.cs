@@ -9,9 +9,20 @@ public static class Boundary
 {
     private const int MaxSegments = 6000;
 
-    public static List<Pt>? Find(Drawing drawing, Pt inside)
+    /// <summary>
+    /// The room around a point. Once walls are made, only walls and columns bound it, so a bed or a wardrobe in it does not
+    /// take its floor away. Where they do not close it, or a plan is still lines, whatever is drawn does.
+    /// </summary>
+    public static List<Pt>? Room(Drawing drawing, Pt inside) =>
+        (drawing.Entities.Any(e => e is WallEntity && drawing.Visible(e))
+            ? Find(drawing, inside, e => e.Layer.StartsWith("A-WALL", StringComparison.OrdinalIgnoreCase) || Junctions.IsColumn(e)) : null)
+        ?? Find(drawing, inside);
+
+    public static List<Pt>? Find(Drawing drawing, Pt inside) => Find(drawing, inside, _ => true);
+
+    private static List<Pt>? Find(Drawing drawing, Pt inside, Func<Entity, bool> bounds)
     {
-        var source = drawing.Entities.Where(e => e is LineEntity or PolyEntity or ArcEntity or CircleEntity && drawing.Visible(e))
+        var source = drawing.Entities.Where(e => e is LineEntity or PolyEntity or ArcEntity or CircleEntity && drawing.Visible(e) && bounds(e))
             .SelectMany(e =>
             {
                 var points = Geo.Flatten(e.Curves(drawing));

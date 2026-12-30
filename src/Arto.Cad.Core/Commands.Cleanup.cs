@@ -114,7 +114,7 @@ public static partial class Commands
                 yield break;
             }
             var outline = rooms.FirstOrDefault(r => Across(r.Outline, pick.Point, new(1, 0)) is not null)?.Outline
-                ?? Boundary.Find(s.Drawing, pick.Point);
+                ?? Boundary.Room(s.Drawing, pick.Point);
             if (outline is null || !DimensionRoom(s, outline, pick.Point))
             {
                 if (s.Scripting) throw new InvalidOperationException("No closed room there.");
