@@ -1,5 +1,10 @@
 # ARTO Draft
 
+> **ARTO Draft is now part of [ARTO](https://github.com/HolagundiWorks/ARTO-Desktop)** (2027-01-02,
+> [ADR 0065](https://github.com/HolagundiWorks/ARTO-Desktop/blob/main/docs/decisions/0065-integrated-draft.md)). Drawing is
+> done in ARTO's project window, and the suite setup no longer installs a separate ARTO Draft. This repository still holds
+> the engine that ARTO Sheets and ArtoDef MCP build on, and the DWG and PDF import that ARTO does not carry.
+
 A native Windows 2D drawing app for architects. You type commands as in AutoCAD, and the same command line takes a request
 for an AI agent. No tool bars.
 

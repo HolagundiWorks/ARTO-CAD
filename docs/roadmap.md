@@ -1,5 +1,10 @@
 # Roadmap
 
+Since 2027-01-02 the drawing app is part of ARTO, and its roadmap is kept under
+[Combined ARTO workspace](https://github.com/HolagundiWorks/ARTO-Desktop/blob/main/docs/roadmap.md#combined-arto-workspace).
+The lists below record what this repository has. Still open here: moving ARTO Sheets and ArtoDef MCP to one copy of the
+engine (item M2 there).
+
 ## Have now
 
 - Tagged rectangular slab extraction, straight mats and pending takeoff. Imported frame and foundation schedules still need manual interpretation.
