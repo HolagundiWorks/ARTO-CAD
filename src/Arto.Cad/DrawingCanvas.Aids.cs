@@ -71,8 +71,14 @@ internal sealed partial class DrawingCanvas
         using var line = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 4, Color = blue.WithAlpha(0x55) };
 
         // What a click would pick.
+        var pick = cursor;
+        if (session.Current?.WandType is not null)
+        {
+            var raw = view.ToDrawing(new(pointer.X, pointer.Y));
+            pick = new(raw.X, raw.Y);
+        }
         if (inside && window is null && session.Current?.Kind is null or Ask.Objects or Ask.Object
-            && session.HitTest(cursor, PickHalf / view.Scale) is { } under)
+            && session.HitTest(pick, PickHalf / view.Scale) is { } under)
             foreach (var curve in under.Curves(session.Drawing))
             {
                 var points = Geo.Flatten([curve]);

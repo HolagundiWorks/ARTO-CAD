@@ -114,7 +114,18 @@ public static class Takeoff
         }
         // What is counted from the drawing without being marked: openings, fixtures and room floor areas.
         var taken = rows.Select(r => r.Mark).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        rows.AddRange(Standing(drawing, drawingName).Where(r => taken.Add(r.Mark)));
+        foreach (var group in Standing(drawing, drawingName).Where(r => !taken.Contains(r.Mark))
+            .GroupBy(r => (r.Mark, r.Unit)))
+        {
+            var first = group.First();
+            rows.Add(group.Count() == 1 ? first : first with
+            {
+                Quantity = group.Sum(r => r.Quantity),
+                Geometry = Hash(string.Join("|", group.Select(r => r.Geometry))),
+                Source = string.Join("; ", group.Select(r => r.Source).Distinct()),
+                Inputs = string.Join("; ", group.Select(r => r.Inputs).Distinct())
+            });
+        }
         return (rows, left);
     }
 
@@ -141,7 +152,7 @@ public static class Takeoff
             var type = Standards.Find(drawing, window ? Standards.Window : Standards.Door, first.Code);
             if (type is not null && !Placing.Fits(drawing, type, first)) type = null;
             var width = type is not null ? Standards.Show(drawing, type.Width) : Schedules.DrawnWidth(drawing, first.Block);
-            var height = first.Height > 0 ? first.Height : type?.Height ?? Standards.Height(drawing, "lintel");
+            var height = OpeningHeight(drawing, first);
             var sill = !window ? 0 : first.Sill > 0 ? first.Sill : type?.Sill ?? Standards.Height(drawing, "sill");
             var mark = $"{(window ? "Window" : "Door")} {first.Code} {width} x {Standards.Show(drawing, height)}"
                 + (window ? $" sill {Standards.Show(drawing, sill)}" : "");
@@ -203,10 +214,38 @@ public static class Takeoff
             yield return Row($"Plaster, {name} ({Standards.Show(drawing, drawing.Imperial ? imperial : metric)} thick)", "m2",
                 (decimal)Math.Round(area, 4), path, string.Join(", ", layers.Order()), "Length x height - openings, each face");
         }
-        foreach (var (mark, stair, _, count) in StructureSchedules.Stairs(drawing))
+        var instances=new Dictionary<(string Level,string Member),int>();
+        foreach (var member in entities.Where(p=>p.Reinforcement is { Layers.Length: > 0 } && p is PolyEntity or CircleEntity or ElementEntity { Element:ElementEntity.Slab }))
+        {
+            var detail=member.Reinforcement!.Resolved(drawing,member);
+            var key=(member.Level,detail.Member);
+            var instance=instances[key]=instances.GetValueOrDefault(key)+1;
+            var (width,height,section)=detail.Size(drawing,member);
+            var diagram=detail.Diagram(width,height);
+            foreach (var bar in detail.Layers)
+                yield return Row($"Steel {bar.Grade} D{bar.Dia} {member.Level} {detail.Member} {bar.Mark} #{instance}",
+                    "kg",bar.Count*bar.Cut*bar.Mass/1000,Geo.Flatten(member.Curves(drawing)),member.Layer,
+                    bar.Token(member.Level+" / "+detail.Member+" #"+instance,section)+"|"+diagram+"|"+detail.Link+"/"+bar.Key);
+        }
+        var slabs = StructureSchedules.SlabQuantities(drawing).ToList();
+        if (slabs.Count > 0)
+        {
+            var outline = slabs.SelectMany(s => s.Slab.Points.Concat(s.Openings.SelectMany(h => h.Points))).ToList();
+            var layers = string.Join(", ", slabs.Select(s => s.Slab.Layer).Distinct().Order());
+            var concrete = (decimal)Math.Round(slabs.Sum(s => s.Concrete), 4);
+            var soffit = (decimal)Math.Round(slabs.Sum(s => s.Soffit), 4);
+            if (concrete > 0) yield return Row("Slabs concrete", "m3", concrete, outline, layers, "Net slab area less openings × slab thickness");
+            if (soffit > 0) yield return Row("Slabs shuttering", "m2", soffit, outline, layers, "Slab soffit area less openings");
+        }
+        foreach (var (mark, stair, answers, count) in StructureSchedules.Stairs(drawing))
         {
             var where = Design.In(drawing).Where(p => p.Design is StairDesign && p.Mark == mark).SelectMany(p => Geo.Flatten(p.Anchor.Curves(drawing))).ToList();
-            yield return Row($"Stair {mark} concrete", "m3", (decimal)Math.Round(stair.Concrete * count, 4), where, "A-STRS", "Waist + steps + landing");
+            var steel = (decimal)Math.Round(StairDesign.Steel(answers, stair).Sum(bar => bar.Weight * count), 2);
+            var layers = StairDesign.Steel(answers, stair).Select((b,i) =>
+                new BarLayer(b.Where,mark+"-"+(i+1),answers["SteelGrade"],(decimal)b.Diameter,b.Count*count,
+                    (decimal)b.Length*1000,(decimal)b.Spacing,Shape:b.What).Token(mark,"Stair"));
+            if (steel > 0) yield return Row($"Stair {mark} reinforcement", "kg", steel, where, "A-STRS", string.Join(';',layers));
+            yield return Row($"Stair {mark} concrete", "m3", (decimal)Math.Round(stair.Concrete * count, 4), where, "A-STRS", stair.Folded ? "Folded slab + landing" : "Waist + steps + landing");
             yield return Row($"Stair {mark} shuttering", "m2", (decimal)Math.Round(stair.Shuttering * count, 4), where, "A-STRS", "Soffit + risers + edges");
         }
         foreach (var room in entities.OfType<RoomEntity>())

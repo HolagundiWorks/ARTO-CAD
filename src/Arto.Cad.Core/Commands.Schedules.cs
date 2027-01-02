@@ -59,7 +59,9 @@ public static partial class Commands
             yield break;
         }
         var schedule = Schedules.Of(s.Drawing, which.Keyword);
+        if (which.Keyword == "BOQ" && !s.Scripting) s.Request("HISTORY", "show");
         s.Say(schedule.Title);
+        if (which.Keyword == "BOQ" && schedule.Rows.Count == 0) s.Say("No quantities in this drawing.");
         foreach (var row in schedule.Rows.Prepend(schedule.Columns)) s.Say("  " + string.Join("  |  ", row));
         var next = new Prompt(Ask.Word, "Put it <nowhere>", "Place", "Export");
         yield return next;

@@ -1,7 +1,7 @@
 # Drawing with an AI
 
 ARTO Draft is an MCP server. Claude, ChatGPT, Gemini or another MCP client drafts, details and presents on the drawing open in the
-window. You see every change and undo it with `U`. If no window is open, one is opened.
+window. You see every change and undo it with `U`. Choose the project in ARTO Launcher and open Draft before making tool calls.
 
 There are two ways to use it.
 
@@ -12,12 +12,21 @@ Type `AGENT`, choose the AI and turn it on. Then start a line with `/`.
 | AI | Needs | Tried |
 | --- | --- | --- |
 | Claude | Claude Code, or the Claude desktop app | The start-up only, for this version |
-| Codex (ChatGPT) | `npm install -g @openai/codex`, then `codex login` | With a stand-in for the online model, on Linux |
+| Codex (ChatGPT) | Codex CLI on PATH, signed in with `codex login` | Live ChatGPT login on Windows, using the Draft agent's CLI arguments and an isolated test pipe |
 | Gemini | `npm install -g @google/gemini-cli`, then `gemini` once to sign in | With a stand-in for the online model, on Linux |
 
 Each is started with the drawing's tools and without its own tools for files, programs and the web. Your own Codex settings, such as the
 model, are not used. To use another program, or other options, edit `agent.json` in `%LOCALAPPDATA%\Arto Draft`: the request goes to the
 program's standard input, `{mcpConfig}` stands for a file with the MCP settings and `{program}` for `ArtoDraft.exe`.
+
+The Windows test used `codex exec` with the built-in Codex arguments and a blank drawing. The client read the drawing
+and drafting guide, created two floors and fitted a stair, then read the stairs schedule and requested the section image.
+The MCP bridge returned one stair with 20 risers of 175 mm. A separate protocol check verified failed batch rollback,
+undo to an empty drawing and redo to 92 objects. The test used a separate pipe name and settings folder.
+
+The command-bar test selected Codex (ChatGPT) in `AGENT` and submitted a `/` request for a study with a door and windows.
+The openings schedule distinguishes `WINDOW W1` (the declared sliding type) from `WINDOW W 1200` (a fixed window by width).
+For a width-only window, the default height is the lintel elevation less the sill elevation. An explicit height takes precedence.
 
 ## From another AI app
 

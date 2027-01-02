@@ -47,8 +47,8 @@ public static partial class Commands
         new("SPEC", [], "code description", Spec),
         new("SPECLIST", ["SPECS"], "the specification list in a window", s => Do(() => s.Request("SPECS", ""))),
         new("SCHEDULE", ["SCH"], string.Join('|', Schedules.Names) + " [Place point/Export], or Update: counts the tables placed again, or Export: all of them to Excel", ScheduleCommand),
-        new("SECTION", ["SEC"], "start end side place", SectionView),
-        new("ELEVATION", ["ELEV"], "start end side place", ElevationView),
+        new("SECTION", ["SEC"], "pick two ends of the cut line to generate a section", SectionView),
+        new("ELEVATION", ["ELEV"], "pick two ends of the view line to generate an elevation", ElevationView),
         new("XREF", ["XR"], "[Attach/Reload/Detach] another drawing underneath", Reference),
         new("DRAWING", ["DRG"], "[Architecture/Electrical/Plumbing/Structural/Site/Concept/Split/List] the files of a project", DrawingFiles, true),
         new("ROOM", ["RM"], "point-inside|Rectangle corner corner|Polyline corners… ⏎|Object closed-polyline name…", Room),
@@ -61,13 +61,16 @@ public static partial class Commands
         new("GRID", ["GR"], "point x-bays y-bays | Columns columns ⏎: a grid through the columns picked | Add | Remove", Grid),
         new("COLUMN", ["COL"], "[Size/Round/Grid] point…", Column),
         new("BEAM", ["BM"], "[Width] start end…", Beam),
-        new("LEVEL", ["LVL"], "New/Set/Copy/Trace/Elevation/Delete/? name", Level),
+        new("LEVEL", ["LVL"], "New/Set/Copy/Trace/Elevation/Height/Delete/? name, or Centre for the foundation plan", Level),
+        new("BARSET", [], "member property value: edit a reinforcement property using underscores for spaces", BarSet),
+        new("BARSECTION", ["BSEC"], "member point: draw a schematic reinforcement section", BarSection),
+        new("FOOTING", ["FTG"], "width length centre…: rectangular footing outlines on the centre-line plan", Footing),
         new("TAB", [], "All/Concept/Working/Electrical/Plumbing/Structural/Site", Tab),
         new("TRACE", [], "Off/discipline", TraceDiscipline),
         new("LINTEL", ["LT"], "doors-and-windows ⏎", Lintel),
         new("LEVELMARK", ["LM"], "point [value]…", LevelMark),
         new("ANNOTATE", ["AN", "ANN"], string.Join('/', Annotations) + " …", Annotate),
-        new("STAIR", ["ST"], "[Straight/Dogleg/LShape/UShape/Rise/Width/RIser/Tread/First/LAnding/WInders/…] corner direction [section-place]: a staircase in plan and section",
+        new("STAIR", ["ST"], "[Kind/Width/WInders/Construction/WAist/SLab/RType/RAiling/RAilSides/…] corner direction or Fit [Outline] area: draws the plan and section",
             s => DesignForm(s, "STAIR")),
         new("-STAIR", ["-ST"], "STAIR with its options at the command bar", s => MakeDesign(s, "STAIR")),
         new("LIFT", ["LF"], "[Width/Depth/CarWidth/…] door-middle direction [section-place]: a lift shaft in plan and section", s => DesignForm(s, "LIFT")),
@@ -158,6 +161,7 @@ public static partial class Commands
         new("DIST", ["DI"], "point point", Distance),
         new("AREA", ["AA"], "points… ⏎ or [Object]", AreaCommand),
         new("ROOMTAG", ["RT"], "closed-object name", RoomTag),
+        new("PANELTAKEOFF", [], "Extract tagged slab bays and bars", PanelTakeoff),
         new("TAKEOFF", ["TO"], "[Length/Area/Count/List/Remove]", TakeoffCommand),
         // Layers and drawing setup
         new("LAYER", ["LA"], "layer panel; in scripts [Set/New/ON/OFF/Color/Ltype/LWeight/LOck/Unlock/?]",
@@ -173,7 +177,8 @@ public static partial class Commands
         new("TRACEWALLS", ["TW"], "objects: makes walls of parallel face lines", TraceWalls),
         new("FINDWALLS", ["FW"], "objects [Metric/Imperial/Thickness] OK Walls|Layer|No Component|Layer|No: makes walls, doors and windows of a plain plan, or only puts them on their layers", FindWalls),
         new("RUN", [], "Walls|Layer|No Component|Layer|No: makes walls, doors and windows of what you drew, or of what is selected, and works out the quantities", RunPlan),
-        new("WALLWAND", ["WW", "WAND"], "wall-line…: picks the walls joined to a line and makes walls of them", WallWand),
+        new("MAGICWAND", ["MW", "WAND"], "choose an item type, pick objects or All, then Enter to keep the selection", MagicWand),
+        new("WALLWAND", ["WW"], "wall-line…: picks the walls joined to a line and makes walls of them", WallWand),
         new("CALIBRATE", ["CAL"], "objects point point real-length: scales an import to its true size", Calibrate),
         new("TOLEVEL", ["PLACE"], "objects base level place: moves part of an import onto a floor and the standard layers", ToLevel),
         new("NOTE", [], "title text: keeps a note with the drawing; ? lists them", NoteCommand),
@@ -196,18 +201,18 @@ public static partial class Commands
             s => s.Scripting ? SnapSettings(s) : Do(() => s.Request("OSNAP", "")), true),
         new("-OSNAP", ["-OS"], "object snap modes at the command bar", SnapSettings, true),
         new("HELP", ["?"], "", Help),
-        Window("NEW", [], "new drawing"),
-        Window("OPEN", [], "open a DXF"),
         Window("SAVE", ["QSAVE"], "save DXF"),
-        Window("SAVEAS", [], "save DXF under a new name"),
         Window("IMPORT", [], "bring a DWG, DXF or PDF into this drawing"),
+        Window("PROJECTTREE", [], "browse floors, views and schedules"),
+        Window("FLOORS", [], "edit project floor heights"),
         Window("RECOVER", [], "open unsaved work left by a crash"),
-        Window("SHEETS", [], "opens ARTO Sheets on this drawing's folder"),
+        Window("SHEETS", [], "choose the project in ARTO Launcher to open Sheets"),
         new("PLOT", ["PRINT"], "pick an area, or Enter for the whole drawing, to PDF [Paper/Block/Scale/Colour]", PlotCommand, true),
         Window("TITLEBLOCK", ["TB", "NAMEPLATE"], "design the title block used when plotting"),
         new("PROJECT", ["PJ"], "project, client, sheet and firm details; in scripts field value, or ?",
             s => s.Scripting ? ProjectDetails(s) : Do(() => s.Request("PROJECT", ""))),
-        new("ZOOM", ["Z"], "Extents, Window, In, Out", Zoom, true),
+        new("ZOOM", ["Z"], "All, Extents, Window, In, Out", Zoom, true),
+        new("ZOOMALL", ["ZA"], "fit the current view, including traced geometry", s => Do(() => s.Request("ZOOM", "All")), true),
         Window("AGENT", ["AI"], "set up the AI agent"),
         Window("ATTACH", [], "give the AI a text file or an image to work from"),
         Window("DETACH", [], "take away what is attached for the AI"),
@@ -317,10 +322,10 @@ public static partial class Commands
 
     private static IEnumerable<Prompt> Zoom(Session s)
     {
-        var p = new Prompt(Ask.Point, "Zoom window corner, or", "Extents", "Window", "In", "Out");
+        var p = new Prompt(Ask.Point, "Zoom window corner, or", "All", "Extents", "Window", "In", "Out");
         yield return p;
         if (p.Entered || p.Keyword == "Extents") s.Request("ZOOM", "Extents");
-        else if (p.Keyword is "In" or "Out") s.Request("ZOOM", p.Keyword);
+        else if (p.Keyword is "All" or "In" or "Out") s.Request("ZOOM", p.Keyword);
         else
         {
             var first = p;

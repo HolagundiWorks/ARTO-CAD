@@ -7,119 +7,162 @@ internal sealed partial class MainWindow
     private MenuBar Menu()
     {
         var bar = new MenuBar();
-        MenuBarItem Add(string title)
+        IList<MenuFlyoutItemBase> MenuItems(string title)
         {
-            var item = new MenuBarItem { Title = title };
-            bar.Items.Add(item);
-            return item;
+            var menu = new MenuBarItem { Title = title };
+            bar.Items.Add(menu);
+            return menu.Items;
         }
-        void Item(MenuBarItem menu, string text, Action run, string keys = "", string icon = "")
+        IList<MenuFlyoutItemBase> Group(IList<MenuFlyoutItemBase> parent, string title)
         {
-            var item = new MenuFlyoutItem { Text = text, KeyboardAcceleratorTextOverride = keys };
-            if (icon.Length > 0) item.Icon = Icons.Get(icon);
-            item.Click += (_, _) =>
+            var group = new MenuFlyoutSubItem { Text = title };
+            parent.Add(group);
+            return group.Items;
+        }
+        void ActionItem(IList<MenuFlyoutItemBase> parent, string title, Action run, string keys = "")
+        {
+            var item = new MenuFlyoutItem { Text = title, KeyboardAcceleratorTextOverride = keys };
+            item.Click += (_, _) => { input.Focus(Microsoft.UI.Xaml.FocusState.Programmatic); run(); };
+            parent.Add(item);
+        }
+        void Item(IList<MenuFlyoutItemBase> parent, string title, string command, string keys = "") =>
+            ActionItem(parent, title, () => Run(command.Split(' ')), keys);
+
+        var file = MenuItems("File");
+        Item(file, "Import drawing…", "IMPORT", "Ctrl+O");
+        Item(file, "Save", "SAVE", "Ctrl+S");
+        Item(file, "Recover…", "RECOVER");
+        ActionItem(file, "Exit", Close);
+
+        var edit = MenuItems("Edit");
+        Item(edit, "Undo", "UNDO", "Ctrl+Z");
+        Item(edit, "Redo", "REDO", "Ctrl+Y");
+        Item(edit, "Magic Wand", "MAGICWAND", "MW");
+        Item(edit, "Move", "MOVE");
+        Item(edit, "Offset", "OFFSET");
+        ActionItem(edit, "Cut", () => EditCommand("CUTCLIP"), "Ctrl+X");
+        ActionItem(edit, "Copy", () => EditCommand("COPYCLIP"), "Ctrl+C");
+        ActionItem(edit, "Paste", () => EditCommand("PASTECLIP"), "Ctrl+V");
+        ActionItem(edit, "Paste to original coordinates", () => EditCommand("PASTEORIG"), "");
+        ActionItem(edit, "Erase", () => EditCommand("ERASE"), "Del");
+        ActionItem(edit, "Select all", session.SelectAll, "Ctrl+A");
+
+        var draw = MenuItems("Draw");
+        Item(draw, "Line", "LINE");
+        Item(draw, "Polyline", "PLINE");
+        Item(draw, "Rectangle", "RECTANG");
+        Item(draw, "Circle", "CIRCLE");
+        Item(draw, "Arc", "ARC");
+        Item(draw, "Construction line", "XLINE");
+        Item(draw, "Hatch", "HATCH");
+        Item(draw, "Insert block", "INSERT");
+
+        void Elements(string title, ElementGroup[] groups)
+        {
+            var parent = MenuItems(title);
+            foreach (var group in groups)
             {
-                run();
-                input.Focus(Microsoft.UI.Xaml.FocusState.Programmatic);
-            };
-            menu.Items.Add(item);
-        }
-        void Command(params string[] words) => Run(words);
-
-        var file = Add("File");
-        Item(file, "New", () => Command("NEW"), "Ctrl+N", icon: "document--add");
-        Item(file, "Open…", () => Command("OPEN"), "Ctrl+O", icon: "folder--open");
-        Item(file, "Import DWG, DXF or PDF…", () => Command("IMPORT"), icon: "upload");
-        Item(file, "Attach drawing underneath…", () => Command("XREF", "Attach"), "XR", icon: "upload");
-        file.Items.Add(new MenuFlyoutSeparator());
-        Item(file, "Save", () => Command("SAVE"), "Ctrl+S", icon: "save");
-        Item(file, "Save as…", () => Command("SAVEAS"), "Ctrl+Shift+S", icon: "save");
-        file.Items.Add(new MenuFlyoutSeparator());
-        Item(file, "Drawings of this project…", () => Command("DRAWING", "List"), "DRG", icon: "folder--open");
-        Item(file, "Split into floor and discipline files…", () => Command("DRAWING", "Split"), icon: "floorplan");
-        Item(file, "Project details…", () => Command("PROJECT"), "PJ", icon: "floorplan");
-        Item(file, "Project standards…", () => Command("STANDARDS"), "STD", icon: "list");
-        Item(file, "Specifications…", () => Command("SPECLIST"), icon: "list");
-        var schedules = new MenuFlyoutSubItem { Text = "Schedules" };
-        foreach (var name in Schedules.Names)
-        {
-            var entry = new MenuFlyoutItem { Text = (name == "FinishQuantities" ? "Finish quantities" : name) + "…" };
-            entry.Click += (_, _) => Command("SCHEDULE", name);
-            schedules.Items.Add(entry);
-        }
-        schedules.Items.Add(new MenuFlyoutSeparator());
-        foreach (var (text, word) in new[] { ("Bring placed tables up to date", "Update"), ("Export all to Excel…", "Export") })
-        {
-            var entry = new MenuFlyoutItem { Text = text };
-            entry.Click += (_, _) => Command("SCHEDULE", word);
-            schedules.Items.Add(entry);
-        }
-        file.Items.Add(schedules);
-        Item(file, "Sync with ARTO (live)", () => Command("SYNC"), icon: "link");
-        Item(file, "Version history…", () => Command("VERSION"), "VER", icon: "list");
-        file.Items.Add(new MenuFlyoutSeparator());
-        Item(file, "Plot to PDF…", () => Command("PLOT"), "Ctrl+P", icon: "document--pdf");
-        Item(file, "Save a permit copy…", () => Command("PERMIT"), icon: "document--pdf");
-        Item(file, "Title block designer…", () => Command("TITLEBLOCK"), "TB", icon: "settings");
-        file.Items.Add(new MenuFlyoutSeparator());
-        Item(file, "Exit", Close, icon: "logout");
-
-        var edit = Add("Edit");
-        Item(edit, "Undo", () => Command("UNDO"), "Ctrl+Z");
-        Item(edit, "Redo", () => Command("REDO"), "Ctrl+Y");
-        edit.Items.Add(new MenuFlyoutSeparator());
-        Item(edit, "Cut", () => EditCommand("CUTCLIP"), "Ctrl+X");
-        Item(edit, "Copy", () => EditCommand("COPYCLIP"), "Ctrl+C");
-        Item(edit, "Paste", () => EditCommand("PASTECLIP"), "Ctrl+V");
-        Item(edit, "Paste to original coordinates", () => EditCommand("PASTEORIG"));
-        Item(edit, "Erase", () => EditCommand("ERASE"), "Del");
-        edit.Items.Add(new MenuFlyoutSeparator());
-        Item(edit, "Select all", session.SelectAll, "Ctrl+A");
-
-        var tools = Add("Tools");
-        Item(tools, "Staircase…", () => Command("STAIR"), "ST", icon: "stair");
-        Item(tools, "Lift…", () => Command("LIFT"), icon: "column");
-        Item(tools, "Escalator…", () => Command("ESCALATOR"), icon: "stair");
-        Item(tools, "Balustrade…", () => Command("BALUSTRADE"), icon: "beam");
-        Item(tools, "Change a staircase, lift, escalator or balustrade", () => Command("STAIREDIT"), "SE", icon: "settings");
-        tools.Items.Add(new MenuFlyoutSeparator());
-        Item(tools, "Number objects", () => Command("AUTONUMBER"), "NUM", icon: "list");
-        Item(tools, "Copy with numbers going up", () => Command("NUMBERCOPY"), icon: "list");
-        Item(tools, "Grid from columns", () => Command("GRID", "Columns"), icon: "grid");
-        Item(tools, "Add a grid line", () => Command("GRID", "Add"), icon: "grid");
-        Item(tools, "Remove a grid line", () => Command("GRID", "Remove"), icon: "grid");
-        Item(tools, "Plain grid of lines", () => Command("LINEGRID"), icon: "grid");
-        tools.Items.Add(new MenuFlyoutSeparator());
-        Item(tools, "Walls from centre lines", () => Command("LINEWALLS"), "LW", icon: "wall");
-        Item(tools, "Change doors and windows together", () => Command("OPENINGEDIT"), "OE", icon: "door");
-        foreach (var (text, icon, command, words) in new (string, string, string, (string, string)[])[]
-        {
-            ("Dimension", "annotation", "AUTODIM", [("Outside of the building", "All"), ("Rooms", "ROoms"), ("Walls", "Walls"), ("Grid", "Grid"), ("Columns", "Columns"), ("Remove these dimensions", "CLear")]),
-            ("Electrical", "electrical", "ELECTRICAL", [("Number new points", "Number"), ("Number all again", "All"), ("Check the wiring", "Check"), ("Say what a symbol is", "Kind"), ("Loads and settings", "Set"), ("Take the numbers off", "Clear")])
-        })
-        {
-            var sub = new MenuFlyoutSubItem { Text = text, Icon = Icons.Get(icon) };
-            foreach (var (label, word) in words)
-            {
-                var entry = new MenuFlyoutItem { Text = label };
-                entry.Click += (_, _) => Command(command, word);
-                sub.Items.Add(entry);
+                var branch = Group(parent, group.Title);
+                foreach (var tool in group.Tools)
+                    Item(branch, tool.Title, tool.Command, tool.Keys);
             }
-            tools.Items.Add(sub);
         }
-        tools.Items.Add(new MenuFlyoutSeparator());
-        Item(tools, "Line up text", () => Command("TEXTALIGN"), "TA", icon: "annotation");
-        Item(tools, "Push overlapping text apart", () => Command("TEXTSPREAD"), "TS", icon: "annotation");
-        Item(tools, "Fit text to its room", () => Command("TEXTFIT"), "TF", icon: "annotation");
-        Item(tools, "Areas with a table", () => Command("AREATABLE"), "AT", icon: "tiles");
+        Elements("Building", ElementGroup.Building);
+        Elements("Structure", ElementGroup.Structure);
 
-        var view = Add("View");
-        Item(view, "Zoom extents", () => canvas.Zoom("Extents"), "Z E", icon: "view");
-        Item(view, "Object snap settings…", () => Command("OSNAP"), icon: "snap");
-        Item(view, "Command history", () => { expanded = !expanded; Refresh(); }, "F2", icon: "list");
-        Item(view, "Attach text or images for the AI…", () => Command("ATTACH"), icon: "attachment");
-        Item(view, "AI agent…", () => Command("AGENT"), icon: "settings");
-        Item(view, "All commands", () => Command("HELP"), icon: "help");
+        var services = MenuItems("Services");
+        var electrical = Group(services, "Electrical");
+        Item(electrical, "Number new points", "ELECTRICAL Number");
+        Item(electrical, "Renumber all", "ELECTRICAL All");
+        Item(electrical, "Check wiring", "ELECTRICAL Check");
+        Item(electrical, "Identify symbol", "ELECTRICAL Kind");
+        Item(electrical, "Load settings", "ELECTRICAL Set");
+        Item(electrical, "Clear numbers", "ELECTRICAL Clear");
+        Item(services, "Plumbing plan", "TAB Plumbing");
+        Item(services, "Duct", "DUCT");
+
+        var annotate = MenuItems("Annotate");
+        var dimensions = Group(annotate, "Dimensions");
+        Item(dimensions, "Building exterior", "AUTODIM All");
+        Item(dimensions, "Rooms", "AUTODIM ROoms");
+        Item(dimensions, "Walls", "AUTODIM Walls");
+        Item(dimensions, "Grid", "AUTODIM Grid");
+        Item(dimensions, "Columns", "AUTODIM Columns");
+        Item(dimensions, "Clear dimensions", "AUTODIM CLear");
+        var text = Group(annotate, "Text");
+        Item(text, "Align", "TEXTALIGN");
+        Item(text, "Spread overlapping text", "TEXTSPREAD");
+        Item(text, "Fit text to room", "TEXTFIT");
+        Item(annotate, "Tag", "TAG");
+        Item(annotate, "Level mark", "LEVELMARK");
+        Item(annotate, "Number objects", "AUTONUMBER");
+        Item(annotate, "Copy with increasing numbers", "NUMBERCOPY");
+
+        var views = MenuItems("Views");
+        Item(views, "Project tree", "PROJECTTREE");
+        Item(views, "Draw section line", "SECTION");
+        Item(views, "Draw elevation line", "ELEVATION");
+        Item(views, "Zoom All", "ZOOMALL", "Z A");
+        Item(views, "Zoom extents", "ZOOM Extents", "Z E");
+        Item(views, "Layers", "LAYER");
+        Item(views, "Attach drawing underneath…", "XREF Attach");
+        Item(views, "Object snap settings…", "OSNAP");
+        Item(views, "Command history", "HISTORY", "F2");
+
+        var quantities = MenuItems("Quantities");
+        Item(quantities, "Extract slab bays and bars…", "PANELTAKEOFF");
+        Item(quantities, "Measure quantity", "TAKEOFF");
+        Item(quantities, "List takeoff", "TAKEOFF List");
+        Item(quantities, "Bill of quantities (BOQ)", "SCHEDULE BOQ");
+        var architecturalSchedules = Group(quantities, "Architectural schedules");
+        Item(architecturalSchedules, "Openings", "SCHEDULE Openings");
+        Item(architecturalSchedules, "Finishes", "SCHEDULE Finishes");
+        Item(architecturalSchedules, "Finish quantities", "SCHEDULE FinishQuantities");
+        Item(architecturalSchedules, "Furniture", "SCHEDULE Furniture");
+        Item(architecturalSchedules, "Cabinets", "SCHEDULE Cabinets");
+        Item(architecturalSchedules, "Walls", "SCHEDULE Walls");
+        Item(architecturalSchedules, "Specifications", "SCHEDULE Specifications");
+        Item(architecturalSchedules, "Areas", "SCHEDULE Areas");
+        var structuralSchedules = Group(quantities, "Structural schedules");
+        Item(structuralSchedules, "Columns", "SCHEDULE Columns");
+        Item(structuralSchedules, "Structure", "SCHEDULE Structure");
+        Item(structuralSchedules, "Stairs", "SCHEDULE Stairs");
+        Item(structuralSchedules, "Bars", "SCHEDULE Bars");
+        var electricalSchedules = Group(quantities, "Electrical schedules");
+        Item(electricalSchedules, "Boards", "SCHEDULE Boards");
+        Item(electricalSchedules, "Points", "SCHEDULE Points");
+        Item(electricalSchedules, "Load", "SCHEDULE Load");
+        Item(electricalSchedules, "Circuits", "SCHEDULE Circuits");
+        Item(electricalSchedules, "Cables", "SCHEDULE Cables");
+        Item(electricalSchedules, "Switches", "SCHEDULE Switches");
+        var drawingSchedules = Group(quantities, "Drawing schedules");
+        Item(drawingSchedules, "Levels", "SCHEDULE Levels");
+        Item(drawingSchedules, "Layers", "SCHEDULE Layers");
+        Item(quantities, "Areas with a table", "AREATABLE");
+        Item(quantities, "Update placed schedules", "SCHEDULE Update");
+
+        var project = MenuItems("Project");
+        Item(project, "Floor levels…", "FLOORS");
+        Item(project, "Project details…", "PROJECT");
+        Item(project, "Standards…", "STANDARDS");
+        Item(project, "Specifications…", "SPECLIST");
+        Item(project, "List project drawings", "DRAWING List");
+        Item(project, "Split into floor and discipline files…", "DRAWING Split");
+        Item(project, "Sync with ARTO", "SYNC");
+        Item(project, "Version history…", "VERSION");
+
+        var output = MenuItems("Output");
+        Item(output, "Plot to PDF…", "PLOT", "Ctrl+P");
+        Item(output, "Save permit copy…", "PERMIT");
+        Item(output, "Export schedules to Excel…", "SCHEDULE Export");
+        Item(output, "Title block designer…", "TITLEBLOCK");
+        Item(output, "Open Sheets in Launcher", "SHEETS");
+
+        var agent = MenuItems("Agent");
+        Item(agent, "Agent settings…", "AGENT");
+        Item(agent, "Attach text or images…", "ATTACH");
+        Item(agent, "Manage attachments", "DETACH");
+        Item(agent, "All commands", "HELP");
         return bar;
     }
 }

@@ -12,7 +12,7 @@ internal static class DesignDialog
     private const int PictureWidth = 460, PictureHeight = 400;
 
     /// <returns>The sizes, or nothing when the form was closed.</returns>
-    public static async Task<Answers?> Show(Session session, Answers start, bool change, SKTypeface? font, XamlRoot root)
+    public static async Task<(Answers Answers, bool Fit)?> Show(Session session, Answers start, bool change, SKTypeface? font, XamlRoot root)
     {
         var (design, drawing) = (start.Design, session.Drawing);
         var answers = start.Copy();
@@ -117,16 +117,20 @@ internal static class DesignDialog
         {
             Title = TextSizes.TitleText($"{title} ({(drawing.Imperial ? "feet and inches" : "sizes in mm")})"), Content = page,
             PrimaryButtonText = change ? "Draw again" : "Place", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Primary,
+            SecondaryButtonText = !change && design is StairDesign ? "Fit to area" : "",
             XamlRoot = root, RequestedTheme = ElementTheme.Light
         };
         window.Resources["ContentDialogMaxWidth"] = 900.0;
-        window.PrimaryButtonClick += (_, args) =>
+        void Accept(ContentDialog sender, ContentDialogButtonClickEventArgs args)
         {
             // A mistake keeps the form open with what was typed.
             if (Read() is { Read: { } read }) answers = read;
             else args.Cancel = true;
-        };
+        }
+        window.PrimaryButtonClick += Accept;
+        window.SecondaryButtonClick += Accept;
         Update();
-        return await window.ShowAsync() == ContentDialogResult.Primary ? answers : null;
+        var action = await window.ShowAsync();
+        return action == ContentDialogResult.None ? null : (answers, action == ContentDialogResult.Secondary);
     }
 }

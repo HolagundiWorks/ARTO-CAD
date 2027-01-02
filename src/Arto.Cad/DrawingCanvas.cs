@@ -26,6 +26,10 @@ internal sealed partial class DrawingCanvas : UserControl
     private readonly Grid root = new();
     private WriteableBitmap? bitmap;
     private DrawingView view = new(1, 0, 0);
+    private double fitScale = 1;
+    private (Drawing Drawing, string Level, string Tab, string TraceLevel, string TraceTab) fitContext;
+    public string ZoomLabel => view.ZoomLabel(fitScale);
+    public event Action? ZoomChanged;
     private Windows.Foundation.Point pointer;
     private Windows.Foundation.Point? panFrom;
     private Pt? window;
@@ -54,6 +58,7 @@ internal sealed partial class DrawingCanvas : UserControl
         {
             var at = args.GetCurrentPoint(root);
             view = view.ZoomAt(new(at.Position.X, at.Position.Y), at.Properties.MouseWheelDelta > 0 ? 1.2 : 1 / 1.2);
+            ZoomChanged?.Invoke();
             args.Handled = true;
             Track(at.Position);
         };
@@ -92,18 +97,32 @@ internal sealed partial class DrawingCanvas : UserControl
     /// <summary>How much of the foot of the canvas the command bar and its history lie over.</summary>
     public Func<double> Covered { get; set; } = () => 0;
 
-    public void Fit()
+    private DrawingView Fitted(bool includeTrace)
     {
-        fitPending = ActualWidth < 1;
+        var drawing = session.Drawing;
+        fitContext = (drawing, drawing.CurrentLevel, drawing.Tab, drawing.TraceLevel, drawing.TraceTab);
+        var fitted = Renderer.Fit(drawing, ActualWidth, Math.Max(ActualHeight - Covered(), ActualHeight / 3), includeTrace);
+        fitScale = fitted.Scale;
+        return fitted;
+    }
+
+    public void Fit(bool includeTrace = false)
+    {
+        fitPending = ActualWidth < 1 || ActualHeight < 1;
         if (fitPending) return;
         // What is fitted stands clear of the command bar, unless that would leave less than a third of the height.
-        view = Renderer.Fit(session.Drawing, ActualWidth, Math.Max(ActualHeight - Covered(), ActualHeight / 3));
+        view = Fitted(includeTrace);
+        ZoomChanged?.Invoke();
         Invalidate();
     }
 
     public void Zoom(string how)
     {
-        if (how == "Extents") Fit();
+        if (how is "All" or "Extents")
+        {
+            Fit(how == "All");
+            return;
+        }
         else if (how is "In" or "Out") view = view.ZoomAt(new(ActualWidth / 2, ActualHeight / 2), how == "In" ? 2 : 0.5);
         else if (how.Split(' ').Select(v => double.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray() is [var x1, var y1, var x2, var y2]
             && Math.Abs(x2 - x1) > 0 && Math.Abs(y2 - y1) > 0)
@@ -111,6 +130,7 @@ internal sealed partial class DrawingCanvas : UserControl
             var path = new DrawingPath("", "", [new(x1, y1), new(x2, y2)], false);
             view = DrawingView.Fit([path], ActualWidth, ActualHeight, 4);
         }
+        ZoomChanged?.Invoke();
         Invalidate();
     }
 
@@ -169,6 +189,12 @@ internal sealed partial class DrawingCanvas : UserControl
                 boxFrom = at.Position;
                 root.CapturePointer(args.Pointer);
             }
+            else if (session.Current?.WandType is not null)
+            {
+                // Pick the item under the pointer, even if a nearby object has a stronger snap.
+                var raw = view.ToDrawing(new(at.Position.X, at.Position.Y));
+                session.Pick(new(raw.X, raw.Y), tolerance);
+            }
             else session.Pick(cursor, tolerance);
         }
         Invalidate();
@@ -215,6 +241,10 @@ internal sealed partial class DrawingCanvas : UserControl
     /// <summary>The drawing or how it is shown has changed; moving the pointer only needs Invalidate.</summary>
     public void Redraw()
     {
+        var drawing = session.Drawing;
+        if (!fitPending && fitContext != (drawing, drawing.CurrentLevel, drawing.Tab, drawing.TraceLevel, drawing.TraceTab))
+            Fitted(includeTrace: true);
+        ZoomChanged?.Invoke();
         stale = true;
         Invalidate();
     }

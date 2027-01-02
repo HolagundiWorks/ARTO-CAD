@@ -43,7 +43,7 @@ public sealed record ProjectFile(
         return JsonSerializer.Serialize(new ProjectFile(Kind, 1,
             Arto.Cad.Project.Fields.Where(f => Arto.Cad.Project.Get(drawing, f.Key).Length > 0 && !f.Key.StartsWith("sheet.", StringComparison.Ordinal))
                 .ToDictionary(f => f.Key, f => Arto.Cad.Project.Get(drawing, f.Key)),
-            drawing.Levels.Select(l => l with { Elevation = Math.Round(l.Elevation * mm, 4) }).ToList(),
+            drawing.Levels.Where(l => Arto.Cad.Levels.IsFloor(l.Name)).Select(l => l with { Elevation = Math.Round(l.Elevation * mm, 4) }).ToList(),
             Standards.Levels.ToDictionary(l => l.Key, l => Standards.Height(drawing, l.Key)),
             [.. WallTypes.All(drawing)],
             Standards.Groups.ToDictionary(g => g, g => Standards.All(drawing, g).ToList()), [.. Arto.Cad.Specifications.All(drawing)]), Options);
@@ -74,13 +74,6 @@ public sealed record ProjectFile(
     {
         foreach (var (key, value) in file.Project ?? [])
             if (Arto.Cad.Project.Field(key) is { } field) Arto.Cad.Project.Set(drawing, field.Key, value);
-        foreach (var level in file.Levels ?? [])
-        {
-            var elevation = level.Elevation / drawing.MetresPerUnit;
-            var at = drawing.Levels.FindIndex(l => l.Name.Equals(level.Name, StringComparison.OrdinalIgnoreCase));
-            if (at < 0) Arto.Cad.Levels.Add(drawing, level.Name, elevation);
-            else drawing.Levels[at] = drawing.Levels[at] with { Elevation = elevation };
-        }
         foreach (var (key, value) in file.Heights ?? [])
             if (Standards.Levels.Any(l => l.Key == key)) Standards.SetHeight(drawing, key, value);
         var mm = 0.001 / drawing.MetresPerUnit;
@@ -104,6 +97,15 @@ public sealed record ProjectFile(
                 changed++;
             }
         changed += Placing.Refresh(drawing);
+        var entries = drawing.Levels.Select(l => new LevelEntry(l.Name, l.Name, l.Elevation)).ToList();
+        foreach (var level in file.Levels ?? [])
+        {
+            var at = entries.FindIndex(l => l.Name.Equals(level.Name, StringComparison.OrdinalIgnoreCase));
+            var entry = new LevelEntry(at < 0 ? null : entries[at].Was, level.Name, level.Elevation / drawing.MetresPerUnit);
+            if (at < 0) entries.Add(entry);
+            else entries[at] = entry;
+        }
+        if (entries.Count > 0) Arto.Cad.Levels.Define(drawing, entries);
         return $"{WallTypes.All(drawing).Count} wall types, {Standards.Groups.Sum(g => Standards.All(drawing, g).Count)} component types; {changed} objects brought up to date.";
     }
 }

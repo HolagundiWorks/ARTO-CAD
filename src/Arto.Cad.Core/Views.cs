@@ -74,7 +74,7 @@ public static class Disciplines
     {
         ["Concept"] = [SketchLayer], ["Working"] = ["A-WALL", "A-DOOR", "A-GLAZ", "A-FURN", "A-ANNO-TEXT", "A-ANNO-DIMS"],
         ["Electrical"] = ["E-LITE", "E-POWR"], ["Plumbing"] = ["P-FIXT", "P-PIPE"],
-        ["Structural"] = ["S-COLS", "S-BEAM", "S-FOOT", "S-LINT"], ["Site"] = ["L-SITE", "C-PROP"]
+        ["Structural"] = ["S-COLS", "S-BEAM", "S-FOOT", "S-LINT", Levels.CentreLayer], ["Site"] = ["L-SITE", "C-PROP"]
     };
 
     public static void Open(Drawing drawing, DisciplineTab tab)
@@ -104,6 +104,10 @@ public sealed record LevelEntry(string? Was, string Name, double Elevation);
 public static class Levels
 {
     public const string Layer = "A-LEVL";
+    public const string Centre = "Centre-Lines";
+    public const string CentreLayer = "S-CENTRE";
+    public static bool IsCentre(string name) => Same(name, Centre);
+    public static bool IsFloor(string name) => !IsCentre(name) && !IsView(name);
 
     public static bool IsView(string name) =>
         name.Contains("Section", StringComparison.OrdinalIgnoreCase) || name.Contains("Elevation", StringComparison.OrdinalIgnoreCase);
@@ -121,29 +125,52 @@ public static class Levels
         Check(name);
         if (drawing.Levels.Any(l => Same(l.Name, name))) throw new InvalidOperationException($"There is a level {name} already.");
         // The first level takes what is drawn so far; the grid belongs to every floor.
-        if (drawing.Levels.Count == 0)
+        if (IsFloor(name) && !drawing.Levels.Any(l => IsFloor(l.Name)))
             foreach (var entity in drawing.Entities.ToArray())
-                drawing.Replace(entity with { Level = entity.Layer.Contains("GRID", StringComparison.OrdinalIgnoreCase) ? Drawing.EveryLevel : name });
+                if (entity.Level.Length == 0)
+                    drawing.Replace(entity with { Level = entity.Layer.Contains("GRID", StringComparison.OrdinalIgnoreCase) ? Drawing.EveryLevel : name });
         drawing.Levels.Add(new(name, elevation));
         if (drawing.CurrentLevel.Length == 0) drawing.CurrentLevel = name;
+    }
+
+    /// <summary>Validate and regenerate the views before replacing the live drawing.</summary>
+    public static void Apply(Drawing drawing, IReadOnlyList<LevelEntry> entries)
+    {
+        var trial = drawing.Snapshot();
+        Define(trial, entries);
+        drawing.Restore(trial);
     }
 
     /// <summary>Makes the levels those listed. A level with objects on it cannot be left out.</summary>
     public static void Define(Drawing drawing, IReadOnlyList<LevelEntry> entries)
     {
-        foreach (var entry in entries) Check(entry.Name);
+        foreach (var entry in entries)
+        {
+            Check(entry.Name);
+            if (!double.IsFinite(entry.Elevation)) throw new InvalidOperationException("Enter a finite floor elevation.");
+            if (entry.Was is { } old && IsCentre(old) != IsCentre(entry.Name))
+                throw new InvalidOperationException("Centre-Lines is reserved for the foundation plan.");
+        }
         if (entries.GroupBy(e => e.Name, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } twice)
             throw new InvalidOperationException($"Two levels are named {twice.Key}.");
+        var floors = entries.Where(e => IsFloor(e.Name)).OrderBy(e => e.Elevation).ToList();
+        var slab = Standards.Height(drawing, "slab") / (drawing.MetresPerUnit * 1000);
+        if (floors.Zip(floors.Skip(1)).Any(p => p.Second.Elevation - p.First.Elevation <= slab))
+            throw new InvalidOperationException("Floor-to-floor height must exceed slab thickness.");
         var kept = entries.Where(e => e.Was is not null).ToDictionary(e => e.Was!, e => e, StringComparer.OrdinalIgnoreCase);
         foreach (var level in drawing.Levels.Where(l => !kept.ContainsKey(l.Name)))
             if (drawing.Entities.Any(e => Same(e.Level, level.Name) && !Same(e.Layer, Layer)))
                 throw new InvalidOperationException($"{level.Name} has objects on it. Erase them first.");
-        drawing.Entities.RemoveAll(e => Same(e.Layer, Layer));
-
+        drawing.Entities.RemoveAll(e => Same(e.Layer, Layer) && IsView(e.Level) && !kept.ContainsKey(e.Level));
         // All renames at once, so that two levels can exchange names.
         string Renamed(string name) => kept.TryGetValue(name, out var to) ? to.Name : name;
-        foreach (var entity in drawing.Entities.Where(e => kept.ContainsKey(e.Level)).ToArray())
-            drawing.Replace(entity with { Level = Renamed(entity.Level) });
+        foreach (var entity in drawing.Entities.Where(e => kept.ContainsKey(e.Level) || e.Key.StartsWith("view:", StringComparison.Ordinal)).ToArray())
+        {
+            var key = entity.Key.StartsWith("view:", StringComparison.Ordinal) ? "view:" + Renamed(entity.Key[5..])
+                : entity.Key.StartsWith("generated:", StringComparison.Ordinal) ? "generated:" + Renamed(entity.Key[10..]) : entity.Key;
+            drawing.Replace(entity with { Level = Renamed(entity.Level), Key = key });
+        }
+        var oldFloors = drawing.Levels.Where(l => IsFloor(l.Name)).OrderBy(l => l.Elevation).ToList();
         var current = Renamed(drawing.CurrentLevel);
         var traced = Renamed(drawing.TraceLevel);
         drawing.Levels.Clear();
@@ -151,40 +178,96 @@ public static class Levels
         foreach (var entry in entries)
             if (entry.Was is null) Add(drawing, entry.Name, entry.Elevation);
             else drawing.Levels.Add(new(entry.Name, entry.Elevation));
-        drawing.CurrentLevel = drawing.Levels.FirstOrDefault(l => Same(l.Name, current))?.Name ?? drawing.Levels.FirstOrDefault()?.Name ?? "";
+        drawing.CurrentLevel = drawing.Levels.FirstOrDefault(l => Same(l.Name, current))?.Name
+            ?? drawing.Levels.FirstOrDefault(l => IsFloor(l.Name))?.Name ?? drawing.Levels.FirstOrDefault()?.Name ?? "";
         drawing.TraceLevel = drawing.Levels.Any(l => Same(l.Name, traced)) ? traced : "";
+        foreach (var plan in Design.In(drawing).Where(p => p.Design is StairDesign && p.View == "Plan").DistinctBy(p => p.Mark).ToList())
+        {
+            var start = floors.FindIndex(f => Same(f.Name, plan.Anchor.Level));
+            if (start < 0) continue;
+            var previous = oldFloors.FindIndex(f => Same(Renamed(f.Name), plan.Anchor.Level));
+            var oldBase = previous >= 0 ? oldFloors[previous].Elevation : 0;
+            var datum = floors[start].Elevation;
+            var answers = plan.Answers.Copy();
+            var scale = drawing.MetresPerUnit * 1000;
+            var follows = previous < 0 || previous + 1 >= oldFloors.Count ||
+                Math.Abs(answers.Number("Rise") - (oldFloors[previous + 1].Elevation - oldBase) * scale) < 0.001;
+            if (follows && start + 1 < floors.Count) answers.Set("Rise", (floors[start + 1].Elevation - datum) * scale);
+            if (answers.Number("Rise") != plan.Answers.Number("Rise")) Design.Redraw(drawing, plan, answers, refreshViews: false);
+            if (oldBase == datum) continue;
+            var section = Design.In(drawing).FirstOrDefault(p => p.Design is StairDesign && p.Mark == plan.Mark && p.View == "Section" && IsView(p.Anchor.Level));
+            if (section is null) continue;
+            var move = Xf.Move(new(0, datum - oldBase));
+            foreach (var e in drawing.Entities.Where(e => e.Group == section.Anchor.Group && e.Level == section.Anchor.Level).ToList())
+                drawing.Replace(e.Apply(move));
+        }
         Annotate(drawing);
     }
 
     /// <summary>Draws the line of every floor, with its name and height, in each section and elevation.</summary>
-    public static void Annotate(Drawing drawing)
+    public static void Annotate(Drawing drawing, string? newView = null)
     {
-        drawing.Entities.RemoveAll(e => Same(e.Layer, Layer));
-        var floors = drawing.Levels.Where(l => !IsView(l.Name)).ToList();
+        var floors = drawing.Levels.Where(l => IsFloor(l.Name)).OrderBy(l => l.Elevation).ToList();
         var views = drawing.Levels.Where(l => IsView(l.Name)).ToList();
-        if (floors.Count > 0 && views.Count > 0)
+        foreach (var view in views)
+        {
+            var source = drawing.Entities.OfType<LineEntity>().FirstOrDefault(e => e.Key == "view:" + view.Name);
+            if (source is null || view.Name == newView) continue;
+            var key = "generated:" + view.Name;
+            var cut = view.Name.Contains("Section", StringComparison.OrdinalIgnoreCase);
+            var direction = Elevator.LookTowards(drawing, source.A, source.B, cut);
+            var made = Elevator.Make(drawing, source.A, source.B, direction, default, cut, "A-SECT", "A-ELEV", includeMarks: false);
+            drawing.Entities.RemoveAll(e => e.Key == key && Same(e.Level, view.Name));
+            foreach (var entity in made) drawing.Add(entity with { Level = view.Name, Group = source.Group, Key = key });
+        }
+        var placed = drawing.Entities.OfType<LineEntity>().Where(e => e.Layer == Layer && e.Key.StartsWith("datum:", StringComparison.Ordinal))
+            .DistinctBy(e => e.Group).ToList();
+        drawing.Entities.RemoveAll(e => Same(e.Layer, Layer) && (IsView(e.Level) && e.Group.Length == 0 || e.Key.StartsWith("datum:", StringComparison.Ordinal)));
+        if (floors.Count > 0 && (views.Count > 0 || placed.Count > 0))
         {
             drawing.SetLayer(drawing.Layers.FirstOrDefault(l => Same(l.Name, Layer)) ?? LayerMap.Standard.First(l => l.Name == Layer));
-            var measured = drawing.Entities.Where(e => !IsView(e.Level) && e is not XLineEntity).ToList();
-            if (measured.Count == 0) measured = drawing.Entities.Where(e => e is not XLineEntity && !Same(e.Layer, Layer)).ToList();
-            var plan = measured.SelectMany(e => e.Curves(drawing)).SelectMany(c => Geo.Flatten([c])).ToList();
-            var metre = 1 / drawing.MetresPerUnit;
-            var (left, right) = plan.Count > 0 ? (plan.Min(p => p.X), plan.Max(p => p.X)) : (0, 15 * metre);
-            var h = drawing.TextHeight;
-            (left, right) = (left - 4 * h, Math.Max(right, left + 10 * h) + 4 * h);
+            foreach (var line in placed)
+            {
+                if (!double.TryParse(line.Key[6..], System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out var datum)) continue;
+                foreach (var mark in Marks(drawing, floors, line.A.X, line.B.X, datum, line.Key))
+                    drawing.Add(mark with { Level = line.Level, Group = line.Group });
+            }
             foreach (var view in views)
-                foreach (var floor in floors)
-                {
-                    var y = floor.Elevation;
-                    var mark = new Pt(right + h, y);
-                    drawing.Add(new LineEntity(new(left, y), new(right + h * 14, y)) { Layer = Layer, Level = view.Name });
-                    drawing.Add(new PolyEntity([new(mark), new(mark + new Pt(-h / 2, h * 0.75)), new(mark + new Pt(h / 2, h * 0.75))], true)
-                        { Layer = Layer, Level = view.Name });
-                    drawing.Add(new TextEntity(new(right + h * 2, y + h * 0.5), h, 0,
-                        $"{floor.Name} {Commands.Elevation(drawing, y)}") { Layer = Layer, Level = view.Name });
-                }
+            {
+                var measured = drawing.Entities.Where(e => Same(e.Level, view.Name) && e is not XLineEntity && !Same(e.Layer, Layer)).ToList();
+                if (measured.Count == 0) measured = drawing.Entities.Where(e => IsFloor(e.Level) && e is not XLineEntity && !Same(e.Layer, Layer)).ToList();
+                var points = measured.SelectMany(e => e.Curves(drawing)).SelectMany(c => Geo.Flatten([c])).ToList();
+                var (left, right) = points.Count > 0 ? (points.Min(p => p.X), points.Max(p => p.X)) : (0, 15 / drawing.MetresPerUnit);
+                var h = drawing.TextHeight;
+                foreach (var mark in Marks(drawing, floors, left - 4 * h, Math.Max(right, left + 10 * h) + 18 * h, 0))
+                    drawing.Add(mark with { Level = view.Name });
+            }
         }
         drawing.Changed();
+    }
+
+    internal static IEnumerable<Entity> Marks(Drawing drawing, IEnumerable<Storey> floors, double left, double right, double datum, string key = "")
+    {
+        var h = drawing.TextHeight;
+        Storey? previous = null;
+        foreach (var floor in floors)
+        {
+            var y = datum + floor.Elevation;
+            var mark = new Pt(right - 13 * h, y);
+            yield return new LineEntity(new(left, y), new(right, y)) { Layer = Layer, Key = key };
+            yield return new PolyEntity([new(mark), new(mark + new Pt(-h / 2, h * 0.75)), new(mark + new Pt(h / 2, h * 0.75))], true)
+                { Layer = Layer, Key = key };
+            yield return new TextEntity(new(mark.X + h, y + h * 0.5), h, 0,
+                $"{floor.Name} {Commands.Elevation(drawing, floor.Elevation)}") { Layer = Layer, Key = key };
+            if (previous is not null)
+            {
+                var rise = floor.Elevation - previous.Elevation;
+                yield return new TextEntity(new(mark.X + h, y - rise / 2), h, 0,
+                    $"F to F {drawing.Format(rise)} {drawing.Units}") { Layer = Layer, Key = key };
+            }
+            previous = floor;
+        }
     }
 }
 
@@ -206,7 +289,7 @@ public static partial class Commands
         if (DrawingSet.Is(s.Drawing) && which.Keyword != "All" && kind != DrawingSet.Get(s.Drawing, DrawingSet.KindKey))
         {
             var floor = DrawingSet.Get(s.Drawing, DrawingSet.FloorKey);
-            if (Arto.Cad.Levels.IsView(floor)) floor = DrawingSet.LowestFloor(s.Drawing);
+            if (!Arto.Cad.Levels.IsFloor(floor)) floor = DrawingSet.LowestFloor(s.Drawing);
             s.Request("DRAWING", $"{kind} {floor}");
             yield break;
         }

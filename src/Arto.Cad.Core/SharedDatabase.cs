@@ -120,6 +120,7 @@ public sealed class SharedSync(string file)
     private static readonly string[] Shared = ["project", "level", "height", "wall", "type", "spec"];
     private Dictionary<string, string> agreed = new(StringComparer.Ordinal);
     private bool met;
+    private readonly Dictionary<string,string?> published = new();
 
     public string File { get; } = file;
 
@@ -214,13 +215,18 @@ public sealed class SharedSync(string file)
         foreach (var id in result.Keys.Union(theirs.Keys))
             if (result.GetValueOrDefault(id) != theirs.GetValueOrDefault(id)) SharedDatabase.Put(db, transaction, id, result.GetValueOrDefault(id));
 
+        (string Id,string? Payload)? nextSheet = null;
         if (drawingName is not null)
         {
             var (id, payload, count) = Quantities(drawing, drawingName);
             var there = rows.GetValueOrDefault(id);
+            if (there != payload && published.TryGetValue(id, out var previous) && previous != there)
+                throw new InvalidOperationException("Another window updated this takeoff. Reopen the drawing from Launcher.");
             if (there != payload && (count > 0 || there is not null)) SharedDatabase.Put(db, transaction, id, payload);
+            nextSheet = (id, count > 0 || there is not null ? payload : null);
         }
         transaction.Commit();
+        if (nextSheet is { } sheet) published[sheet.Id] = sheet.Payload;
         (agreed, met) = (result, true);
         return taken;
     }

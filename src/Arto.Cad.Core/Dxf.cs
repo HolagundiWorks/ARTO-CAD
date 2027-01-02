@@ -234,6 +234,8 @@ public static partial class Dxf
             {
                 foreach (var piece in value.Replace("\n", @"\P").Chunk(30)) lines.Add("T|" + new string(piece));
             }
+            if (entity.Reinforcement is { } detail)
+                foreach (var chunk in System.Text.Json.JsonSerializer.Serialize(detail).Chunk(30)) lines.Add("BBS1|" + new string(chunk));
             lines.AddRange(entity.Tags.Select(t => string.Join('|', "TAKEOFF", t.Item, t.Mode,
                 string.Join(' ', t.Factors.Select(f => f.ToString("R", Invariant))), t.Deduct ? "1" : "0")));
             if (entity.Level.Length > 0) lines.Add("LEVEL|" + entity.Level);
@@ -508,6 +510,37 @@ public static partial class Dxf
                         var sweep = Geo.Positive(record.Number(51) * Math.PI / 180 - from);
                         entity = new ArcEntity(record.Point(), record.Number(40), from, sweep == 0 ? Math.Tau : sweep);
                         break;
+                    case "LEADER" when record.Number(72)==0:
+                    {
+                        var points=new List<Pt>();
+                        double? x=null;
+                        foreach(var (code,value) in record.Values)
+                        {
+                            if(code==10) x=Parse(value);
+                            if(code==20 && x.HasValue) { points.Add(new(x.Value,Parse(value))); x=null; }
+                        }
+                        if(points.Count>=2 && points[0].DistanceTo(points[1])>Geo.Eps)
+                            entity=record.Number(71)==1 ? new LeaderEntity(points,"",Math.Min(drawing.TextHeight,points[0].DistanceTo(points[1])/3))
+                                : new PolyEntity(points.Select(p=>new Vertex(p)).ToArray(),false);
+                        break;
+                    }
+                    case "HATCH" when record.Number(70)==1 && record.Number(91)==1 && ((int)record.Number(92)&2)!=0 && record.Number(73)==1:
+                    {
+                        // The elevation point precedes the boundary. Only read one closed polyline loop.
+                        var loop=new List<Vertex>();
+                        foreach(var (code,value) in record.Values.SkipWhile(pair=>pair.Item1!=93).Skip(1).TakeWhile(pair=>pair.Item1!=97))
+                        {
+                            if(code==10) loop.Add(new(new(Parse(value),0)));
+                            else if(code==20 && loop.Count>0) loop[^1]=loop[^1] with {P=loop[^1].P with {Y=Parse(value)}};
+                            else if(code==42 && loop.Count>0) loop[^1]=loop[^1] with {Bulge=Parse(value)};
+                        }
+                        if(loop.Count==record.Number(93) && loop.Count>=2)
+                        {
+                            var boundary=Geo.Flatten(new PolyEntity(loop,true).Edges());
+                            if(boundary.Count>=3) entity=new HatchEntity(boundary,"FILL",drawing.TextHeight/2,0);
+                        }
+                        break;
+                    }
                     case "LWPOLYLINE":
                         var vertices = new List<Vertex>();
                         foreach (var (code, value) in record.Values)
@@ -550,6 +583,8 @@ public static partial class Dxf
                     Override = string.Concat(own.Where(l => l.StartsWith("DIMTEXT|", StringComparison.Ordinal)).Select(l => l[8..])),
                     Ends = own.Contains("DIMENDS|Arrow") ? "Arrow" : own.Contains("DIMENDS|Dot") ? "Dot" : "Tick"
                 };
+            var bbs = string.Concat(own.Where(l => l.StartsWith("BBS1|",StringComparison.Ordinal)).Select(l=>l[5..]));
+            if (bbs.Length>0) entity=entity with { Reinforcement=System.Text.Json.JsonSerializer.Deserialize<Rebar>(bbs) };
             if (own.FirstOrDefault(l => l.StartsWith("GROUP|", StringComparison.Ordinal)) is { } grouped) entity = entity with { Group = grouped[6..] };
             if (own.FirstOrDefault(l => l.StartsWith("KEY|", StringComparison.Ordinal)) is { } named) entity = entity with { Key = named[4..] };
             if (entity is InsertEntity placed && own.Select(l => l.Split('|')).FirstOrDefault(f => f is ["MARK", _, _, ..]) is { } mark)

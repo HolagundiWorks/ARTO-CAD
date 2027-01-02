@@ -21,7 +21,7 @@ public sealed record TagEntity(string Target, IReadOnlyList<Pt> Points, double H
                 var group = insert.Block.StartsWith("WINDOW", StringComparison.Ordinal) ? Standards.Window : Standards.Door;
                 var type = Standards.Find(drawing, group, insert.Code);
                 if (type is not null && !Placing.Fits(drawing, type, insert)) type = null;
-                var height = insert.Height > 0 ? insert.Height : type?.Height ?? 0;
+                var height = Takeoff.OpeningHeight(drawing, insert);
                 var width = type is not null ? Size(type.Width)
                     : Schedules.DrawnWidth(drawing, insert.Block);
                 return Lines(Openings.Number(insert), $"{insert.Code}  {width}{(height > 0 ? " × " + Size(height) : "")}".Trim(),

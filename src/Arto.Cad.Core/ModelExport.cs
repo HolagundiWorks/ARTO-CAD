@@ -34,7 +34,7 @@ public static class ModelExport
         double[] At(Pt p) => [M(p.X), M(p.Y)];
         double Units(double mm) => mm * 0.001 / metres;
 
-        var floors = plans.Levels.Where(l => !Levels.IsView(l.Name)).OrderBy(l => l.Elevation).ToList();
+        var floors = plans.Levels.Where(l => Levels.IsFloor(l.Name)).OrderBy(l => l.Elevation).ToList();
         var storeys = floors.Count == 0 ? [("", 0.0)] : floors.Select(f => (f.Name, f.Elevation)).ToList();
         var slab = Units(Standards.Height(plans, "slab"));
         var levels = new List<object>();

@@ -8,7 +8,7 @@ namespace Arto.Cad;
 internal sealed partial class MainWindow
 {
     private const double Flare = 8;
-    private static readonly string[] Offered = ["Ground", "Section-A", "North-Elevation"];
+    private static readonly string[] Offered = ["Ground"];
 
     // Neighbours share the room their curves take.
     private readonly StackPanel disciplineTabs = new() { Orientation = Orientation.Horizontal, Spacing = -Flare };
@@ -94,36 +94,86 @@ internal sealed partial class MainWindow
         trace.Content = Icons.Label("layers", under.Length == 0 ? "Trace" : $"Trace: {string.Join(" + ", under)}");
 
         // Floors from the lowest up, then the sections and elevations in the order they were made.
-        var levels = drawing.Levels.Where(l => !Levels.IsView(l.Name)).OrderBy(l => l.Elevation)
+        var levels = drawing.Levels.Where(l => Levels.IsFloor(l.Name)).OrderBy(l => l.Elevation)
             .Concat(drawing.Levels.Where(l => Levels.IsView(l.Name))).ToList();
         // Before any level is defined, the usual ones are offered; choosing one defines it.
         var names = levels.Count > 0 ? levels.Select(l => l.Name).ToArray() : Offered;
+        if (SetFolder() is { } folder && Directory.Exists(folder))
+        {
+            var views = DrawingSet.List(folder, DrawingSet.Get(drawing, DrawingSet.NameKey))
+                .Where(n => n.StartsWith("Section-", StringComparison.OrdinalIgnoreCase) || n.StartsWith("Elevation-", StringComparison.OrdinalIgnoreCase));
+            names = names.Concat(views).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        }
         var state = $"{levels.Count > 0}|{string.Join('|', names)}";
         if (state != levelsShown)
         {
             levelsShown = state;
+            projectNames = names;
+            RefreshProjectTree();
             levelTabs.Children.Clear();
-            foreach (var name in names) levelTabs.Children.Add(ViewTab(name, name, false, () => ShowLevel(name)));
+            levelTabs.Children.Add(ViewTab("Centre lines", Levels.Centre, false, () => ShowLevel(Levels.Centre)));
+            foreach (var name in names.Where(Levels.IsFloor)) levelTabs.Children.Add(ViewTab(name, name, false, () => ShowLevel(name)));
             var edit = Shaped(new Button { Content = "Edit levels…", Height = 24, MinHeight = 24, Padding = new(8, 0, 8, 0), Margin = new(Flare, 0, 0, 0) }, false);
             edit.Click += (_, _) => ProjectDetails("Levels");
             levelTabs.Children.Add(edit);
+            foreach (var name in names.Where(Levels.IsView)) levelTabs.Children.Add(ViewTab(name, name, false, () => ShowLevel(name)));
         }
         // A drawing without levels is its ground floor.
         Open(levelTabs, drawing.Levels.Count > 0 ? drawing.CurrentLevel : "Ground");
     }
 
+    private string[] projectNames = [];
+    private readonly HashSet<string> expandedBranches = ["Floors"];
+    private bool filteringTree;
+
+    private void RefreshProjectTree()
+    {
+        var roots = leftPane.ProjectTree.RootNodes;
+        if (!filteringTree && roots.Count > 0)
+        {
+            expandedBranches.Clear();
+            foreach (var node in roots.Where(n => n.IsExpanded)) expandedBranches.Add((string)node.Content);
+        }
+        var filter = leftPane.TreeFilter.Text.Trim();
+        filteringTree = filter.Length > 0;
+        roots.Clear();
+        void Branch(string title, IEnumerable<string> children)
+        {
+            var node = new TreeViewNode { Content = title, IsExpanded = filteringTree || expandedBranches.Contains(title) };
+            var match = title.Contains(filter, StringComparison.OrdinalIgnoreCase);
+            foreach (var child in children.Where(c => match || c.Contains(filter, StringComparison.OrdinalIgnoreCase)))
+                node.Children.Add(new TreeViewNode { Content = child });
+            if (match || node.Children.Count > 0) roots.Add(node);
+        }
+        Branch("Floors", projectNames.Where(Levels.IsFloor));
+        Branch("Sections", projectNames.Where(n => Levels.IsView(n) && !IsElevation(n) && !IsStairDetail(n)));
+        Branch("Elevations", projectNames.Where(IsElevation));
+        Branch("Stair details", projectNames.Where(IsStairDetail));
+        Branch("Foundations", [Levels.Centre]);
+        Branch("Schedules", Schedules.Names);
+    }
+
+    private static bool IsElevation(string name) => name.Contains("Elevation", StringComparison.OrdinalIgnoreCase);
+    private static bool IsStairDetail(string name) => name.StartsWith("ST", StringComparison.OrdinalIgnoreCase)
+        && name.EndsWith("-Section", StringComparison.OrdinalIgnoreCase);
+
     private void ShowLevel(string name)
     {
-        if (session.Drawing.Levels.Count == 0 && name != "Ground")
+        if (Levels.IsCentre(name))
         {
-            session.Cancel();
-            // All the offered ones, so that choosing one does not take the other tabs away.
-            session.Change(drawing => Levels.Define(drawing, [.. Offered.Select(n => new LevelEntry(null, n, 0))]));
+            Run(["LEVEL", "Centre"]);
+            canvas.Fit();
+            return;
         }
         if (session.Drawing.Levels.Count == 0) { Refresh(); return; }
         var from = session.Drawing.CurrentLevel;
         if (!name.Equals(from, StringComparison.OrdinalIgnoreCase))
         {
+            if (DrawingSet.Is(session.Drawing) && Levels.IsView(name) && session.Drawing.Levels.All(l => l.Name != name))
+            {
+                _ = DrawingFiles($"{DrawingSet.View} {name}");
+                return;
+            }
             Run(["LEVEL", "Set", name]);
             // A section or elevation is a space of its own, so it is brought into sight.
             if (Levels.IsView(name) || Levels.IsView(from)) canvas.Fit();
@@ -136,7 +186,7 @@ internal sealed partial class MainWindow
     {
         var drawing = session.Drawing;
         var here = drawing.Levels.FirstOrDefault(l => l.Name.Equals(drawing.CurrentLevel, StringComparison.OrdinalIgnoreCase))?.Elevation ?? 0;
-        return drawing.Levels.Where(l => !Levels.IsView(l.Name) && !l.Name.Equals(drawing.CurrentLevel, StringComparison.OrdinalIgnoreCase))
+        return drawing.Levels.Where(l => Levels.IsFloor(l.Name) && !l.Name.Equals(drawing.CurrentLevel, StringComparison.OrdinalIgnoreCase))
             .OrderBy(l => l.Elevation > here).ThenBy(l => Math.Abs(l.Elevation - here)).Select(l => l.Name);
     }
 

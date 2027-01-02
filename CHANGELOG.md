@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Extract tagged slab bays and straight mats in Quantities. Save working copies for unsupported DXF objects. Building and Structure share menu and pane commands.
+
+- Draft supports circular column reinforcement, straight DXF leaders and simple solid polyline hatches.
+
 - What the ARTO CAD Kit did in AutoCAD is now in ARTO Draft, in the new Tools menu and as commands:
   - STAIR asks for the sizes in a form with a picture, then draws the plan and the section: straight, dog-leg, L- and U-shaped,
     with landings or winders. LIFT, ESCALATOR and BALUSTRADE work the same way, and STAIREDIT changes any of them later.

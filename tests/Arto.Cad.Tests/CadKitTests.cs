@@ -90,8 +90,9 @@ public class CadKitTests
         answers.Set("Rise", 2700);
         answers.Set("Mark", "S9");
         session.Ready(answers);
-        foreach (var line in new[] { "-STAIR", "0,0", "1,0", "" }) session.Submit(line);
-        var placed = Design.In(session.Drawing).Single();
+        foreach (var line in new[] { "-STAIR", "0,0", "1,0" }) session.Submit(line);
+        var placed = Design.In(session.Drawing).Single(p => p.View == "Plan");
+        Assert.Equal(2700, Design.In(session.Drawing).Single(p => p.View == "Section").Answers.Number("Rise"));
         Assert.Equal(("S9", 2700.0), (placed.Mark, placed.Answers.Number("Rise")));
         // The next one is asked for again: its height follows the levels and it has a mark of its own.
         var next = session.DesignAnswers(Design.Of("STAIR"));
@@ -142,7 +143,7 @@ public class CadKitTests
     public void A_copied_staircase_is_not_the_first_one_and_changes_by_itself()
     {
         var session = Run("STAIR 0,0 1,0", "COPY ALL  0,0 0,9000");
-        var two = Design.In(session.Drawing).ToList();
+        var two = Design.In(session.Drawing).Where(p => p.View == "Plan").ToList();
         Assert.Equal(2, two.Count);
         Assert.NotEqual(two[0].Anchor.Group, two[1].Anchor.Group);
     }
@@ -236,6 +237,27 @@ public class CadKitTests
         Assert.Contains("The tables placed are up to date.", Said(session, "SCHEDULE Update"));
         Assert.True(at.DistanceTo(Title().At) < 0.01);
         Assert.Contains(session.Drawing.Entities.OfType<TextEntity>(), t => t.Text == "3");
+    }
+
+    [Fact]
+    public void Boq_counts_the_stair_once_and_includes_slab_and_reinforcement()
+    {
+        var drawing = Again(Run("STAIR 0,-9000 1,-9000", "SLAB 0,0 9000,5000").Drawing);
+        var rows = Schedules.Of(drawing, "BOQ").Rows;
+        Assert.Single(rows, r => r[0].StartsWith("Stair ") && r[0].EndsWith(" concrete"));
+        Assert.DoesNotContain(rows, r => r[0] == "Stairs concrete");
+        Assert.Contains(rows, r => r[0] == "Slabs concrete" && r[1] == "m3");
+        var shared = Takeoff.Sheet(drawing, "plan.dxf").Rows;
+        foreach (var mark in new[] { "Slabs concrete", "Slabs shuttering", "Stair ST1 reinforcement" })
+        {
+            var sent = Assert.Single(shared, r => r.Mark == mark);
+            var shown = Assert.Single(rows, r => r[0] == mark);
+            Assert.Equal(sent.Unit, shown[1]);
+            Assert.Equal(sent.Quantity, decimal.Parse(shown[2], System.Globalization.CultureInfo.InvariantCulture));
+        }
+        Assert.Equal(decimal.Parse(StructureSchedules.Bars(drawing).Rows.Last()[8], System.Globalization.CultureInfo.InvariantCulture),
+            Assert.Single(shared, r => r.Unit == "kg").Quantity);
+        Assert.Empty(Schedules.Of(Drawing.New(), "BOQ").Rows);
     }
 
     [Fact]

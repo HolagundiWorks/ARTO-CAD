@@ -47,6 +47,7 @@ public abstract record Entity
     public string Level { get; init; } = "";
     public int Id { get; init; }
     public string Layer { get; init; } = "0";
+    public Rebar? Reinforcement { get; init; }
     public IReadOnlyList<TakeTag> Tags { get; init; } = [];
     /// <summary>The layer the object was on before the layer mapper moved it, or empty.</summary>
     public string Source { get; init; } = "";
@@ -580,6 +581,8 @@ public sealed partial class Drawing
             if (!Layers.Any(l => l.Name == Disciplines.SketchLayer)) SetLayer(new(Disciplines.SketchLayer, 8));
             added = added with { Layer = Disciplines.SketchLayer };
         }
+        if (added.Reinforcement is { Link.Length: > 0 } bars && Entities.Any(e=>e.Reinforcement?.Link==bars.Link))
+            added=added with { Reinforcement=bars with { Link=Guid.NewGuid().ToString("N") } };
         if (added is InsertEntity insert) added = Openings.Marked(this, insert);
         Limits.Check(added);
         Entities.Add(added);
@@ -593,14 +596,25 @@ public sealed partial class Drawing
         if (at < 0) return;
         if (entity is InsertEntity insert) entity = Openings.Marked(this, insert);
         Limits.Check(entity);
+        if (entity.Reinforcement is {} bars)
+        {
+            entity=entity with { Reinforcement=bars.Identified() };
+            Rebar.Refresh(this,Entities[at],entity);
+            at=Entities.FindIndex(e=>e.Id==entity.Id);
+        }
         Entities[at] = entity;
         Changed();
+        if (entity.Reinforcement!=null) Schedules.Refresh(this,"Bars");
     }
 
     public void Remove(IEnumerable<int> ids)
     {
         var gone = ids.ToHashSet();
-        if (Entities.RemoveAll(e => gone.Contains(e.Id)) > 0) Changed();
+        bool barsRemoved=Entities.Any(e=>gone.Contains(e.Id) && e.Reinforcement!=null);
+        var links=Entities.Where(e=>gone.Contains(e.Id) && e.Reinforcement is { Link.Length: > 0 })
+            .Select(e=>"BSEC-"+e.Reinforcement!.Link).ToHashSet();
+        if (Entities.RemoveAll(e => gone.Contains(e.Id) || e.Group.Length>=37 && links.Contains(e.Group[..37])) > 0) Changed();
+        if(barsRemoved) Schedules.Refresh(this,"Bars");
     }
 
     public void Changed()

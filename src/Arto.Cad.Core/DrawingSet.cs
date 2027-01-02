@@ -37,9 +37,25 @@ public static class DrawingSet
 
     private static string PathOf(string folder, string name, string kind, string floor) => Path.Combine(folder, FileName(name, kind, floor));
 
-    private static IEnumerable<Storey> Floors(Drawing drawing) => drawing.Levels.Where(l => !Levels.IsView(l.Name)).OrderBy(l => l.Elevation);
+    private static IEnumerable<Storey> Floors(Drawing drawing) => drawing.Levels.Where(l => Levels.IsFloor(l.Name)).OrderBy(l => l.Elevation);
 
     public static string LowestFloor(Drawing drawing) => Floors(drawing).FirstOrDefault()?.Name ?? FirstFloor;
+
+    /// <summary>Prefer the project's ground plan. A saved section or services sheet never becomes the entry point.</summary>
+    public static string? ProjectPlan(string folder, string name)
+    {
+        var files = Directory.GetFiles(folder, "*.dxf");
+        if (files.Length == 0) return null;
+        var ground = PathOf(folder, name, Architecture, FirstFloor);
+        if (File.Exists(ground)) return ground;
+        var plans = files.Where(file => Path.GetFileNameWithoutExtension(file).Contains("-Architecture-", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(file => file, StringComparer.OrdinalIgnoreCase).ToList();
+        if (plans.Count > 0) return plans[0];
+        var main = Path.Combine(folder, name + ".dxf");
+        if (File.Exists(main)) return main;
+        if (files.Length == 1 && !Levels.IsView(Path.GetFileNameWithoutExtension(files[0]))) return files[0];
+        throw new InvalidOperationException("The folder has no unique architectural plan. Check the project in ARTO Launcher.");
+    }
 
     private static bool Underlay(Entity entity) => Same(entity.Layer, References.Layer)
         || entity is InsertEntity insert && insert.Block.StartsWith("XREF-", StringComparison.Ordinal);
@@ -56,11 +72,12 @@ public static class DrawingSet
         }
         (part.Info[NameKey], part.Info[KindKey], part.Info[FloorKey]) = (name, kind, floor);
         if (!Floors(part).Any()) part.Levels.Add(new(FirstFloor, 0));
-        if (kind == View && !part.Levels.Any(l => Same(l.Name, floor))) part.Levels.Add(new(floor, 0));
+        if ((kind == View || Levels.IsCentre(floor)) && !part.Levels.Any(l => Same(l.Name, floor))) part.Levels.Add(new(floor, 0));
         part.CurrentLevel = kind == Site ? LowestFloor(part) : floor;
         part.TraceLevel = "";
         var tab = Disciplines.Tabs.FirstOrDefault(t => t.Name == TabOfKind(kind));
         if (tab is not null) Disciplines.Open(part, tab);
+        if (Levels.IsCentre(floor)) part.CurrentLayer = Levels.CentreLayer;
         if (kind == View)
         {
             var notes = part.Layers.FirstOrDefault(l => Same(l.Name, "A-ANNO-TEXT")) ?? LayerMap.Standard.First(l => l.Name == "A-ANNO-TEXT");
@@ -78,6 +95,7 @@ public static class DrawingSet
         var path = PathOf(folder, name, kind, floor);
         if (File.Exists(path)) return path;
         var part = Part(from, name, kind, floor);
+        if (kind == View) Levels.Annotate(part);
         LayUnder(part, folder);
         Dxf.Save(part, path);
         return path;
@@ -87,7 +105,7 @@ public static class DrawingSet
     public static void LayUnder(Drawing part, string folder)
     {
         var (name, kind, floor) = (Get(part, NameKey), Get(part, KindKey), Get(part, FloorKey));
-        if (name.Length == 0 || kind is Architecture or View) return;
+        if (name.Length == 0 || kind is Architecture or View || Levels.IsCentre(floor)) return;
         var file = PathOf(folder, name, Architecture, kind == Site ? LowestFloor(part) : floor);
         if (!File.Exists(file)) return;
         var block = References.Name(file);
@@ -121,12 +139,14 @@ public static class DrawingSet
         void Put(string kind, string floor, Entity entity) => Of(kind, floor).Entities.Add(entity with { Level = floor });
         // Every floor has its plan, even one with nothing on it yet.
         foreach (var floor in floors) Of(Architecture, floor);
+        if (whole.Levels.Any(l => Levels.IsCentre(l.Name))) Of(Structural, Levels.Centre);
         foreach (var view in whole.Levels.Where(l => Levels.IsView(l.Name))) Of(View, view.Name);
 
         foreach (var entity in whole.Entities.Where(e => !Underlay(e)))
         {
             var kind = KindOf(entity);
             if (Levels.IsView(entity.Level)) Put(View, whole.Levels.First(l => Same(l.Name, entity.Level)).Name, entity);
+            else if (Levels.IsCentre(entity.Level)) Put(Structural, Levels.Centre, entity);
             else if (Same(entity.Layer, Levels.Layer)) continue;
             else if (kind == Site) Of(Site, lowest).Entities.Add(entity);
             else if (entity.Level == Drawing.EveryLevel || entity.Level.Length == 0)
@@ -182,13 +202,13 @@ public static class DrawingSet
         var name = Get(like, NameKey);
         var whole = like.Snapshot();
         whole.Entities.Clear();
-        foreach (var level in whole.Levels.Where(l => Levels.IsView(l.Name)).ToArray()) whole.Levels.Remove(level);
+        whole.Levels.RemoveAll(l => !Levels.IsFloor(l.Name));
         foreach (var file in Files(folder, name, Architecture + "-").Concat(Files(folder, name, Structural + "-")))
         {
             var plan = Dxf.Read(File.ReadAllBytes(file)).Drawing;
             foreach (var level in Floors(plan).Where(l => !whole.Levels.Any(w => Same(w.Name, l.Name)))) whole.Levels.Add(level);
             foreach (var (block, content) in plan.Blocks) whole.Blocks.TryAdd(block, content);
-            foreach (var entity in plan.Entities.Where(e => !Underlay(e) && !Levels.IsView(e.Level) && !Same(e.Layer, Levels.Layer)))
+            foreach (var entity in plan.Entities.Where(e => !Underlay(e) && Levels.IsFloor(e.Level) && !Same(e.Layer, Levels.Layer)))
                 whole.Add(entity);
         }
         return whole;
@@ -205,9 +225,10 @@ public static class DrawingSet
         foreach (var layer in Generated)
             view.SetLayer(view.Layers.FirstOrDefault(l => Same(l.Name, layer)) ?? LayerMap.Standard.First(l => l.Name == layer));
         var made = Elevator.Make(plans, new(Number(1), Number(2)), new(Number(3), Number(4)), new(Number(5), Number(6)), new(0, 0),
-            said[0] == "cut", "A-SECT", "A-ELEV");
+            said[0] == "cut", "A-SECT", "A-ELEV", includeMarks: false);
         view.Entities.RemoveAll(e => Generated.Contains(e.Layer, StringComparer.OrdinalIgnoreCase));
-        foreach (var level in Floors(plans).Where(l => !view.Levels.Any(v => Same(v.Name, l.Name)))) view.Levels.Add(level);
+        view.Levels.RemoveAll(l => Levels.IsFloor(l.Name));
+        view.Levels.AddRange(Floors(plans));
         var group = view.FreeGroup();
         foreach (var entity in made) view.Add(entity with { Id = 0, Level = name, Group = group });
         Levels.Annotate(view);
@@ -248,10 +269,16 @@ public static class DrawingSet
             try
             {
                 var view = Dxf.Read(File.ReadAllBytes(file)).Drawing;
-                if (Get(view, NameKey) != name || Get(view, ViewKey).Length == 0) continue;
+                if (Get(view, NameKey) != name || Get(view, KindKey) != View) continue;
                 plans ??= Compose(folder, from);
                 var before = Drawn(view);
-                Draw(view, plans);
+                if (Get(view, ViewKey).Length > 0) Draw(view, plans);
+                else
+                {
+                    view.Levels.RemoveAll(l => Levels.IsFloor(l.Name));
+                    view.Levels.AddRange(Floors(plans));
+                    Levels.Annotate(view);
+                }
                 if (Drawn(view) == before) continue;
                 Backup.Keep(file, DateTime.UtcNow);
                 Dxf.Save(view, file);

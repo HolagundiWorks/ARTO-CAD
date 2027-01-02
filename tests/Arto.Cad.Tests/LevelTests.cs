@@ -16,6 +16,44 @@ public class LevelTests
     private static int Shown(Session s) => s.Drawing.Entities.Count(s.Drawing.Visible);
 
     [Fact]
+    public void Floor_heights_move_the_upper_floors_and_update_each_view_from_the_datum()
+    {
+        var session = Run("LEVEL New Basement -2400", "LEVEL New Ground 0", "LEVEL New First 3000",
+            "LEVEL New Section-A 0", "LEVEL New North-Elevation 0", "LEVEL Height Ground 2700", "LEVEL Height First 3300");
+        var drawing = session.Drawing;
+        Assert.Equal([-2400d, 300d, 3600d], drawing.Levels.Where(l => Levels.IsFloor(l.Name)).Select(l => l.Elevation));
+        Assert.False(session.Script(["LEVEL Height First 0"]).Ok);
+        foreach (var view in new[] { "Section-A", "North-Elevation" })
+        {
+            var marks = drawing.Entities.Where(e => e.Level == view && e.Layer == Levels.Layer).ToList();
+            Assert.Equal([-2400d, 300d, 3600d], marks.OfType<LineEntity>().Select(l => l.A.Y));
+            Assert.Equal(["Basement -2.400", "Ground +0.300", "F to F 2700 mm", "First +3.600", "F to F 3300 mm"], marks.OfType<TextEntity>().Select(t => t.Text));
+        }
+    }
+
+    [Fact]
+    public void Centre_lines_and_footings_round_trip_without_adding_a_storey()
+    {
+        var session = Run("LINE 0,0 4000,0", "LEVEL Centre", "LINE 0,0 5000,0", "FOOTING 1500 1800 1000,0 4000,0");
+        var drawing = Dxf.Read(Encoding.UTF8.GetBytes(Dxf.Write(session.Drawing))).Drawing;
+        Assert.Equal(Levels.Centre, drawing.CurrentLevel);
+        Assert.Equal("Ground", Assert.Single(drawing.Levels, l => Levels.IsFloor(l.Name)).Name);
+        Assert.Single(drawing.Entities, e => e.Level == "Ground");
+        Assert.Single(drawing.Entities, e => e.Layer == Levels.CentreLayer && drawing.Visible(e));
+        var footings = drawing.Entities.OfType<PolyEntity>().Where(e => e.Layer == "S-FOOT").ToList();
+        Assert.Equal(2, footings.Count);
+        Assert.All(footings, p =>
+        {
+            Assert.True(p.Closed);
+            Assert.Equal(1500, p.Vertices.Max(v => v.P.X) - p.Vertices.Min(v => v.P.X));
+            Assert.Equal(1800, p.Vertices.Max(v => v.P.Y) - p.Vertices.Min(v => v.P.Y));
+        });
+        Assert.DoesNotContain(ProjectFile.Read(ProjectFile.Write(drawing)).Levels, l => Levels.IsCentre(l.Name));
+        Assert.True(session.Script(["LEVEL Set Ground"]).Ok);
+        Assert.Single(session.Drawing.Entities, session.Drawing.Visible);
+    }
+
+    [Fact]
     public void The_first_level_takes_the_drawing_and_the_grid_stays_on_every_level()
     {
         var session = Run("GRID 0,0 4000 3000", "LINE 0,0 1000,0", "", "LEVEL New Ground 0", "LEVEL New First 3000");

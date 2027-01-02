@@ -12,6 +12,12 @@ public sealed record DrawingView(double Scale, double OffsetX, double OffsetY)
 
     public DrawingView Pan(double x, double y) => this with { OffsetX = OffsetX + x, OffsetY = OffsetY + y };
 
+    public string ZoomLabel(double fitScale)
+    {
+        var percent = Scale / fitScale * 100;
+        return percent < 0.01 ? "<0.01%" : $"{percent:0.##}%";
+    }
+
     /// <summary>Zooms so that the drawing point under <paramref name="anchor"/> stays there.</summary>
     public DrawingView ZoomAt(DrawingPoint anchor, double factor)
     {

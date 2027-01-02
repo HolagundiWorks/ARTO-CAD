@@ -15,7 +15,7 @@ public sealed partial class Mcp
                Then inner walls, each starting and ending on another wall so the junctions clean up.
             4. Doors and windows: DOOR W <width> <middle on wall> <point on the swing side near the hinge>; WINDOW W <width> <middle>.
                Take widths from get_standards so codes match the schedules.
-            5. Columns, beams and slab when asked: GRID, COLUMN, BEAM, SLAB x1,y1 x2,y2 (tab "Structural"). Stairs: STAIR, with a place for its section too;
+            5. Columns, beams and slab when asked: GRID, COLUMN, BEAM, SLAB x1,y1 x2,y2 (tab "Structural"). STAIR draws the plan and section automatically;
                LIFT, ESCALATOR and BALUSTRADE likewise, and STAIREDIT to change one. GRID Columns draws the grid through columns.
                Lighting and power go in calls with tab "Electrical" (wires are PLINE from symbol to symbol, then ELECTRICAL Number), fittings and pipes with tab "Plumbing", and the
                plot, planting and vehicles with tab "Site". get_guide "layers" lists where each thing belongs.

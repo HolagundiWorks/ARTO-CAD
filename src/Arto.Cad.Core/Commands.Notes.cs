@@ -81,7 +81,7 @@ public static partial class Commands
         var from = new Prompt(Ask.Point, "Base point: a point of this part that is the same on every floor");
         yield return from;
         if (from.Entered) yield break;
-        var floors = s.Drawing.Levels.Where(l => !Levels.IsView(l.Name)).Select(l => l.Name).ToList();
+        var floors = s.Drawing.Levels.Where(l => Levels.IsFloor(l.Name)).Select(l => l.Name).ToList();
         var name = new Prompt(Ask.Text, $"Level to place it on{(floors.Count > 0 ? " (" + string.Join(", ", floors) + ")" : "")}");
         yield return name;
         if (name.Entered) yield break;
@@ -89,11 +89,11 @@ public static partial class Commands
         if (floor is null)
         {
             var storey = 3.0 / s.Drawing.MetresPerUnit;
-            var usual = floors.Count == 0 ? 0 : s.Drawing.Levels.Where(l => !Levels.IsView(l.Name)).Max(l => l.Elevation) + storey;
+            var usual = floors.Count == 0 ? 0 : s.Drawing.Levels.Where(l => Levels.IsFloor(l.Name)).Max(l => l.Elevation) + storey;
             var height = new Prompt(Ask.Distance, $"Elevation of the new level <{s.Drawing.Format(usual)}>");
             yield return height;
             floor = name.Text.Trim();
-            if (floor.Length is 0 or > 40 || floor.Contains('|') || Levels.IsView(floor)) throw new ArgumentException("Give the floor a name such as Ground or First.");
+            if (floor.Length is 0 or > 40 || floor.Contains('|') || !Levels.IsFloor(floor)) throw new ArgumentException("Give the floor a name such as Ground or First.");
             s.Drawing.Levels.Add(new(floor, height.Entered ? usual : height.Value));
         }
         var to = new Prompt(Ask.Point, "Place the base point at <0,0>") { From = from.Point };
@@ -152,6 +152,7 @@ public static partial class Commands
         (s.Drawing.CurrentLevel, s.Drawing.Tab) = (floor, "Working");
         if (s.Drawing.CurrentLayer.StartsWith("SK-", StringComparison.OrdinalIgnoreCase)) s.Drawing.CurrentLayer = Take("A-WALL");
         s.Drawing.Changed();
+        Levels.Annotate(s.Drawing);
         Materials.Sync(s.Drawing);
         s.Say($"{placed} objects placed on {floor}{(kept > 0 ? $"; {kept} left in the concept" : "")}." +
             (traced > 0 ? $" {traced} walls traced from its wall lines." : ""));

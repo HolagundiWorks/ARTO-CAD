@@ -7,7 +7,7 @@ public static partial class Commands
     private static IEnumerable<Prompt> Level(Session s)
     {
         var drawing = s.Drawing;
-        var action = new Prompt(Ask.Word, "Level option", "New", "Set", "Copy", "Trace", "Elevation", "Delete", "?");
+        var action = new Prompt(Ask.Word, "Level option", "New", "Set", "Copy", "Trace", "Elevation", "Height", "Centre", "Delete", "?");
         yield return action;
         if (action.Entered) yield break;
         if (action.Keyword == "?")
@@ -19,6 +19,7 @@ public static partial class Commands
             yield break;
         }
 
+        if (action.Keyword == "Centre") { CentrePlan(s); yield break; }
         var name = new Prompt(Ask.Text, action.Keyword switch
         {
             "New" => "Name of the new level (one word)", "Copy" => "Copy this level's objects to level",
@@ -35,6 +36,11 @@ public static partial class Commands
             yield break;
         }
         var found = drawing.Levels.FirstOrDefault(l => Same(l.Name, name.Text));
+        if (Levels.IsCentre(name.Text) && action.Keyword is "New" or "Set")
+        {
+            CentrePlan(s);
+            yield break;
+        }
         if (action.Keyword == "New")
         {
             if (found is not null) throw new InvalidOperationException($"There is a level {found.Name} already.");
@@ -48,8 +54,25 @@ public static partial class Commands
         }
         else if (found is null) throw new InvalidOperationException($"There is no level {name.Text}. LEVEL ? lists them.");
 
+        if (action.Keyword == "Elevation" && !Levels.IsFloor(name.Text))
+            throw new InvalidOperationException("Choose a floor to change its elevation.");
         switch (action.Keyword)
         {
+            case "Height":
+                var floors = drawing.Levels.Where(l => Levels.IsFloor(l.Name)).OrderBy(l => l.Elevation).ToList();
+                var index = floors.IndexOf(found!);
+                if (index <= 0) throw new InvalidOperationException("Choose an upper floor. The lowest floor sets the datum.");
+                var rise = new Prompt(Ask.Distance, $"Height from {floors[index - 1].Name} to {found!.Name}");
+                yield return rise;
+                if (rise.Entered) yield break;
+                if (rise.Value <= 0) throw new InvalidOperationException("Floor-to-floor height must be positive.");
+                if (rise.Value * drawing.MetresPerUnit * 1000 <= Standards.Height(drawing, "slab"))
+                    throw new InvalidOperationException("Floor-to-floor height must exceed slab thickness.");
+                var delta = floors[index - 1].Elevation + rise.Value - found.Elevation;
+                var upper = floors.Skip(index).ToHashSet();
+                Levels.Apply(drawing, drawing.Levels.Select(l => new LevelEntry(l.Name, l.Name,
+                    upper.Contains(l) ? l.Elevation + delta : l.Elevation)).ToList());
+                break;
             case "New":
             case "Elevation":
                 var height = new Prompt(Ask.Text, $"Elevation of the floor <{drawing.Format(found?.Elevation ?? 0)}>");
@@ -57,28 +80,38 @@ public static partial class Commands
                 var elevation = found?.Elevation ?? 0;
                 if (!height.Entered)
                     elevation = s.ParseLength(height.Text) ?? throw new InvalidOperationException("The elevation is a number, such as 3000 or -2400.");
-                if (action.Keyword == "Elevation") drawing.Levels[drawing.Levels.IndexOf(found!)] = found! with { Elevation = elevation };
+                if (action.Keyword == "Elevation")
+                {
+                    Levels.Apply(drawing, drawing.Levels.Select(l => new LevelEntry(l.Name, l.Name,
+                        l == found ? elevation : l.Elevation)).ToList());
+                    break;
+                }
                 else
                 {
-                    Levels.Add(drawing, name.Text, elevation);
+                    var entries = drawing.Levels.Select(l => new LevelEntry(l.Name, l.Name, l.Elevation)).ToList();
+                    entries.Add(new(null, name.Text, elevation));
+                    Levels.Apply(drawing, entries);
                     if (set)
                     {
-                        Levels.Annotate(drawing);
-                        drawing.Changed();
-                        s.Request("DRAWING", $"{kind} {name.Text}");
+                        s.Request("DRAWING", $"{(Levels.IsView(name.Text) ? DrawingSet.View : kind)} {name.Text}");
                         break;
                     }
+                    if (Levels.IsCentre(drawing.CurrentLevel))
+                        Disciplines.Open(drawing, Disciplines.Tabs.First(t => t.Name == "Working"));
                     drawing.CurrentLevel = name.Text;
                     s.Selection.Clear();
                 }
-                Levels.Annotate(drawing);
                 break;
             case "Set":
-                if (set)
+                var localDetail = Levels.IsView(found!.Name) && Design.In(drawing).Any(p => p.View == "Section" && Same(p.Anchor.Level, found.Name));
+                if (set && !localDetail)
                 {
-                    s.Request("DRAWING", $"{kind} {found!.Name}");
+                    s.Request("DRAWING", $"{(Levels.IsView(found!.Name) ? DrawingSet.View : kind)} {found.Name}");
                     yield break;
                 }
+                if (set && localDetail) Disciplines.Open(drawing, Disciplines.Tabs.First(t => t.Name == "Working"));
+                if (Levels.IsCentre(drawing.CurrentLevel))
+                    Disciplines.Open(drawing, Disciplines.Tabs.First(t => t.Name == "Working"));
                 drawing.CurrentLevel = found!.Name;
                 if (Same(drawing.TraceLevel, found.Name)) drawing.TraceLevel = "";
                 s.Selection.Clear();
@@ -94,7 +127,8 @@ public static partial class Commands
                     s.Request("DRAWING", $"Copy {kind} {found.Name}");
                     yield break;
                 }
-                var copies = drawing.Entities.Where(e => Same(e.Level, drawing.CurrentLevel)).ToList();
+                var copies = drawing.Entities.Where(e => Same(e.Level, drawing.CurrentLevel) && e.Layer != Levels.Layer &&
+                    !e.Key.StartsWith("view:", StringComparison.Ordinal)).ToList();
                 foreach (var entity in copies) drawing.Add(entity with { Level = found.Name });
                 s.Say($"{copies.Count} objects copied to {found.Name}.");
                 break;
@@ -105,14 +139,55 @@ public static partial class Commands
                 if (set && System.IO.Path.GetDirectoryName(s.DrawingFile?.Invoke()) is { } folder
                     && DrawingSet.HasFloor(folder, DrawingSet.Get(drawing, DrawingSet.NameKey), found.Name))
                     throw new InvalidOperationException($"{found.Name} has its own files. Remove them from the folder first.");
-                drawing.Levels.Remove(found);
-                if (Same(drawing.TraceLevel, found.Name)) drawing.TraceLevel = "";
-                Levels.Annotate(drawing);
+                Levels.Apply(drawing, drawing.Levels.Where(l => l != found).Select(l => new LevelEntry(l.Name, l.Name, l.Elevation)).ToList());
                 break;
         }
         drawing.Changed();
 
         static bool Same(string a, string b) => a.Equals(b, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void CentrePlan(Session s)
+    {
+        var drawing = s.Drawing;
+        if (DrawingSet.Is(drawing))
+        {
+            s.Request("DRAWING", $"{DrawingSet.Structural} {Levels.Centre}");
+            return;
+        }
+        if (!drawing.Levels.Any(l => Levels.IsFloor(l.Name))) Levels.Add(drawing, DrawingSet.FirstFloor, 0);
+        if (!drawing.Levels.Any(l => Levels.IsCentre(l.Name))) Levels.Add(drawing, Levels.Centre, 0);
+        drawing.CurrentLevel = Levels.Centre;
+        drawing.TraceLevel = "";
+        Disciplines.Open(drawing, Disciplines.Tabs.First(t => t.Name == "Structural"));
+        drawing.CurrentLayer = EnsureLayer(s, Levels.CentreLayer, 8, "CENTER");
+        s.Selection.Clear();
+        drawing.Changed();
+        s.Say("Centre lines: use LINE for axes and FOOTING for rectangular footings.");
+    }
+
+    private static IEnumerable<Prompt> Footing(Session s)
+    {
+        if (!Levels.IsCentre(s.Drawing.CurrentLevel))
+            throw new InvalidOperationException("Open the Centre lines tab before drawing footings.");
+        var width = new Prompt(Ask.Distance, "Footing width along X");
+        yield return width;
+        if (width.Entered) yield break;
+        var depth = new Prompt(Ask.Distance, "Footing length along Y");
+        yield return depth;
+        if (depth.Entered) yield break;
+        if (width.Value <= 0 || depth.Value <= 0) throw new InvalidOperationException("Footing dimensions must be positive.");
+        PolyEntity Outline(Pt centre) => Placing.Rectangle(centre, new(1, 0), width.Value, depth.Value) with { Layer = "S-FOOT" };
+        while (true)
+        {
+            var centre = new Prompt(Ask.Point, "Pick footing centre, or Enter to finish") { Preview = p => [Outline(p)] };
+            yield return centre;
+            if (centre.Entered) yield break;
+            var layer = EnsureLayer(s, "S-FOOT", 30);
+            if (s.Drawing.LayerOf(layer) is not { Visible: true, Locked: false })
+                throw new InvalidOperationException("Show and unlock S-FOOT before placing footings.");
+            s.Drawing.Add(Outline(centre.Point) with { Layer = layer });
+        }
     }
 
     /// <summary>A level as written on a drawing: metres above the datum, with its sign.</summary>

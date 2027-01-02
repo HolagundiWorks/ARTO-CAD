@@ -15,6 +15,13 @@ public static class Properties
     {
         var chosen = selection.Select(drawing.Find).OfType<Entity>().ToList();
         if (chosen.Count == 0) return ("Nothing selected", []);
+        if(chosen[0].Group.StartsWith("BSEC-",StringComparison.Ordinal) && chosen.All(e=>e.Group==chosen[0].Group) &&
+            drawing.Entities.FirstOrDefault(e=>e.Reinforcement is { Link.Length:>0 } r &&
+                chosen[0].Group.StartsWith("BSEC-"+r.Link+"-",StringComparison.Ordinal)) is {} member)
+            return Of(drawing,[member.Id]);
+        if (chosen[0].Group.Length > 0 && Commands.DesignAt(drawing, chosen[0]) is { Design: StairDesign } stair &&
+            chosen.All(e => e.Id == stair.Anchor.Id || e.Group.Length > 0 && e.Group == stair.Anchor.Group && e.Level == stair.Anchor.Level))
+            return StairProperties(drawing, stair);
         var each = chosen.Select(e => One(drawing, e)).ToList();
         var same = each.All(x => x.Title == each[0].Title);
         var title = chosen.Count == 1 ? each[0].Title : same ? $"{chosen.Count} × {each[0].Title}" : $"{chosen.Count} objects";
@@ -29,6 +36,33 @@ public static class Properties
                 return p with { Value = all.All(q => q.Value == p.Value) ? p.Value : "", Set = set };
             }).ToList();
         return (title, items);
+    }
+
+    private static (string Title, IReadOnlyList<Property> Items) StairProperties(Drawing drawing, Design.Placed stair)
+    {
+        var items = new List<Property>();
+        var editable = drawing.Editable(stair.Anchor);
+        foreach (var input in stair.Design.Inputs.Where(i => !i.Text && stair.Design.Uses(stair.Answers, i.Key)))
+        {
+            var value = input.Length ? Standards.Show(drawing, stair.Answers.Number(input.Key)) : stair.Answers[input.Key];
+            void Change(Drawing d, string text)
+            {
+                var current = d.Find(stair.Anchor.Id) is { } anchor ? Design.Read(anchor) : null;
+                if (current is null) throw new InvalidOperationException("That stair has gone.");
+                var answers = current.Answers.Copy();
+                if (input.Choices is not null) answers.Set(input.Key, text);
+                else if (input.Plain) answers.Set(input.Key, Number(text, input.Label));
+                else
+                {
+                    if (text.TrimStart().StartsWith('-')) throw new InvalidOperationException("Enter a positive size.");
+                    answers.Set(input.Key, Standards.Read(d, text) ?? throw new InvalidOperationException($"Enter a size for {input.Label}."));
+                }
+                current.Design.Summary(answers);
+                Design.Redraw(d, current, answers);
+            }
+            items.Add(new(input.Label, value, editable ? Change : null, input.Choices));
+        }
+        return ($"Stair {stair.Mark} · {stair.View}", items);
     }
 
     private static void Rewrite(Drawing drawing, int id, int index, string text)
@@ -89,7 +123,9 @@ public static class Properties
                         var now = Now<PolyEntity>(d);
                         var (c, u, l, _) = Rectangle(now)!.Value;
                         // A beam keeps its length; only its width follows the type.
-                        d.Replace(now with { TypeCode = wanted.Code, Vertices = Corners(c, u, column ? wanted.Width * mm : l, (column ? wanted.Height : wanted.Width) * mm) });
+                        d.Replace(now with { TypeCode = wanted.Code,
+                            Reinforcement = beam && now.Reinforcement is {} bars && wanted.Height>0 ? bars with { Depth=(decimal)wanted.Height } : now.Reinforcement,
+                            Vertices = Corners(c, u, column ? wanted.Width * mm : l, (column ? wanted.Height : wanted.Width) * mm) });
                     } : null, [.. Standards.All(drawing, group).Select(t => t.Code)]));
                 }
                 Size(column ? "Width" : "Length", length, (d, v) =>
@@ -104,6 +140,9 @@ public static class Properties
                     var (c, u, l, _) = Rectangle(Now<PolyEntity>(d))!.Value;
                     d.Replace(Now<PolyEntity>(d) with { Vertices = Corners(c, u, l, v) });
                 });
+                if (column || beam || layer.Contains("FOOT",StringComparison.Ordinal))
+                    Rebar.PropertiesFor(drawing,items,poly,editable,column ? "Column" : beam ? "Beam" : "Isolated",
+                        beam ? (decimal)(Standards.Find(drawing, Standards.Beam, poly.TypeCode)?.Height ?? Standards.Height(drawing,"beam")) : 0);
                 Angle(along.Angle, (d, v) =>
                 {
                     var (c, _, l, w) = Rectangle(Now<PolyEntity>(d))!.Value;
@@ -139,6 +178,7 @@ public static class Properties
                 if (run.Finish > 0) items.Add(new("With finish", drawing.Format(run.Thickness), null));
                 break;
             case ElementEntity part:
+                if(part.Element==ElementEntity.Slab) Rebar.PropertiesFor(drawing,items,part,editable,"Slab",0);
                 title = part.Element[..1] + part.Element[1..].ToLowerInvariant();
                 if (part.Area > 0)
                     items.Add(new("Area", (part.Area * drawing.MetresPerUnit * drawing.MetresPerUnit).ToString("0.00", CultureInfo.InvariantCulture) + " m²", null));
@@ -198,6 +238,11 @@ public static class Properties
                 });
                 break;
             case CircleEntity circle:
+                if(circle.Layer.Contains("COL",StringComparison.OrdinalIgnoreCase) || circle.Reinforcement is not null)
+                {
+                    title="Circular column";
+                    Rebar.PropertiesFor(drawing,items,circle,editable,"Column",0);
+                }
                 Size("Radius", circle.Radius, (d, v) => d.Replace(Now<CircleEntity>(d) with { Radius = v }));
                 Size("Diameter", circle.Radius * 2, (d, v) => d.Replace(Now<CircleEntity>(d) with { Radius = v / 2 }));
                 break;
@@ -256,7 +301,7 @@ public static class Properties
                         } : null, [.. Standards.All(drawing, group).Select(t => t.Code)]));
                         void Own(string label, double own, double usual, Func<InsertEntity, double, InsertEntity> with) =>
                             items.Add(new(label, Text(own > 0 ? own : usual), editable ? (d, v) => d.Replace(with(Now<InsertEntity>(d), Positive(v, label))) : null));
-                        Own("Height (mm)", insert.Height, type?.Height ?? Standards.Height(drawing, "lintel"), (i, v) => i with { Height = v });
+                        Own("Height (mm)", insert.Height, Takeoff.OpeningHeight(drawing, insert), (i, v) => i with { Height = v });
                         if (group == Standards.Window)
                             Own("Sill (mm)", insert.Sill, type?.Sill ?? Standards.Height(drawing, "sill"), (i, v) => i with { Sill = v });
                     }
@@ -304,7 +349,7 @@ public static class Properties
         Number(text, label) is > 0 and var value ? value : throw new InvalidOperationException($"{label} must be above zero.");
 
     /// <summary>A closed four-cornered outline with square corners: its middle, first side and the two side lengths.</summary>
-    private static (Pt Centre, Pt Along, double Length, double Width)? Rectangle(PolyEntity poly)
+    internal static (Pt Centre, Pt Along, double Length, double Width)? Rectangle(PolyEntity poly)
     {
         if (!poly.Closed || poly.Vertices.Count != 4 || poly.Vertices.Any(v => Math.Abs(v.Bulge) > 1e-9)) return null;
         var p = poly.Vertices.Select(v => v.P).ToArray();

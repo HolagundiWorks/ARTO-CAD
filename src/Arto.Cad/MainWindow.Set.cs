@@ -17,6 +17,7 @@ internal sealed partial class MainWindow
         if (!DrawingSet.Is(session.Drawing)) return;
         var kind = DrawingSet.Get(session.Drawing, DrawingSet.KindKey);
         if (Disciplines.Tabs.FirstOrDefault(t => t.Name == DrawingSet.TabOfKind(kind)) is { } tab) Disciplines.Open(session.Drawing, tab);
+        if (Levels.IsCentre(session.Drawing.CurrentLevel)) session.Drawing.CurrentLayer = Levels.CentreLayer;
         try { DrawingSet.LayUnder(session.Drawing, Path.GetDirectoryName(file)!); }
         catch (Exception exception) when (SetFailure(exception))
         {

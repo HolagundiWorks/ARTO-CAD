@@ -34,7 +34,7 @@ public sealed class LiftDesign : Design
     public override void Follow(Answers answers, Drawing drawing)
     {
         if (NextLevel(drawing) is { } rise) answers.Set("Rise", rise);
-        var floors = drawing.Levels.Count(l => !Levels.IsView(l.Name));
+        var floors = drawing.Levels.Count(l => Levels.IsFloor(l.Name));
         if (floors > 1) answers.Set("Floors", floors);
     }
 

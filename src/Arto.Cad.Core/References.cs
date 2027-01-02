@@ -75,17 +75,29 @@ public static partial class Commands
         var end = new Prompt(Ask.Point, "Specify its end") { From = start.Point, Preview = p => [new LineEntity(start.Point, p)] };
         yield return end;
         if (end.Entered) yield break;
-        var side = new Prompt(Ask.Point, "Pick the side you look towards") { From = (start.Point + end.Point) * 0.5 };
-        yield return side;
-        if (side.Entered) yield break;
+        if (start.Point.DistanceTo(end.Point) <= Geo.Eps) throw new InvalidOperationException("Pick two different ends for the view line.");
+        Prompt? side = null;
+        if (s.Scripting)
+        {
+            // Existing scripts may still supply an explicit direction and placement.
+            side = new Prompt(Ask.Point, "Pick the side you look towards") { From = (start.Point + end.Point) * 0.5 };
+            yield return side;
+        }
+        var towards = side is null || side.Entered ? Elevator.LookTowards(s.Drawing, start.Point, end.Point, cut) : side.Point;
         if (DrawingSet.Is(s.Drawing))
         {
             s.Request("VIEW", FormattableString.Invariant(
-                $"{(cut ? "cut" : "seen")} {start.Point.X} {start.Point.Y} {end.Point.X} {end.Point.Y} {side.Point.X} {side.Point.Y}"));
+                $"{(cut ? "cut" : "seen")} {start.Point.X} {start.Point.Y} {end.Point.X} {end.Point.Y} {towards.X} {towards.Y}"));
+            yield break;
+        }
+        if (side is null || side.Entered)
+        {
+            AutomaticView(s, cut, start.Point, end.Point, towards);
             yield break;
         }
         var cutLayer = EnsureLayer(s, "A-SECT", 7);
         var seenLayer = EnsureLayer(s, "A-ELEV", 8);
+        if (s.Drawing.Levels.Any(l => Levels.IsFloor(l.Name))) EnsureLayer(s, Levels.Layer, 8, "CENTER");
         var at = new Prompt(Ask.Point, $"Specify where the {word} goes (its left end at ground level)")
         {
             Preview = p => Elevator.Make(s.Drawing, start.Point, end.Point, side.Point, p, cut, cutLayer, seenLayer)
@@ -94,6 +106,39 @@ public static partial class Commands
         if (at.Entered) yield break;
         foreach (var entity in Elevator.Make(s.Drawing, start.Point, end.Point, side.Point, at.Point, cut, cutLayer, seenLayer)) s.Drawing.Add(entity);
         s.Say($"The {word} is drawn from the plan as it is now. Make it again after the plan changes.");
+    }
+
+    private static void AutomaticView(Session s, bool cut, Pt start, Pt end, Pt towards)
+    {
+        var drawing = s.Drawing;
+        if (!Levels.IsFloor(drawing.CurrentLevel)) throw new InvalidOperationException("Draw the view line on a floor plan.");
+        var made = Elevator.Make(drawing, start, end, towards, default, cut, "A-SECT", "A-ELEV", includeMarks: false);
+        var prefix = cut ? "Section-" : "Elevation-";
+        var number = 1;
+        while (drawing.Levels.Any(l => l.Name.Equals(prefix + number, StringComparison.OrdinalIgnoreCase))) number++;
+        var name = drawing.Levels.FirstOrDefault(l => l.Name.Contains(cut ? "Section" : "Elevation", StringComparison.OrdinalIgnoreCase)
+            && !drawing.Entities.Any(e => e.Level == l.Name && e.Layer != Levels.Layer))?.Name ?? prefix + number;
+        if (!drawing.Levels.Any(l => Levels.IsFloor(l.Name))) Levels.Add(drawing, DrawingSet.FirstFloor, 0);
+        if (!drawing.Levels.Any(l => l.Name == name)) Levels.Add(drawing, name, 0);
+        Disciplines.Open(drawing, Disciplines.Tabs.First(t => t.Name == "All"));
+        var layer = EnsureLayer(s, "A-ANNO-SECT", 7, "CENTER");
+        var group = drawing.FreeGroup();
+        var middle = (start + end) * 0.5;
+        var direction = (towards - middle).Unit;
+        var h = drawing.TextHeight;
+        drawing.Add(new LineEntity(start, end) { Layer = layer, Group = group, Key = "view:" + name });
+        drawing.Add(new LineEntity(middle, middle + direction * h * 2) { Layer = layer, Group = group });
+        var label = cut ? start - (end - start).Unit * (h * 6) : middle - direction * (h * 2);
+        drawing.Add(new TextEntity(label, h, 0, name, 1) { Layer = layer, Group = group });
+        drawing.CurrentLevel = name;
+        drawing.TraceLevel = "";
+        drawing.CurrentLayer = EnsureLayer(s, "A-ANNO-TEXT", 3);
+        EnsureLayer(s, "A-SECT", 7);
+        EnsureLayer(s, "A-ELEV", 8);
+        foreach (var entity in made) drawing.Add(entity with { Level = name, Group = group, Key = "generated:" + name });
+        Levels.Annotate(drawing, name);
+        s.Say($"{name} generated from the plan.");
+        s.Request("ZOOM", "All");
     }
 
     private static IEnumerable<Prompt> DrawingFiles(Session s)
@@ -119,7 +164,7 @@ public static partial class Commands
             yield break;
         }
         var floor = DrawingSet.LowestFloor(drawing);
-        var floors = drawing.Levels.Where(l => !Arto.Cad.Levels.IsView(l.Name)).Select(l => l.Name).ToList();
+        var floors = drawing.Levels.Where(l => Arto.Cad.Levels.IsFloor(l.Name)).Select(l => l.Name).ToList();
         if (floors.Contains(drawing.CurrentLevel)) floor = drawing.CurrentLevel;
         if (choice != DrawingSet.Site && floors.Count > 1)
         {

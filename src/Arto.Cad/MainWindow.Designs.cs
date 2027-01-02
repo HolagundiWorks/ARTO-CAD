@@ -7,9 +7,9 @@ internal sealed partial class MainWindow
     /// <summary>Asks for the sizes in a form, then for the places at the command bar.</summary>
     private async Task NewDesign(string name)
     {
-        if (await DesignDialog.Show(session, session.DesignAnswers(Design.Of(name)), false, plotFont, root.XamlRoot) is not { } answers) return;
-        session.Ready(answers);
-        Run(["-" + name]);
+        if (await DesignDialog.Show(session, session.DesignAnswers(Design.Of(name)), false, plotFont, root.XamlRoot) is not { } result) return;
+        session.Ready(result.Answers);
+        Run(result.Fit ? ["-" + name, "Fit"] : ["-" + name]);
         Refresh();
     }
 
@@ -17,7 +17,8 @@ internal sealed partial class MainWindow
     {
         if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var number) || session.Drawing.Find(number) is not { } anchor
             || Design.Read(anchor) is not { } placed) return;
-        if (await DesignDialog.Show(session, placed.Answers, true, plotFont, root.XamlRoot) is not { } answers) return;
+        if (await DesignDialog.Show(session, placed.Answers, true, plotFont, root.XamlRoot) is not { } result) return;
+        var answers = result.Answers;
         try
         {
             var views = 0;

@@ -54,10 +54,8 @@ public static class Program
             try { await pipe.ConnectAsync(1500); }
             catch (TimeoutException)
             {
-                // No window yet: open one, so the user sees what the agent draws. Started through the shell,
-                // so that it does not share this process's input and output.
-                using (System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = true })) { }
-                await pipe.ConnectAsync(30000);
+                await Console.Error.WriteLineAsync("Open the project in ARTO Launcher and choose Draft before using the drawing tools.");
+                return 1;
             }
         }
         catch (Exception exception) when (exception is TimeoutException or IOException or UnauthorizedAccessException

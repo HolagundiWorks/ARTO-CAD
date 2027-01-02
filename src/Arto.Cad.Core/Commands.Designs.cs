@@ -89,22 +89,33 @@ public static partial class Commands
     {
         var design = Design.Of(name);
         var answers = s.DesignAnswers(design);
+        var words = DesignWords(design);
+        if (design is StairDesign) words = [.. words, "Fit"];
+        StairFit? fit = null;
         Prompt at;
         while (true)
         {
-            at = new Prompt(Ask.Point, $"{design.Corner} ({Described(answers)})", DesignWords(design))
+            at = new Prompt(Ask.Point, $"{design.Corner} ({Described(answers)})", words)
             {
                 Preview = design.Views.Length == 1 ? p => Preview(design.Views[0], p, 0) : null
             };
             yield return at;
             if (at.Entered) yield break;
             if (at.Keyword.Length == 0) break;
+            if (at.Keyword == "Fit")
+            {
+                foreach (var step in FitStair(s, answers, result => fit = result)) yield return step;
+                if (fit is null) yield break;
+                answers = fit.Answers;
+                at.Point = fit.Origin;
+                break;
+            }
             foreach (var prompt in AskInput(s, answers, at.Keyword)) yield return prompt;
             s.Keep(answers);
         }
         var summary = design.Summary(answers);
-        var angle = 0.0;
-        if (design.Views.Length > 1)
+        var angle = fit?.Angle ?? 0;
+        if (fit is null && design.Views.Length > 1)
         {
             var towards = new Prompt(Ask.Point, design.Way)
             {
@@ -115,13 +126,31 @@ public static partial class Commands
             if (towards.Point.DistanceTo(at.Point) <= Geo.Eps) throw new InvalidOperationException("Give a direction away from the corner.");
             angle = (towards.Point - at.Point).Angle;
         }
+        if (design is StairDesign)
+        {
+            if (!Levels.IsFloor(s.Drawing.CurrentLevel)) throw new InvalidOperationException("Place the stair on a floor plan.");
+            if (Design.In(s.Drawing).Any(p => p.Design is StairDesign && p.Mark.Equals(answers["Mark"], StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException($"Stair {answers["Mark"]} already exists. Give this stair a different mark.");
+        }
         Design.Place(s.Drawing, design.Made(s.Drawing, answers, design.Views[0], at.Point, angle), s.Drawing.CurrentLevel);
+        if (fit is not null)
+        {
+            var (length, width) = StairFit.Footprint(Stair.Of(answers));
+            s.Say($"{answers["Kind"]} fitted within {Standards.Show(s.Drawing, length)} × {Standards.Show(s.Drawing, width)}.");
+        }
         s.Say($"{answers["Mark"]}: {summary}");
         foreach (var remark in design.Remarks(answers)) s.Say(remark);
         foreach (var view in design.Views.Skip(1))
         {
-            var place = new Prompt(Ask.Point, $"Specify where the {view.ToLowerInvariant()} goes <none>") { Preview = p => Preview(view, p, 0) };
+            // Existing scripts can still supply an explicit section point.
+            if (design is StairDesign && !s.Scripting)
+            {
+                s.Say(StairDesign.AutoSection(s.Drawing, answers));
+                yield break;
+            }
+            var place = new Prompt(Ask.Point, $"Specify where the {view.ToLowerInvariant()} goes <{(design is StairDesign ? "automatic" : "none")}>") { Preview = p => Preview(view, p, 0) };
             yield return place;
+            if (place.Entered && design is StairDesign) s.Say(StairDesign.AutoSection(s.Drawing, answers));
             if (place.Entered) yield break;
             Design.Place(s.Drawing, design.Made(s.Drawing, answers, view, place.Point, 0), s.Drawing.CurrentLevel);
         }
@@ -132,6 +161,43 @@ public static partial class Commands
             try { return design.Made(s.Drawing.Snapshot(), answers, view, p, turn); }
             catch (InvalidOperationException) { return []; }
         }
+    }
+
+    private static IEnumerable<Prompt> FitStair(Session s, Answers answers, Action<StairFit> fitted)
+    {
+        var start = new Prompt(Ask.Point, "Pick the first corner of the clear stair area or choose Outline", "Outline");
+        yield return start;
+        if (start.Entered) yield break;
+        if (start.Keyword == "Outline")
+        {
+            var pick = new Prompt(Ask.Object, "Pick a closed rectangle near the starting corner");
+            yield return pick;
+            if (pick.Entered) yield break;
+            if (pick.Object is not PolyEntity poly || Properties.Rectangle(poly) is null)
+                throw new InvalidOperationException("Pick a rectangular polyline or use two opposite corners.");
+            var points = poly.Vertices.Select(v => v.P).ToArray();
+            var index = Enumerable.Range(0, 4).MinBy(i => points[i].DistanceTo(pick.Point));
+            var corner = points[index];
+            fitted(StairFit.Find(s.Drawing, answers, corner, points[(index + 1) % 4] - corner, points[(index + 3) % 4] - corner));
+            yield break;
+        }
+        StairFit Find(Pt opposite) => StairFit.Find(s.Drawing, answers, start.Point,
+            new(opposite.X - start.Point.X, 0), new(0, opposite.Y - start.Point.Y));
+        var end = new Prompt(Ask.Point, "Pick the opposite corner of the clear stair area")
+        {
+            From = start.Point,
+            Preview = p =>
+            {
+                try
+                {
+                    var result = Find(p);
+                    return answers.Design.Made(s.Drawing.Snapshot(), result.Answers, "Plan", result.Origin, result.Angle);
+                }
+                catch (InvalidOperationException) { return []; }
+            }
+        };
+        yield return end;
+        if (!end.Entered) fitted(Find(end.Point));
     }
 
     /// <summary>Changes the sizes of a staircase, lift, escalator or balustrade already drawn, in all its views.</summary>

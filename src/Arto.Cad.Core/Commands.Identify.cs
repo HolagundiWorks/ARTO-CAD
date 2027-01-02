@@ -51,10 +51,10 @@ public static partial class Commands
     /// <summary>The Run button: makes walls, doors and windows of what was drawn, or of what is selected.</summary>
     private static IEnumerable<Prompt> RunPlan(Session s)
     {
-        if (Levels.IsView(s.Drawing.CurrentLevel)) throw new InvalidOperationException("RUN makes walls of a floor plan. Go to a floor first.");
+        if (!Levels.IsFloor(s.Drawing.CurrentLevel)) throw new InvalidOperationException("RUN makes walls of a floor plan. Go to a floor first.");
         var from = s.Selection.Count > 0 ? s.Selection.Select(s.Drawing.Find).OfType<Entity>().ToList() : [.. s.Drawing.Entities];
         s.Show([]);
-        var ids = Plain(s, from);
+        var ids = Plain(s, from.Where(e => !Levels.IsCentre(e.Level)));
         if (ids.Count == 0) throw new InvalidOperationException("Nothing here to make walls of. Draw the two faces of each wall with LINE, PLINE or OFFSET first.");
         foreach (var step in Identify(s, ids, true)) yield return step;
     }

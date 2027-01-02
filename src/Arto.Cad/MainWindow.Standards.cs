@@ -12,8 +12,8 @@ internal sealed partial class MainWindow
     private (string? Path, long Version, long Revision) inStep;
     private DispatcherTimer? syncTimer;
 
-    private string? LinkedDatabase() =>
-        session.Drawing.Info.GetValueOrDefault(LinkKey, "") is { Length: > 0 } kept && ProjectFile.Beside(path, kept) is { } found ? found : null;
+    private string? projectDatabase;
+    private string? LinkedDatabase() => projectDatabase;
 
     /// <summary>SYNC: connects the drawing to the database beside it, making one when there is none.</summary>
     private void SyncProject()
@@ -25,14 +25,7 @@ internal sealed partial class MainWindow
                 session.Say("Save the drawing first; its database is made beside it.");
                 return;
             }
-            var file = ProjectFile.Beside(path, session.Drawing.Info.GetValueOrDefault(LinkKey, ""));
-            if (file is null)
-            {
-                var folder = System.IO.Path.GetDirectoryName(path)!;
-                file = System.IO.Path.Combine(folder, new DirectoryInfo(folder).Name is { Length: > 3 } name ? name + SharedDatabase.Extension : "Project" + SharedDatabase.Extension);
-                SharedDatabase.Create(file);
-                session.Say($"Made {System.IO.Path.GetFileName(file)}. Link it in ARTO under Files and backups.");
-            }
+            var file = projectDatabase ?? throw new InvalidOperationException("Choose a project in ARTO Launcher.");
             var link = ProjectFile.Remember(path, file);
             if (session.Drawing.Info.GetValueOrDefault(LinkKey, "") != link)
                 session.Change(drawing =>
@@ -93,30 +86,35 @@ internal sealed partial class MainWindow
     /// <summary>A drawing opened or first saved in a project folder joins the database there, without being asked.</summary>
     private void NoticeProject()
     {
-        if (LinkedDatabase() is null && ProjectFile.Beside(path, "") is not null) SyncProject();
+        if (projectDatabase is not null) SyncProject();
     }
 
-    /// <summary>A project's folder, as ARTO Launcher gives it: its latest drawing, or a first one.</summary>
+    /// <summary>Only the folder selected by Launcher may supply the drawing and its database.</summary>
     private async Task OpenFolder(string folder)
     {
         try
         {
             folder = System.IO.Path.GetFullPath(folder);
-            var latest = Directory.GetFiles(folder, "*.dxf").OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
-            if (latest is not null)
+            var databases = Directory.GetFiles(folder, "*" + SharedDatabase.Extension);
+            if (databases.Length != 1) throw new InvalidOperationException("The project must have one drawing database. Check the project in ARTO Launcher.");
+            projectDatabase = databases[0];
+            var name = Path.GetFileNameWithoutExtension(projectDatabase);
+            var plan = DrawingSet.ProjectPlan(folder, name);
+            if (plan is not null)
             {
-                Load(latest);
+                Load(plan);
                 return;
             }
-            // Named after the project's database, since the folder itself may only be called Drawings.
-            var name = Directory.GetFiles(folder, "*" + SharedDatabase.Extension).Select(System.IO.Path.GetFileNameWithoutExtension)
-                .FirstOrDefault() ?? new DirectoryInfo(folder).Name;
-            // A new project starts as a set: a file for each floor and discipline, named from the project.
-            session.Load(DrawingSet.Part(session.Drawing, name, DrawingSet.Architecture, DrawingSet.FirstFloor));
-            (path, suggested) = (System.IO.Path.Combine(folder, DrawingSet.FileName(name, DrawingSet.Architecture, DrawingSet.FirstFloor)), name);
-            NoticeProject();
-            // Saved at once, so that the drawing is in its folder.
+            var fresh = session.Drawing.Snapshot();
+            shared = new SharedSync(projectDatabase);
+            shared.Sync(fresh, null, change => change(fresh));
+            var floor = DrawingSet.LowestFloor(fresh);
+            session.Load(DrawingSet.Part(fresh, name, DrawingSet.Architecture, floor));
+            (path, suggested) = (System.IO.Path.Combine(folder, DrawingSet.FileName(name, DrawingSet.Architecture, floor)), name);
+            recovery.Scope(path);
+            session.Drawing.Info[LinkKey] = Path.GetFileName(projectDatabase);
             await Save(false);
+            KeepInStep(true);
             Refresh();
         }
         catch (Exception exception) when (SyncFailure(exception))

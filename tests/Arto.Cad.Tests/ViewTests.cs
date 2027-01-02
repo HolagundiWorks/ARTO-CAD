@@ -4,6 +4,97 @@ namespace Arto.Cad.Tests;
 
 public sealed class ViewTests
 {
+    [Fact]
+    public void Magic_wand_filters_overlapping_objects_and_keeps_mixed_picks_without_editing()
+    {
+        var drawing = Drawing.New();
+        var wall = drawing.Add(new WallEntity([new(0, 0), new(3000, 0)], false, 230, 0, "W1") { Layer = "A-WALL" });
+        var column = drawing.Add(Placing.Rectangle(new(500, 0), new(1, 0), 300, 450) with { Layer = "S-COLS" });
+        var version = drawing.Version;
+        var session = new Session(drawing);
+        Assert.True(session.Submit("MW"));
+        session.Pick(new(500, 0), 1);
+        Assert.Equal(wall.Id, Assert.Single(session.Selection));
+        Assert.True(session.Submit("Column"));
+        session.Pick(new(500, 0), 1);
+        Assert.Equal([wall.Id, column.Id], session.Selection);
+        session.Pick(new(500, 0), 1);
+        Assert.Equal(wall.Id, Assert.Single(session.Selection));
+        Assert.True(session.Submit($"#{column.Id}"));
+        Assert.True(session.Submit(""));
+        Assert.False(session.Busy);
+        Assert.Equal([wall.Id, column.Id], session.Selection);
+        Assert.Equal(version, drawing.Version);
+        Assert.False(session.Undo());
+    }
+
+    [Fact]
+    public void Magic_wand_select_all_respects_the_current_view_and_cancel_clears_picks()
+    {
+        var drawing = Drawing.New();
+        drawing.CurrentLevel = "Ground";
+        var visible = drawing.Add(new CircleEntity(new(0, 0), 150) { Layer = "A-COLS" });
+        drawing.Add(new CircleEntity(new(400, 0), 150) { Layer = "A-COLS", Level = "First" });
+        drawing.Add(new CircleEntity(new(800, 0), 150) { Layer = "S-COLS" });
+        drawing.SetLayer(new Layer("S-COLS", 1, Locked: true));
+        drawing.Add(new LineEntity(new(0, 0), new(4000, 0)) { Layer = "0" });
+        var session = new Session(drawing);
+        Assert.True(session.Submit("WAND"));
+        Assert.True(session.Submit("All"));
+        Assert.Empty(session.Selection);
+        Assert.True(session.Submit("Column"));
+        Assert.True(session.Submit("All"));
+        Assert.Equal(visible.Id, Assert.Single(session.Selection));
+        session.Cancel();
+        Assert.Empty(session.Selection);
+        Assert.False(session.Busy);
+    }
+
+    [Fact]
+    public void Magic_wand_picks_a_connected_wall_pair_without_converting_it()
+    {
+        var drawing = Drawing.New();
+        var first = drawing.Add(new LineEntity(new(0, 0), new(3000, 0)) { Layer = "0" });
+        var second = drawing.Add(new LineEntity(new(0, 230), new(3000, 230)) { Layer = "0" });
+        var session = new Session(drawing);
+        Assert.True(session.Submit("MAGICWAND"));
+        session.Pick(new(500, 0), 1);
+        Assert.True(session.Submit(""));
+        Assert.Equal([first.Id, second.Id], session.Selection);
+        Assert.All(drawing.Entities, e => Assert.IsType<LineEntity>(e));
+    }
+
+    [Theory]
+    [InlineData("Z", "A", "All")]
+    [InlineData("ZOOM", "All", "All")]
+    [InlineData("ZA", "", "All")]
+    [InlineData("Z", "E", "Extents")]
+    public void Zoom_commands_request_the_correct_view(string command, string option, string expected)
+    {
+        var session = new Session(Drawing.New());
+        var requests = new List<string>();
+        session.HostRequested += (name, argument) => requests.Add($"{name} {argument}");
+        Assert.True(session.Submit(command));
+        if (option.Length > 0) Assert.True(session.Submit(option));
+        Assert.Equal($"ZOOM {expected}", Assert.Single(requests));
+        Assert.False(session.Busy);
+    }
+
+    [Fact]
+    public void Zoom_all_includes_the_trace_but_excludes_other_floors_and_hidden_layers()
+    {
+        var drawing = Run("LINE 0,0 5000,0", "", "LEVEL New Ground 0", "LEVEL New First 3000",
+            "LINE 0,0 1000,0", "", "LEVEL Trace Ground").Drawing;
+        var extents = Renderer.Fit(drawing, 800, 600);
+        var all = Renderer.Fit(drawing, 800, 600, includeTrace: true);
+        Assert.True(all.Scale < extents.Scale);
+        Assert.InRange(all.ToScreen(new(5000, 0)).X, 0, 800);
+        Assert.Equal("100%", all.ZoomLabel(all.Scale));
+        Assert.Equal("120%", all.ZoomAt(new(200, 150), 1.2).Pan(30, 50).ZoomLabel(all.Scale));
+        drawing.TraceLevel = "";
+        Assert.Equal(extents, Renderer.Fit(drawing, 800, 600, includeTrace: true));
+    }
+
     private static Session Run(params string[] words)
     {
         var session = new Session(Drawing.New());

@@ -18,7 +18,8 @@ public static class LayerMap
         new("SK-CONC", 8), new("A-ANNO-SYMB", 7), new("A-ANNO-SECT", 7, LineType: "CENTER"), new("A-ANNO-NOTE", 1, LineType: "DASHED"),
         new("A-ANNO-TAG", 7), new("A-ANNO-SCHD", 7), new("A-WALL-FNSH", 8), new("A-FLOR-OPNG", 8), new("A-HRAL", 8), new("A-CASE", 2),
         new("A-RAMP", 2), new("A-PRKG", 8), new("A-SITE-PROP", 1, LineType: "CENTER"), new("A-SITE-GATE", 2), new("A-AREA-BLTP", 6, LineType: "DASHED"),
-        new("S-SLAB", 30, LineType: "DASHED"), new("S-REBR", 1), new("E-ANNO-IDEN", 3), new("M-DUCT", 6)
+        new("S-SLAB", 30, LineType: "DASHED"), new("S-REBR", 1), new("E-ANNO-IDEN", 3), new("M-DUCT", 6),
+        new(Levels.CentreLayer, 8, LineType: "CENTER")
     ];
 
     /// <summary>The standard layers by discipline, as they can be put into a drawing that lacks them.</summary>

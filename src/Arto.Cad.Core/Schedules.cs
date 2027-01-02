@@ -7,13 +7,14 @@ public sealed record Schedule(string Title, IReadOnlyList<string> Columns, IRead
 
 public static class Schedules
 {
-    public static readonly string[] Names = ["Openings", "Finishes", "FinishQuantities", "Furniture", "Cabinets", "Walls", "Specifications", "Areas",
+    public static readonly string[] Names = ["BOQ", "Openings", "Finishes", "FinishQuantities", "Furniture", "Cabinets", "Walls", "Specifications", "Areas",
         "Columns", "Structure", "Stairs", "Bars", "Levels", "Layers", "Boards", "Points", "Load", "Circuits", "Cables", "Switches"];
 
     private static string Number(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
 
     public static Schedule Of(Drawing drawing, string name) => name switch
     {
+        "BOQ" => BillOfQuantities(drawing),
         "Openings" => Openings(drawing),
         "Finishes" => Finishes(drawing),
         "FinishQuantities" => FinishQuantities(drawing),
@@ -32,6 +33,19 @@ public static class Schedules
         "Boards" or "Points" or "Load" or "Circuits" or "Cables" or "Switches" => Electrical.Schedule(drawing, name),
         _ => throw new InvalidOperationException($"Schedules are {string.Join(", ", Names)}.")
     };
+
+    private static Schedule BillOfQuantities(Drawing drawing)
+    {
+        var sheet = Takeoff.Sheet(drawing, "");
+        var rows = sheet.Rows.Select(r => (IReadOnlyList<string>)[r.Mark, r.Unit, r.Quantity.ToString("0.00##", CultureInfo.InvariantCulture), r.Inputs.StartsWith("BBS1|",StringComparison.Ordinal) ? "Bar bending schedule" : r.Inputs]).ToList();
+        foreach (var member in StructureSchedules.Summary(drawing).Rows.Where(r => r[0] is not ("Total" or "Stairs" or "Slabs")))
+        {
+            rows.Add([$"{member[0]} concrete", "m3", member[2], member[4]]);
+            rows.Add([$"{member[0]} shuttering", "m2", member[3], member[4]]);
+        }
+        foreach (var item in sheet.Left) rows.Add([item, "", "", "Excluded: mixed units or non-positive net quantity"]);
+        return new("Bill of quantities", ["Item", "Unit", "Quantity", "Measurement basis"], rows);
+    }
 
     /// <summary>A block as it is counted: a socket and a switch drawn from one dynamic block are told apart.</summary>
     internal static string Named(string block) => DynamicBlocks.Parse(block) is { } v
@@ -53,9 +67,9 @@ public static class Schedules
                 var type = Standards.Find(drawing, window ? Standards.Window : Standards.Door, first.Code);
                 if (type is not null && !Placing.Fits(drawing, type, first)) type = null;
                 var width = type is not null ? Standards.Show(drawing, type.Width) : DrawnWidth(drawing, first.Block);
-                var height = first.Height > 0 ? first.Height : type?.Height ?? Standards.Height(drawing, "lintel");
+                var height = Takeoff.OpeningHeight(drawing, first);
                 var sill = !window ? 0 : first.Sill > 0 ? first.Sill : type?.Sill ?? Standards.Height(drawing, "sill");
-                return (IReadOnlyList<string>)[first.Code, type?.Kind ?? "", width, Standards.Show(drawing, height), window ? Standards.Show(drawing, sill) : "",
+                return (IReadOnlyList<string>)[first.Code, type?.Kind ?? Placing.OpeningKind(first.Block.Split('_')), width, Standards.Show(drawing, height), window ? Standards.Show(drawing, sill) : "",
                     Number(group.Count()), string.Join(' ', group.Select(Arto.Cad.Openings.Number).Order()),
                     Specifications.Words(drawing, first.Code, type?.Spec ?? "")];
             }).ToList();
@@ -186,16 +200,22 @@ public static class Schedules
     private const string TableMark = "@TABLE|";
 
     /// <summary>Counts every table placed on the drawing again, each where it stands. Returns how many changed.</summary>
-    public static int Refresh(Drawing drawing)
+    public static int Refresh(Drawing drawing, string? only = null)
     {
         var changed = 0;
         foreach (var title in drawing.Entities.OfType<TextEntity>().Where(t => t.TypeCode.StartsWith(TableMark, StringComparison.Ordinal)).ToList())
         {
             var name = title.TypeCode[TableMark.Length..];
-            if (!Names.Contains(name)) continue;
+            if (!Names.Contains(name) || only is not null && name!=only) continue;
             var was = drawing.Entities.Where(e => e.Id == title.Id || title.Group.Length > 0 && e.Group == title.Group && e.Level == title.Level).ToList();
             var height = title.Height / 1.2;
-            var made = Table(drawing, Of(drawing, name), default, title.Layer, name).ToList();
+            Schedule data;
+            try { data=Of(drawing,name); }
+            catch(InvalidOperationException ex) when(only=="Bars")
+            {
+                data=new("Bar bending schedule",["Review incomplete bar inputs"],[[ex.Message]]);
+            }
+            var made = Table(drawing, data, default, title.Layer, name).ToList();
             // Its own size of writing and its place are kept.
             var fit = Xf.Scale(default, height / drawing.TextHeight);
             var move = Xf.Move(title.At - new Pt(0, height * 0.8));

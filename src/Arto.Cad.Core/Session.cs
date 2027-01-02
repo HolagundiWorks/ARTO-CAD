@@ -19,6 +19,8 @@ public sealed class Prompt(Ask kind, string message, params string[] keywords)
     public bool Offsets { get; init; }
     /// <summary>Answers to choose from in the window's list, each with the words to show; another may still be typed.</summary>
     public IReadOnlyList<(string Value, string Text)> Offers { get; init; } = [];
+    /// <summary>Restricts a Magic Wand pick to the chosen item type.</summary>
+    public string? WandType { get; init; }
     /// <summary>What the drawing would gain if the cursor's point were accepted.</summary>
     public Func<Pt, IEnumerable<Entity>>? Preview { get; init; }
 
@@ -283,6 +285,11 @@ public sealed partial class Session
                 }
                 if (found is null) { Fail("No object there."); return; }
                 if (!Drawing.Editable(found)) { Fail("That object is on a locked or hidden layer."); return; }
+                if (prompt.WandType is { } kind && !WandMatches(found, kind))
+                {
+                    Fail($"Choose a matching {kind.ToLowerInvariant()}.");
+                    return;
+                }
                 prompt.Object = found;
                 prompt.Point = at ?? found.Curves(Drawing).Select(c => c.At(0.5)).FirstOrDefault();
                 break;
@@ -392,6 +399,7 @@ public sealed partial class Session
 
     public Entity? HitTest(Pt point, double tolerance)
     {
+        if (Current?.WandType is { } kind) return WandHit(point, tolerance, kind);
         Entity? best = null;
         var distance = tolerance;
         foreach (var entity in Drawing.Entities.Where(Drawing.Visible))
@@ -589,7 +597,9 @@ public sealed partial class Session
     /// <summary>Whether cut walls and columns are hatched by material as they are drawn.</summary>
     public bool MaterialHatch { get; set; }
 
-    public void Change(Action<Drawing> change)
+    public void Change(Action<Drawing> change) => Change(change, 0);
+
+    public void Change(Action<Drawing> change, int selectAnchor)
     {
         Cancel();
         var snapshot = Drawing.Snapshot();
@@ -599,6 +609,8 @@ public sealed partial class Session
             if (MaterialHatch) Materials.Sync(Drawing);
             Remember(snapshot);
         }
+        if (selectAnchor != 0 && Drawing.Find(selectAnchor) is { } anchor)
+            Show(Drawing.Entities.Where(e => e.Group == anchor.Group && e.Level == anchor.Level).Select(e => e.Id));
         Updated?.Invoke();
     }
 

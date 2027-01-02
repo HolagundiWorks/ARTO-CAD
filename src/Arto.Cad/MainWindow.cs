@@ -29,6 +29,7 @@ internal sealed partial class MainWindow : Window
     private readonly TextBlock prompt = new() { VerticalAlignment = VerticalAlignment.Center, MaxWidth = 560, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBox input = new() { IsSpellCheckEnabled = false };
     private readonly TextBlock status = new() { TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock zoom = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly List<string> typed = [];
     private int recall;
     private bool asking, expanded, closing, dialog;
@@ -36,6 +37,13 @@ internal sealed partial class MainWindow : Window
     private string suggested = "Drawing";
     private long savedVersion;
     private int skipped;
+    private string? workingPath;
+    private string? workingSource, workingRevision;
+    private static string Fingerprint(string file)
+    {
+        using var stream = File.OpenRead(file);
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream));
+    }
     private Pt at;
     private string hint = "";
     private readonly SKTypeface? plotFont;
@@ -56,6 +64,16 @@ internal sealed partial class MainWindow : Window
         agent = new(mcp, DispatcherQueue);
         plotFont = font;
         leftPane = new(session, Run);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(leftPane.ProjectTree, "Project tree");
+        leftPane.TreeFilter.TextChanged += (_, _) => RefreshProjectTree();
+        leftPane.ProjectTree.ItemInvoked += (_, args) =>
+        {
+            if (args.InvokedItem is TreeViewNode { Parent: { } parent, Content: string name } && parent.Content is string branch)
+            {
+                if (branch == "Schedules") Run(["SCHEDULE", name]);
+                else ShowLevel(name);
+            }
+        };
         LoadFirm(session.Drawing);
         rightPane = new(session, Run);
         settingsBar = new(session, () => { Refresh(); input.Focus(FocusState.Programmatic); });
@@ -66,6 +84,7 @@ internal sealed partial class MainWindow : Window
         session.Updated += Refresh;
         session.HostRequested += Host;
         canvas.CursorMoved += point => { at = point; Status(); };
+        canvas.ZoomChanged += () => zoom.Text = $"Zoom {canvas.ZoomLabel}";
         canvas.Used += () => input.Focus(FocusState.Programmatic);
         canvas.Menu += TraceMenu;
         AppWindow.Closing += Closing;
@@ -82,10 +101,7 @@ internal sealed partial class MainWindow : Window
 
         session.Say("ARTO Draft. Type a command (HELP lists them). Start with / to ask the AI.");
         if (!agent.Listen()) session.Say("Another ARTO Draft window holds the agent connection.");
-        if (open is not null && File.Exists(open)) Load(open);
-        else if (open is not null && Directory.Exists(open)) root.Loaded += async (_, _) => await OpenFolder(open);
-        if (recovery.Left() is { } left)
-            session.Say($"Unsaved work from {File.GetLastWriteTime(left):dd MMM HH:mm} was found. Type RECOVER to open it.");
+        if (open is not null) root.Loaded += async (_, _) => await OpenFolder(open);
         Refresh();
         root.Loaded += (_, _) => { canvas.Fit(); input.Focus(FocusState.Programmatic); };
         StartSync();
@@ -103,6 +119,8 @@ internal sealed partial class MainWindow : Window
             block.FontSize = body;
         }
         status.FontSize = caption;
+        zoom.FontFamily = font;
+        zoom.FontSize = caption;
         input.FontFamily = font;
         AutomationProperties.SetName(input, "Command");
         AutomationProperties.SetName(history, "Command history");
@@ -141,8 +159,11 @@ internal sealed partial class MainWindow : Window
         var foot = new Grid { ColumnSpacing = 12 };
         foot.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
         foot.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        foot.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         foot.Children.Add(status);
-        Grid.SetColumn(settingsBar, 1);
+        Grid.SetColumn(zoom, 1);
+        foot.Children.Add(zoom);
+        Grid.SetColumn(settingsBar, 2);
         foot.Children.Add(settingsBar);
         bar.Child = stack;
         canvas.Covered = () => bar.ActualHeight + bar.Margin.Bottom;
@@ -168,7 +189,14 @@ internal sealed partial class MainWindow : Window
         // The same quiet strip as under the drawing, with the tabs standing on the drawing's upper edge.
         var head = Shelf("0,4,0,0");
         head.CornerRadius = new(7, 7, 0, 0);
-        head.Child = tabs;
+        var header = new Grid();
+        header.ColumnDefinitions.Add(new());
+        header.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        header.Children.Add(tabs);
+        var wand = WandPicker();
+        Grid.SetColumn(wand, 1);
+        header.Children.Add(wand);
+        head.Child = header;
         // The level tabs hang from the drawing's lower edge, with no gap or rule between them.
         var drawing = new Grid();
         drawing.RowDefinitions.Add(new() { Height = GridLength.Auto });
@@ -346,9 +374,8 @@ internal sealed partial class MainWindow : Window
             case VirtualKey.C or VirtualKey.X or VirtualKey.V or VirtualKey.A when control: handled = ClipboardKey(args.Key); break;
             case VirtualKey.Z when control: session.Cancel(); session.Undo(); break;
             case VirtualKey.Y when control: session.Cancel(); session.Redo(); break;
-            case VirtualKey.S when control: _ = Save(Down(VirtualKey.Shift)); break;
-            case VirtualKey.O when control: _ = Open(); break;
-            case VirtualKey.N when control: _ = NewDrawing(); break;
+            case VirtualKey.S when control && !Down(VirtualKey.Shift): _ = Save(false); break;
+            case VirtualKey.O when control: _ = Import(); break;
             case VirtualKey.P when control: session.Cancel(); session.Submit("PLOT"); break;
             default: handled = false; break;
         }
@@ -393,7 +420,8 @@ internal sealed partial class MainWindow : Window
         historyScroll.MaxHeight = expanded ? 320 : 56;
         historyScroll.UpdateLayout();
         historyScroll.ChangeView(null, historyScroll.ScrollableHeight, null, true);
-        prompt.Text = asking ? "Ask AI:" : session.PromptText;
+        prompt.Text = asking ? "Ask AI:" : session.Current?.WandType is not null ? session.Current.Message : session.PromptText;
+        RefreshWand();
         input.PlaceholderText = asking ? "Say what to draw or change" : "Command, or / and a request for the AI";
         leftPane.Refresh();
         ShowProperties();
@@ -433,6 +461,8 @@ internal sealed partial class MainWindow : Window
     {
         if (command == "HISTORY") { expanded = argument == "show" || !expanded; return; }
         if (command == "ZOOM") { canvas.Zoom(argument); return; }
+        if (command == "PROJECTTREE") { leftHost.Open(leftPane.Sections.Single(section => section.Title == "Project tree")); DispatcherQueue.TryEnqueue(() => leftPane.ProjectTree.Focus(FocusState.Programmatic)); return; }
+        if (command == "FLOORS" && !DialogOpen()) { ProjectDetails("Levels"); return; }
         if (command == "LAYERS") { rightHost.Open(rightPane.Sections[0]); return; }
         if (command == "PROJECT" && !DialogOpen()) { ProjectDetails(""); return; }
         // After the command has ended, so that a dialog or picker does not open inside it.
@@ -447,10 +477,7 @@ internal sealed partial class MainWindow : Window
             }
             switch (command)
             {
-                case "NEW": await NewDrawing(); break;
-                case "OPEN": await Open(); break;
                 case "SAVE": await Save(false); break;
-                case "SAVEAS": await Save(true); break;
                 case "IMPORT": await Import(); break;
                 case "XREF": await Underlay(argument); break;
                 case "SPECS": await StandardsDialog.Specs(session, root.XamlRoot); Refresh(); break;
@@ -554,8 +581,8 @@ internal sealed partial class MainWindow : Window
         {
             var loaded = Read(left);
             session.Load(loaded.Drawing);
-            // It has no file and counts as unsaved until the user saves it.
-            (path, skipped, savedVersion, keptVersion) = (null, 0, -1, -1);
+            // The recovered changes belong to this project's drawing.
+            (skipped, savedVersion, keptVersion) = (0, -1, -1);
             suggested = "Recovered";
             // The old copy goes only when this window has its own.
             recovery.Keep(session.Drawing);
@@ -570,31 +597,10 @@ internal sealed partial class MainWindow : Window
         Refresh();
     }
 
-    private async Task NewDrawing()
-    {
-        if (!await Discard()) return;
-        var fresh = Drawing.New();
-        LoadFirm(fresh);
-        session.Load(fresh);
-        (path, skipped, savedVersion) = (null, 0, session.Drawing.Version);
-        suggested = "Drawing";
-        canvas.Fit();
-        Refresh();
-    }
-
     private T Owned<T>(T picker)
     {
         WinRT.Interop.InitializeWithWindow.Initialize(picker!, WinRT.Interop.WindowNative.GetWindowHandle(this));
         return picker;
-    }
-
-    private async Task Open()
-    {
-        if (!await Discard()) return;
-        var picker = Owned(new FileOpenPicker());
-        picker.FileTypeFilter.Add(".dxf");
-        picker.FileTypeFilter.Add(".dwg");
-        if (await picker.PickSingleFileAsync() is { } file) Load(file.Path);
     }
 
     private static bool IsDwg(string file) => Path.GetExtension(file).Equals(".dwg", StringComparison.OrdinalIgnoreCase);
@@ -608,17 +614,36 @@ internal sealed partial class MainWindow : Window
         try
         {
             var loaded = Read(file);
+            string? copy = null;
+            string? source = null;
+            if (loaded.Skipped > 0 && !IsDwg(file) && projectDatabase is not null)
+            {
+                source = Fingerprint(file);
+                copy = Path.Combine(Path.GetDirectoryName(file)!, "Draft working", Path.GetFileName(file));
+                if (File.Exists(copy))
+                {
+                    loaded = Read(copy);
+                    if (loaded.Drawing.Info.GetValueOrDefault("draft.source") != source || loaded.Skipped != 0)
+                        throw new InvalidDataException("The source or working drawing changed. Review both copies before reopening.");
+                }
+            }
+            workingPath = copy;
+            workingSource = source;
+            workingRevision = copy is not null && File.Exists(copy) ? Fingerprint(copy) : null;
             session.Load(loaded.Drawing);
             LayUnder(Path.GetFullPath(file));
             // A DWG is only read: the drawing has no file until it is saved as DXF.
             (path, skipped, savedVersion) = (IsDwg(file) ? null : Path.GetFullPath(file), loaded.Skipped, session.Drawing.Version);
+            if (path is not null) recovery.Scope(path);
             suggested = Path.GetFileNameWithoutExtension(file);
             session.Say($"Opened {Path.GetFileName(file)}: {loaded.Drawing.Entities.Count} objects.");
             NoticeProject();
+            if (recovery.Left() is { } left)
+                session.Say($"Unsaved work from {File.GetLastWriteTime(left):dd MMM HH:mm} was found. Type RECOVER to open it.");
             if (IsDwg(file)) session.Say("Saving writes a DXF; the DWG is not changed.");
             SuggestLayerMap();
             if (skipped > 0) session.Say($"{skipped} objects of kinds ARTO Draft does not read are left out. " +
-                "Saving asks for a new name, so the original keeps them.");
+                "Save creates a separate working drawing. The original stays intact.");
             canvas.Fit();
         }
         catch (Exception exception) when (Unreadable(exception))
@@ -693,25 +718,32 @@ internal sealed partial class MainWindow : Window
 
     private async Task<bool> Save(bool under)
     {
-        var target = under || skipped > 0 ? null : path;
-        target ??= await Target("DXF drawing", ".dxf", (path is null ? suggested : Path.GetFileNameWithoutExtension(path)) + (skipped > 0 ? "-arto" : ""));
-        if (target is null) return false;
-        if (skipped > 0 && target.Equals(path, StringComparison.OrdinalIgnoreCase))
+        var target = path;
+        if (target is null || (skipped > 0 && workingPath is null))
         {
-            session.Say("Choose a new name; the original holds objects that would be lost.");
+            session.Say(target is null ? "Choose a project in ARTO Launcher." : "This drawing has unsupported objects. Import it into a new project in ARTO Launcher.");
             Refresh();
             return false;
         }
         try
         {
+            if (workingPath is { } copy && workingSource is { } source)
+            {
+                if (skipped > 0 && await Show("Save working drawing?",
+                    $"The original will stay intact. The working drawing excludes {skipped} unsupported objects. Review all takeoff before pricing.",
+                    "Save working drawing") != ContentDialogResult.Primary) return false;
+                if (Fingerprint(target) != source || workingRevision != (File.Exists(copy) ? Fingerprint(copy) : null))
+                    throw new IOException("The source or working drawing changed. Reopen from Launcher.");
+                Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+                session.Drawing.Info["draft.source"] = source;
+                target = copy;
+            }
             // A save that cannot keep the earlier version does not replace it.
             Backup.Keep(target, DateTime.UtcNow);
             Dxf.Save(session.Drawing, target);
-            var moved = !target.Equals(path, StringComparison.OrdinalIgnoreCase);
-            (path, skipped, savedVersion) = (target, 0, session.Drawing.Version);
+            if (workingPath is not null) workingRevision = Fingerprint(target);
+            (skipped, savedVersion) = (0, session.Drawing.Version);
             session.Say($"Saved {Path.GetFileName(target)}");
-            // A drawing that has just joined a project folder is told of the project file there.
-            if (moved) NoticeProject();
             RedrawViews();
             WriteModel();
             Refresh();

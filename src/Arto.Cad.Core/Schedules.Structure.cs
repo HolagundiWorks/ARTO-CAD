@@ -11,7 +11,7 @@ public static class StructureSchedules
     public static double Storey(Drawing drawing, string level)
     {
         var here = drawing.Levels.FirstOrDefault(l => l.Name.Equals(level, StringComparison.OrdinalIgnoreCase));
-        var above = here is null ? null : drawing.Levels.Where(l => !Levels.IsView(l.Name) && l.Elevation > here.Elevation).MinBy(l => l.Elevation);
+        var above = here is null ? null : drawing.Levels.Where(l => Levels.IsFloor(l.Name) && l.Elevation > here.Elevation).MinBy(l => l.Elevation);
         return above is null ? drawing.Imperial ? 3048 : 3000 : Math.Round((above.Elevation - here!.Elevation) * drawing.MetresPerUnit * 1000, 3);
     }
 
@@ -21,7 +21,7 @@ public static class StructureSchedules
         public double Shuttering => (Round ? Math.PI * Width : 2 * (Width + Depth)) * Height / 1e6 * Count;
     }
 
-    private static IEnumerable<Entity> Standing(Drawing drawing) => drawing.Entities.Where(e => !Levels.IsView(e.Level) && !Disciplines.Sketch(e.Layer));
+    private static IEnumerable<Entity> Standing(Drawing drawing) => drawing.Entities.Where(e => Levels.IsFloor(e.Level) && !Disciplines.Sketch(e.Layer));
 
     public static IReadOnlyList<Column> Columns(Drawing drawing)
     {
@@ -65,7 +65,7 @@ public static class StructureSchedules
         Stairs(drawing).Select(x =>
         {
             var (s, n) = (x.Stair, x.Count);
-            return (IReadOnlyList<string>)[x.Mark, s.Kind switch { "LShape" => "L-shaped", "UShape" => "U-shaped", "Dogleg" => "Dog-leg", _ => "Straight" } + (s.Winders > 0 ? ", winders" : ""),
+            return (IReadOnlyList<string>)[x.Mark, s.Kind switch { "LShape" => "L-shaped", "UShape" => "U-shaped", "Dogleg" => "Dog-leg", _ => "Straight" } + (s.Winders > 0 ? ", winders" : "") + (s.Folded ? ", folded" : ""),
                 Standards.Show(drawing, s.Width), N(s.Risers), Standards.Show(drawing, s.Riser), Standards.Show(drawing, s.Going), N(n), N(s.WaistConcrete * n, "0.000"), N(s.StepConcrete * n, "0.000"),
                 N(s.LandingConcrete * n, "0.000"), N(s.Concrete * n, "0.000"), N(s.Shuttering * n), N(s.Finish * n), N(s.Skirting * n)];
         }).ToList());
@@ -74,6 +74,20 @@ public static class StructureSchedules
     {
         var rows = new List<IReadOnlyList<string>>();
         var total = 0.0;
+        foreach(var member in drawing.Entities.Where(e=>e.Reinforcement is { Layers.Length:>0 } && !Levels.IsView(e.Level) && !Disciplines.Sketch(e.Layer)))
+        {
+            var detail=member.Reinforcement!.Resolved(drawing,member);
+            detail.Size(drawing,member);
+            foreach(var bar in detail.Layers)
+            {
+                var length=bar.Cut/1000;
+                var kg=bar.Mass*length*bar.Count;
+                total+=(double)kg;
+                rows.Add([member.Level+" "+detail.Member,detail.Kind+" "+bar.Face+" "+bar.Role+bar.Zone,
+                    bar.Mark+" "+bar.Grade+" "+bar.Shape,N((double)bar.Dia),bar.Spacing>0?N((double)bar.Spacing)+" mm":"—",
+                    N(bar.Count),N((double)length,"0.000"),N((double)(bar.Count*length)),N((double)kg)]);
+            }
+        }
         foreach (var (mark, stair, answers, count) in Stairs(drawing))
             foreach (var bar in StairDesign.Steel(answers, stair))
             {
@@ -81,7 +95,28 @@ public static class StructureSchedules
                 rows.Add([mark, bar.Where, bar.What, N(bar.Diameter), Standards.Show(drawing, bar.Spacing), N(bar.Count * count), N(bar.Length, "0.000"), N(bar.Count * count * bar.Length), N(bar.Weight * count)]);
             }
         if (rows.Count > 0) rows.Add(["Total", "", "", "", "", "", "", "", N(total)]);
-        return new("Bar schedule of stairs", ["Stair", "Where", "Bars", "Dia mm", "Spacing", "Nos", "Length m", "Total m", "Weight kg"], rows);
+        return new("Bar bending schedule", ["Member", "Where", "Bars", "Dia mm", "Spacing", "Nos", "Length m", "Total m", "Weight kg"], rows);
+    }
+
+    internal sealed record SlabMeasure(ElementEntity Slab, ElementEntity[] Openings, double Concrete, double Soffit);
+
+    internal static IEnumerable<SlabMeasure> SlabQuantities(Drawing drawing)
+    {
+        var elements = Standing(drawing).OfType<ElementEntity>().ToList();
+        return SlabQuantities(drawing, elements.Where(e => e.Element == ElementEntity.Slab),
+            elements.Where(e => e.Element is ElementEntity.Opening or ElementEntity.Shaft).ToArray());
+    }
+
+    private static IEnumerable<SlabMeasure> SlabQuantities(Drawing drawing, IEnumerable<ElementEntity> slabs,
+        IReadOnlyList<ElementEntity> holes)
+    {
+        var metres = drawing.MetresPerUnit;
+        foreach (var slab in slabs)
+        {
+            var openings = holes.Where(h => h.Level == slab.Level && h.Points.All(p => Geo.Inside(slab.Points, p))).ToArray();
+            var soffit = (slab.Area - openings.Sum(h => h.Area)) * metres * metres;
+            yield return new(slab, openings, soffit * slab.Size * metres, soffit);
+        }
     }
 
     /// <summary>Concrete and shuttering of the frame by member.</summary>
@@ -122,14 +157,8 @@ public static class StructureSchedules
             beamShuttering += length * (2 * below + width * metres);
         }
         Row("Beams", beams.Count, beamConcrete, beamShuttering, "Between columns, depth below the slab");
-        double slabConcrete = 0, slabShuttering = 0;
-        foreach (var slab in slabs)
-        {
-            var area = (slab.Area - holes.Where(h => h.Level == slab.Level && h.Points.All(p => Geo.Inside(slab.Points, p))).Sum(h => h.Area)) * metres * metres;
-            slabConcrete += area * slab.Size * metres;
-            slabShuttering += area;
-        }
-        Row("Slabs", slabs.Count, slabConcrete, slabShuttering, "Area less openings; soffit only");
+        var slabMeasures = SlabQuantities(drawing, slabs, holes).ToArray();
+        Row("Slabs", slabMeasures.Length, slabMeasures.Sum(s => s.Concrete), slabMeasures.Sum(s => s.Soffit), "Area less openings; soffit only");
         var lintel = (drawing.Imperial ? 6 * 25.4 : 150) / 1000;
         var lintels = Standing(drawing).OfType<PolyEntity>().Where(p => p is { Closed: true, Vertices.Count: 4 } && p.Layer.Equals("S-LINT", StringComparison.OrdinalIgnoreCase)).ToList();
         double lintelConcrete = 0, lintelShuttering = 0;
@@ -141,15 +170,15 @@ public static class StructureSchedules
         }
         Row("Lintels", lintels.Count, lintelConcrete, lintelShuttering, $"{Standards.Show(drawing, lintel * 1000)} deep");
         var stairs = Stairs(drawing);
-        Row("Stairs", stairs.Sum(s => s.Count), stairs.Sum(s => s.Stair.Concrete * s.Count), stairs.Sum(s => s.Stair.Shuttering * s.Count), "Waist, steps and landing");
+        Row("Stairs", stairs.Sum(s => s.Count), stairs.Sum(s => s.Stair.Concrete * s.Count), stairs.Sum(s => s.Stair.Shuttering * s.Count), "Flight slab, steps and landing");
         if (rows.Count > 0) rows.Add(["Total", "", N(allConcrete, "0.000"), N(allShuttering), ""]);
         return new("Structure summary", ["Member", "Nos", "Concrete m³", "Shuttering m²", "Basis"], rows);
     }
 
-    public static Schedule LevelTable(Drawing drawing) => new("Schedule of levels", ["Level", "Height", "To the next", "Objects"],
-        drawing.Levels.Where(l => !Levels.IsView(l.Name)).OrderByDescending(l => l.Elevation).Select(l =>
+    public static Schedule LevelTable(Drawing drawing) => new("Schedule of levels", ["Level", "Cumulative elevation", "Floor to floor above", "Objects"],
+        drawing.Levels.Where(l => Levels.IsFloor(l.Name)).OrderByDescending(l => l.Elevation).Select(l =>
         {
-            var above = drawing.Levels.Where(o => !Levels.IsView(o.Name) && o.Elevation > l.Elevation).MinBy(o => o.Elevation);
+            var above = drawing.Levels.Where(o => Levels.IsFloor(o.Name) && o.Elevation > l.Elevation).MinBy(o => o.Elevation);
             return (IReadOnlyList<string>)[l.Name, drawing.Format(l.Elevation), above is null ? "" : drawing.Format(above.Elevation - l.Elevation),
                 N(drawing.Entities.Count(e => e.Level.Equals(l.Name, StringComparison.OrdinalIgnoreCase)))];
         }).ToList());

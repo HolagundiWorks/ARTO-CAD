@@ -29,8 +29,15 @@ public static class Placing
         var parts = insert.Block.Split('_');
         if (parts is not ["DOOR" or "WINDOW", var width, _, ..]
             || !double.TryParse(width.Replace('P', '.'), CultureInfo.InvariantCulture, out var drawn)) return true;
-        var kind = parts.Length > 3 ? parts[3] : parts[0] == "DOOR" ? "SWING" : "FIXED";
-        return Math.Abs(drawn - Units(drawing, type.Width)) <= Units(drawing, 1) && kind.Equals(type.Kind, StringComparison.OrdinalIgnoreCase);
+        return Math.Abs(drawn - Units(drawing, type.Width)) <= Units(drawing, 1) && OpeningKind(parts).Equals(type.Kind, StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static string OpeningKind(string[] parts)
+    {
+        if (parts is not ["DOOR" or "WINDOW", _, _, ..]) return "";
+        if (parts.Length <= 3) return parts[0] == "DOOR" ? "Swing" : "Fixed";
+        var kinds = parts[0] == "DOOR" ? Standards.DoorKinds : Standards.WindowKinds;
+        return kinds.FirstOrDefault(k => k.Equals(parts[3], StringComparison.OrdinalIgnoreCase)) ?? "";
     }
 
     public static PolyEntity Rectangle(Pt centre, Pt along, double length, double width)

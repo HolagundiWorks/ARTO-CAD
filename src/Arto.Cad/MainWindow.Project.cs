@@ -185,7 +185,7 @@ internal sealed partial class MainWindow
                 {
                     if (chosenSystem is not null) Project.Set(drawing, Cad.Project.System, chosenSystem);
                     foreach (var (box, field) in changed) Project.Set(drawing, field.Key, box.Text);
-                    if (entries is not null) Levels.Define(drawing, entries);
+                    if (entries is not null) Levels.Apply(drawing, entries);
                 });
             if (entries is not null) canvas.Fit();
             if (changed.Any(b => b.Field.Group == "Firm")) KeepFirm();

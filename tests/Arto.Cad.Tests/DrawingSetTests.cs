@@ -55,6 +55,28 @@ public sealed class DrawingSetTests : IDisposable
     }
 
     [Fact]
+    public void A_split_foundation_plan_stays_separate_and_view_levels_follow_the_current_plan()
+    {
+        var path = Single();
+        var drawing = Dxf.Read(File.ReadAllBytes(path)).Drawing;
+        Run(drawing, "LEVEL Centre", "LINE 0,0 3000,0", "FOOTING 1500 1800 1000,0", "LEVEL Set Ground");
+        Dxf.Save(drawing, path);
+        Split(path);
+        var centre = Read("House-Structural-Centre-Lines.dxf");
+        Assert.Equal(Levels.Centre, centre.CurrentLevel);
+        Assert.Contains(centre.Entities, e => e.Layer == "S-FOOT");
+        var plan = Read("House-Architecture-Ground.dxf");
+        Assert.DoesNotContain(plan.Entities, e => e.Layer == "S-FOOT");
+        var file = DrawingSet.CreateView(folder, plan, true, new(-1000, 2000), new(7000, 2000), new(3000, 3000));
+        Run(plan, "LEVEL Height First 3400");
+        Dxf.Save(plan, Path.Combine(folder, "House-Architecture-Ground.dxf"));
+        Assert.Single(DrawingSet.Redraw(folder, plan));
+        var view = Read(Path.GetFileName(file));
+        Assert.Equal([0d, 3400d], view.Entities.OfType<LineEntity>().Where(l => l.Layer == Levels.Layer).Select(l => l.A.Y));
+        Assert.Empty(DrawingSet.Redraw(folder, plan));
+    }
+
+    [Fact]
     public void Nothing_is_split_when_a_file_is_there_already()
     {
         var path = Single();

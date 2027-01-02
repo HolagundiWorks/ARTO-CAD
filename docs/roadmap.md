@@ -2,15 +2,21 @@
 
 ## Have now
 
+- Tagged rectangular slab extraction, straight mats and pending takeoff. Imported frame and foundation schedules still need manual interpretation.
+
+- Linked BARSECTION placements, BARSET edits, member sections, longitudinal zones, footing profiles, bar schedules and ARTO takeoff exchange. Tested DXF reopen, re-editing and schedule refresh. Separate verification of each project-specific footing arrangement remains necessary. See [Reinforcement sections](commands.md#reinforcement-sections).
+
 Draw and change commands, layers and layer panel, blocks, linear, aligned, radius, diameter and angle dimensions, hatching by pick or object, room
-tags, layer line types and lineweights, multi-line text, leaders, ellipses, takeoff with CSV export, DXF read and write, DWG open and import, import of PDF line drawings, finding walls, doors and windows in a plain plan, PDF plot, autosave with `RECOVER`, MCP server and
+tags, layer line types and lineweights, multi-line text, leaders, ellipses, takeoff with CSV export, DXF read and write, DWG import, import of PDF line drawings, finding walls, doors and windows in a plain plan, PDF plot, autosave with `RECOVER`, MCP server and
 command-line agent.
+
+The synthetic 2BHK project opened through Launcher in Draft and ARTO. In Draft, Building → Circulation opened the staircase designer. The project tree exposed two floors, two sections, four elevations and a stair detail. Keyboard navigation opened a filtered elevation. Quantities produced the takeoff and BOQ, including six D1 doors, two D2 doors, slab and stair concrete.
 
 ## Not yet checked
 
 Typing and mouse drawing by a person, the file dialogs, drawings made in AutoCAD, an agent run with Claude Code, Codex or Gemini signed in, attaching files in the window,
 accessibility, display scaling. `FINDWALLS`, `WALLWAND` and PDF import on plans from real projects: they have been tested
-only on plans made for the tests. The size form of `STAIR`, the Tools menu, and the Excel and permit files saved from the window.
+only on plans made for the tests. Excel and permit files saved from the window.
 
 ## From MynaCAD, in order
 

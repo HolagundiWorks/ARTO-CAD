@@ -53,6 +53,8 @@ internal sealed partial class LeftPane : UserControl
     private readonly List<Action<Property>> update = [];
     private string shown = "";
 
+    public TextBox TreeFilter { get; } = new() { PlaceholderText = "Filter project tree" };
+    public TreeView ProjectTree { get; } = new() { SelectionMode = TreeViewSelectionMode.Single };
     public IReadOnlyList<PaneSection> Sections { get; }
 
     /// <param name="command">Starts a command from its words, as typed.</param>
@@ -66,28 +68,32 @@ internal sealed partial class LeftPane : UserControl
             ("hatch", "Diagonal"), ("cross", "Cross"), ("tiles", "Tiles"), ("wall", "Brick"),
             ("sand", "Sand"), ("concrete", "Concrete"), ("solid", "Solid")
         };
-        var elements = new (string Icon, string Text, string Command)[]
-        {
-            ("wall", "Pick walls", "WALLWAND"), ("wall", "Find walls", "FINDWALLS"), ("door", "Door", "DOOR"), ("window", "Window", "WINDOW"), ("column", "Column", "COLUMN"),
-            ("beam", "Beam", "BEAM"), ("lintel", "Lintel", "LINTEL"), ("grid", "Grid", "GRID"), ("stair", "Stair", "STAIR"), ("column", "Lift", "LIFT"), ("stair", "Escalator", "ESCALATOR"), ("beam", "Balustrade", "BALUSTRADE"), ("levels", "Levels", "LEVEL"),
-            ("levelmark", "Level mark", "LEVELMARK"), ("cross", "X line", "XLINE"),
-            ("tiles", "Slab", "SLAB"), ("cross", "Floor opening", "FLOOROPENING"), ("cross", "Shaft", "SHAFT"), ("cross", "Duct", "DUCT"),
-            ("floorplan", "Roof", "ROOF"), ("wall", "Parapet", "PARAPET"), ("stair", "Ramp", "RAMP"), ("beam", "Railing", "RAILING"),
-            ("tiles", "Counter", "COUNTER"), ("tiles", "Cabinets", "CABINET"), ("column", "Parking", "PARKING"),
-            ("wall", "Compound", "COMPOUNDWALL"), ("door", "Gate", "GATE"), ("floorplan", "Plot line", "PLOTLINE"),
-            ("floorplan", "Built-up", "BUILTUP"), ("list", "Tag", "TAG"), ("floorplan", "Room", "ROOM"), ("tiles", "Finish", "FINISH"),
-            ("levels", "Section", "SECTION"), ("levels", "Elevation", "ELEVATION")
-        };
         var stack = new StackPanel { Spacing = 4, Padding = new(4) };
+        var browser = new StackPanel();
+        AutomationProperties.SetName(TreeFilter, "Filter project tree");
+        browser.Children.Add(TreeFilter);
+        browser.Children.Add(ProjectTree);
+        PaneSection Elements(string icon, string title, ElementGroup[] groups)
+        {
+            var list = new StackPanel();
+            foreach (var group in groups)
+            {
+                list.Children.Add(new TextBlock { Text = group.Title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+                foreach (var tool in group.Tools)
+                    list.Children.Add(Pane.Tool(tool.Icon, tool.Title, () => command(tool.Command.Split(' ')), tool.Title + " (" + tool.Command + ")"));
+            }
+            return new(icon, title, Pane.Section(icon, title, list, false));
+        }
         Sections =
         [
             new("list", "Properties", Pane.Section("list", "Properties", properties, true)),
-            new("hatch", "Hatch", Pane.Section("hatch", "Hatch", Pane.Tools(HatchEntity.Patterns.Zip(hatches)
-                .Select(h => (h.Second.Icon, h.Second.Text, (Action)(() => command(["HATCH", h.First]))))), false)),
-            new("building", "Building", Pane.Section("building", "Building",
-                Pane.Tools(elements.Select(e => (e.Icon, e.Text, (Action)(() => command([e.Command]))))), false)),
+            new("floorplan", "Project tree", Pane.Section("floorplan", "Project tree", browser, false)),
+            Elements("building", "Building", ElementGroup.Building),
+            Elements("column", "Structure", ElementGroup.Structure),
             new("door", "Doors", Pane.Section("door", "Doors", doors, false)),
             new("window", "Windows", Pane.Section("window", "Windows", windows, false)),
+            new("hatch", "Hatch", Pane.Section("hatch", "Hatch", Pane.Tools(HatchEntity.Patterns.Zip(hatches)
+                .Select(h => (h.Second.Icon, h.Second.Text, (Action)(() => command(["HATCH", h.First]))))), false)),
             new("annotation", "Annotation", Pane.Section("annotation", "Annotation", Symbols(command), false)),
             new("tiles", "Project types", Pane.Section("tiles", "Project types", types, false))
         ];
@@ -234,6 +240,8 @@ internal sealed partial class LeftPane : UserControl
     {
         try
         {
+            var stair = session.Drawing.Find(session.Selection.FirstOrDefault()) is { } entity && Commands.DesignAt(session.Drawing, entity) is { Design: StairDesign } placed
+                ? placed.Anchor.Id : 0;
             session.Change(drawing =>
             {
                 var before = drawing.Snapshot();
@@ -243,7 +251,7 @@ internal sealed partial class LeftPane : UserControl
                     if (drawing.Version != before.Version) drawing.Restore(before);
                     throw;
                 }
-            });
+            }, stair);
         }
         catch (InvalidOperationException exception)
         {
@@ -274,11 +282,11 @@ internal sealed partial class RightPane : UserControl
         layers = new(session, command);
         var stack = new StackPanel { Spacing = 4, Padding = new(4) };
         sections.Add(new("layers", "Layers", Pane.Section("layers", "Layers", layers, true)));
-        // Vehicles sit with the furniture. Doors and windows are components, in the left pane; only their elevations are blocks.
+        // Doors and windows are components, in the left pane; only their elevations are blocks.
         foreach (var (icon, title, groups) in new (string, string, string[])[]
         {
             ("electrical", "Electrical", ["ELEC"]), ("plumbing", "Plumbing", ["PLMB"]),
-            ("furniture", "Furniture and vehicles", ["FURN", "VEHC"]), ("landscape", "Landscape", ["TREE", "PALM", "SHRB", "PERN", "LAND"]),
+            ("furniture", "Furniture", ["FURN"]), ("map", "Vehicles", ["VEHC"]), ("landscape", "Landscape", ["TREE", "PALM", "SHRB", "PERN", "LAND"]),
             ("air", "Air conditioning", ["HVAC"]), ("interior", "Interior", ["INTR"]),
             ("people", "People", ["PEOP"]), ("elevation", "Elevation blocks", ["ELVN", "WIND"])
         })

@@ -2,6 +2,16 @@
 
 ARTO Draft is a 2D drawing app for architects. You type commands as in AutoCAD.
 
+## Reinforcement sections
+
+On a rectangular beam, column or S-FOOT outline, or a slab, set **Section mark**, cover and **Bar layers** in Properties. Complete each layer with a unique mark, grade, face, diameter, count and approved cut length in mm. Enter shape, spacing and joint allowances as applicable. Entering **Count** selects a fixed count. A positive **Spacing** calculates count from clear span, diameter and cover, rounded up to intervals plus one. **Scheduled** displays the computed count, cut and mass. **Cut basis** uses the approved length by default. Width, depth and run deduct cover at both ends. A defined zone supplies its own run length. Link uses the rectangular centreline perimeter. Enter the signed cut adjustment for the approved hooks, bends and allowances when using a derived basis.
+
+For beams assign top hangers, main bottom steel, extra top or bottom bars and stirrups to separate layers. Zone start and length locate each set along the run. Set a column run for longitudinal ties and select Perimeter for an even distribution around four sides. Use separate storey members for changes between floors. Slabs support main, distribution, support and extra bars. Top Y and Bottom Y show the transverse layer. Footings support parallel-to-L and parallel-to-B bars, starters and R/F A through D. For stairs select the grade in the stair properties.
+
+Choose the footing family. Enter base thickness and upper width for a raised profile. Sloped uses tapering sides and Stepped uses the step count. Upper offset shifts the head and support array. Enter support count, width, height and centres for single or repeated supports. Pile cap places them below the section. PCC thickness and projection add a bedding outline. Rectangular families share these controls. An explicit custom outline overrides the generated boundary. A custom section outline accepts ordered x,y pairs in millimetres separated by spaces, relative to the lower left. For a 1600 by 450 section a stepped outline could read `0,0 1600,0 1600,250 1100,250 1100,450 500,450 500,250 0,250`. Family names label the detail. Supply the actual outline and approved bar data.
+
+Run **Structure → Reinforcement section** (`BARSECTION` or `BSEC`), pick the member and place the schematic. Edit the source member or select its linked section in Properties. All linked placements, the Bars schedule and its placed tables refresh. The same edits are available in scripts, for example `BARSET #133 L1_Count 10` with the local object number. Use `SCHEDULE Bars Place` to place the current BBS. Unmodified older sections can be recognized by their original geometry and unique member label. Replace modified or ambiguous legacy sketches explicitly. The sketch uses the section envelope and schematic layers. It does not verify bar clearance, anchorage, joint suitability or fit inside a custom outline. Save and sync to review the same diagram in ARTO. Keep section marks unique within a level for stable references.
+
 ## Start
 
 From the source folder:
@@ -16,6 +26,7 @@ dotnet build ArtoCad.slnx
 - Space or Enter runs a command and accepts a value. Enter on an empty line repeats the last command. Esc cancels.
 - Points are `x,y`, `@dx,dy` or `@length<angle`. You can also point with the mouse and type a distance.
 - F8 turns ortho on and off. F3 turns object snap on and off. The wheel zooms and the middle button pans.
+- **View → Zoom All**, `Z A` or `ZA` fits the visible drawing and any trace on the current floor and discipline. `Z E` fits the drawing alone. The bottom status bar shows the zoom percentage. A fitted view is 100%. Panning keeps the same percentage.
 - `OSNAP` (or **Snap settings…** by the Snap button) opens the object snap window. `-OSNAP` types the modes instead:
   END, MID, CEN, QUA, INT, INS, PER (perpendicular) and NEA (nearest), such as
   `-OSNAP end,mid,per`. The choice is kept for next time.
@@ -31,7 +42,7 @@ dotnet build ArtoCad.slnx
 | Notes | LEADER `LE`, TEXTALIGN `TA`, TEXTSPREAD `TS`, TEXTFIT `TF` |
 | Measure | DIMLINEAR `DLI`, DIMALIGNED `DAL`, DIMRADIUS `DRA`, DIMDIAMETER `DDI`, DIMANGULAR `DAN`, ROOM `RM`, FINISH `FIN`, DIST `DI`, AREA `AA`, ROOMTAG `RT`, ROOMDIM `RDIM`, TAKEOFF `TO` |
 | Layers | LAYER `LA`, LAYERSET, LAYERSTATE `LAS`, LAYMAP, FINDWALLS `FW`, -LAYER, LTSCALE, LWDISPLAY `LWT`, LAYISO, LAYUNISO, LAYOFF, LAYON, CHLAYER |
-| Other | UNITS `UN`, TEXTSIZE, U, REDO, ZOOM `Z`, PLOT, TITLEBLOCK `TB`, DRAWING `DRG`, SHEETS, NEW, OPEN, SAVE, SAVEAS, IMPORT, CALIBRATE `CAL`, RECOVER, AGENT `AI`, ATTACH, DETACH |
+| Other | UNITS `UN`, TEXTSIZE, U, REDO, ZOOM `Z`, PLOT, TITLEBLOCK `TB`, DRAWING `DRG`, SHEETS, SAVE, IMPORT, CALIBRATE `CAL`, RECOVER, AGENT `AI`, ATTACH, DETACH |
 
 ## Importing a plan and finding its walls
 
@@ -44,6 +55,12 @@ dotnet build ArtoCad.slnx
 4. `FINDWALLS` (`FW`) looks for walls, then doors, then windows. It lights up each kind and asks before changing it: walls
    become walls or only go to A-WALL, and doors and windows become components or only go to A-DOOR and A-GLAZ.
 5. `WALLWAND` (`WW`) is for a few walls: pick one face line, and the walls of that thickness joined to it are taken.
+
+### Magic Wand
+
+Choose **Edit → Magic Wand**, or type `MW` or `WAND`. The dropdown at the top of the drawing starts on **Wall**. Choose a type and click an item to select it. Click it again to remove it from the selection. Switch types to pick walls, columns and other items together. **Select all** adds the chosen type on visible, unlocked layers in the current view. **Done** or Enter keeps the selection for the next command. Esc cancels.
+
+For a wall drawn as two face lines, pick one face to select the connected run. For columns, use the column layers or choose **Rectangle** for an unclassified outline. **Object** lets you pick any visible, unlocked object. The wand selects existing geometry without changing the drawing.
 
 **What is a wall.** Two parallel lines as far apart as a wall is thick. The main wall is 230 mm in a metric drawing and 9"
 in an imperial one; each is used as it is, never converted from the other. **Thickness** changes it. Thinner and thicker
@@ -64,13 +81,14 @@ and give where the base point goes (0,0 by default). Layers go to the standard s
 
 ## Side panes and bottom bar
 
-- The left pane shows the **properties** of what is selected, with **Hatch** and **Building** under it. A column or other
+- The left **Building** and **Structure** icons follow the menus. Find Staircase under Building > Circulation, Footing under Structure > Foundations, and Column, Beam, Lintel and Slab under Structure > Framing. Furniture and Vehicles have separate right pane icons.
+- The left pane shows the **properties** of what is selected, alongside the project tree and drawing tools. A column or other
   rectangle has its sides and angle, a beam its length and width, a wall its length and thickness, and a block its width,
   depth and angle. Type a value and press Enter. A wall's length can change only when one end is free; where both meet
   other walls, use STRETCH. A door or window keeps its width, which is cut into the wall.
 - `BEAM` draws a beam in plan, as a rectangle of its width between two points, on S-BEAM.
 - **Doors** and **Windows** in the left pane are building components, not blocks: press a kind, then a width, and pick the
-  wall. The width becomes a type of the project. **Building** lists the project's types, with the usual column, beam and
+  wall. The width becomes a type of the project. **Project types** lists the project's types, with the usual column, beam and
   slab sizes. Sizes are shown in the project's units.
 - The right pane has **Layers**, with eye and padlock toggles; the current layer is in bold blue. Then the blocks in a
   section for each trade. Vehicles are with the furniture, and door and window elevations with the elevation blocks.
@@ -106,12 +124,11 @@ and give where the base point goes (0,0 by default). Layers go to the standard s
   window tags, detail and enlargement marks, notes, access arrows and roof slopes. Each is one block, sized from the
   text height. A click places a symbol with its usual text; select it and change the text in Properties.
   In a script, give each text in quotes: `ANNOTATE Room 5000,2000 "Kitchen" "12 m²"`.
-- The tabs along the bottom of the drawing are the floors, then the sections and elevations. Each is a space of its own.
-- A new drawing offers Ground, Section-A and North-Elevation; choosing a section or elevation defines all three.
-- Name, add and remove them on the Levels step of Project details (the Edit levels button by the tabs), or with `LEVEL New`. A name with
-  Section or Elevation in it is a view; any other is a floor.
-- Every section and elevation shows a line for each floor with its name and height, on layer A-LEVL. The lines are redrawn
-  when the levels change, so edits to them are not kept.
+- The bottom tabs include **Centre lines**, the floors, and the sections and elevations. Each has its own drawing space.
+- **Edit levels** lists floors only. Choose **Elevation** or **Floor-to-floor height** to select the editable column. The other column updates as you type. The lowest floor sets the datum. Height entry uses the rise from the floor below, in the current drafting unit.
+- Create section and elevation tabs using `SECTION` and `ELEVATION` on the plan. The line of each floor carries its signed elevation, and the space between consecutive levels shows the floor-to-floor height. Centre lines have their own tab.
+- Each section and elevation shows the floor lines, names and signed elevations in metres on A-LEVL. Changing the levels updates the marks and regenerates views made from a view line.
+- **Centre lines** or `LEVEL Centre` opens the foundation plan. Use `LINE` on S-CENTRE for axes. Use `FOOTING` (`FTG`) to enter the width along X and length along Y, then pick one or more centres. Enter finishes the command. Footing outlines are on S-FOOT. The plan is separate from the floor schedule and building model.
 
 ## Project details and title plate
 
@@ -126,7 +143,7 @@ and give where the base point goes (0,0 by default). Layers go to the standard s
 
 ## Dynamic blocks
 
-- Opening or importing a DWG keeps AutoCAD's **visibility states** and **flips**. Select the block and choose them in
+- Importing a DWG keeps AutoCAD's **visibility states** and **flips**. Select the block and choose them in
   Properties, or use `BSTATE` (`BS`): pick the block, then type a state or a flip's name.
 - Each combination is kept as a block of its own, named `block~state~flip$0`, so it survives saving. Saved files open in
   AutoCAD as ordinary blocks, without the dynamic grips.
@@ -164,7 +181,25 @@ and give where the base point goes (0,0 by default). Layers go to the standard s
 `STAIR` opens a form with a picture of the staircase: straight, dog-leg, L-shaped or U-shaped, with a landing or winders,
 and the sizes, handrail and bars. The height is the one to **the next level**, or 3000 mm in a drawing without levels. The
 greatest riser is 175 mm and the tread 250 mm until you change them. Then pick the corner of the first step and the way it
-climbs, and a place for the section. Enter leaves the section out. `-STAIR` asks for the same at the command bar.
+climbs. Draft draws the plan and opens a section tab such as `ST1-Section` alongside the floor tabs. The plan stays active.
+In a split drawing set, the stair detail stays with its plan on a separate tab. Scripts can still give a third point to place the section manually.
+`-STAIR` takes the options at the command bar.
+
+- **Fit to area** takes two opposite corners of a clear rectangular space. Choose **Outline** to pick an existing closed
+  rectangle, including a rotated one. Pick near the starting corner. Draft tries the two directions and keeps the selected
+  flight width, tread depth, maximum riser and minimum landing depth. With Straight selected, it tries a dog-leg and then
+  an L-shaped stair if a straight flight is too long. A selected turning layout keeps its type and turn direction.
+- Leave **Risers in the first flight** at zero to let Draft split the flights. For winders, zero per quarter turn lets
+  Fit choose up to three so the going at the middle of the flight is at least the requested tread. An undersized area
+  leaves the plan untouched. Use `-STAIR Fit 0,0 3250,2000` or `-STAIR Dogleg WInders Yes Fit Outline` and pick the rectangle.
+- **Riser numbering** controls the plan and section labels. **Plan break mark** shows the cut across the first flight. The stair section shows the landing elevation against the building datum.
+- Choose **Waist slab** or **Folded**, set the flight slab thickness and check the landing and floor slab thickness from Standards.
+  The folded slab follows each tread and riser. Its thickness must be less than both the riser and the going.
+- Choose **Balusters**, **Glass**, **Horizontal**, **Solid** or **None**. Set the height and choose left, right or both sides
+  looking uphill. Select the stair in the plan or section to change these settings in Properties.
+- `-STAIR Dogleg WInders Yes Construction Folded WAist 120 RType Glass RAiling 1000 RAilSides Left 0,0 1,0`
+  draws a folded dog-leg with winders and a left-hand glass railing. A building section through the stair projects the treads
+  at their floor elevations. The separate stair detail opens out the turns on winding and L-shaped stairs.
 
 - `STAIREDIT` changes the sizes later. The plan and the section are drawn again where they stand.
 - The waist is measured square to the slope, from the inner corners of the steps. The CAD Kit's section measured it from the
@@ -214,6 +249,7 @@ Levels are the floors of one drawing, sharing its layers and origin. Only the cu
 - `LEVEL Set`, `LEVEL Copy` (the current level's objects to another), `LEVEL Trace` (another level faded underneath, to snap
   to), `LEVEL ?`. A level with objects on it is not deleted.
 - `LEVELMARK` writes a level in metres at a point.
+- `LEVEL Height First 3300` sets the height from the floor below First in millimetre drawings. Higher floors move by the same change.
 - The takeoff counts all levels. A plot shows the current level.
 - The levels are kept in the DXF, but other CAD programs show all floors on top of each other.
 
@@ -247,9 +283,8 @@ which keeps them in an estimate.
 
 - While a drawing has unsaved changes, a copy is kept every 30 seconds. After a crash, `RECOVER` opens it.
 - Each save keeps the earlier version in a `<name>.backups` folder beside the drawing: the newest five, none older than 90
-  days except the newest. Open one with `OPEN`.
-- ARTO Draft saves DXF. The **File** menu also opens or imports a DWG. ARTO Draft does not write DWG, so a drawing opened from
-  DWG is saved as DXF.
+  days except the newest. Use **Version history** to inspect a saved version.
+- Choose the project in **ARTO Launcher**. **Import** brings a DWG, DXF or PDF into the current drawing. **Save** writes the project's DXF. Duplicate the project in Launcher.
 - `LAYMAP` puts the layers of a drawing from elsewhere onto ARTO Draft's standard set. It lists its suggestions and moves
   nothing until you answer Yes; `LAYMAP Map` moves one layer by hand. The name an object came from is kept in the DXF.
   `LAYMAP ?` lists the standard layers.
@@ -423,7 +458,7 @@ the FSI). `AREATABLE` numbers closed shapes and lists their areas. `LINEGRID` dr
 - `TAG`: pick a component, then where the text goes. The words come from the component (number, code, size,
   specification, or a room's finishes) and follow it; `?` means it has been erased.
 - `SPEC` sets one code's description; `SPECLIST` edits the whole list. The list travels in the project file.
-- `SCHEDULE` (File > Schedules): openings, finishes, furniture and fixtures, kitchen units, walls, specifications and
+- `SCHEDULE` (Quantities menu): openings, finishes, furniture and fixtures, kitchen units, walls, specifications and
   the area statement, columns, a structure summary, stairs, bars, levels, layers and the electrical ones, listed or placed on
   the drawing. A placed table does not change by itself: `SCHEDULE Update` counts them all again. **Export** saves one as an
   Excel or CSV file, and `SCHEDULE Export` puts all of them in one Excel workbook. The area statement gives carpet and built-up
@@ -444,7 +479,7 @@ A project opened from its folder for the first time is kept as separate files, n
   is saved. `DRAWING` opens one by discipline and floor, and `DRAWING List` shows them all.
 - `LEVEL New` makes the floor's file, and `LEVEL Copy` copies this floor's objects into another floor's file.
 - The architecture plan lies underneath the other disciplines as a reference, and is read again when their file opens.
-- `SECTION` and `ELEVATION` ask for the line and the side, then make a file. It is drawn again when an architecture or
+- `SECTION` and `ELEVATION` use the two ends of the line to make a file. It is drawn again when an architecture or
   structural plan is saved: what is on A-SECT, A-ELEV and A-LEVL is replaced, and what you added on other layers stays.
 - `DRAWING Split` (File menu) turns a single drawing into these files and moves it into `Before split`. In ARTO the
   single drawing's quantities are emptied and each file sends its own, so rates entered against the old items do not
@@ -454,28 +489,24 @@ A project opened from its folder for the first time is kept as separate files, n
 
 ## Sections, elevations and references
 
-- `SECTION` and `ELEVATION`: pick the two ends of the view line, the side you look towards and where the result goes.
-  They are drawn from the walls, doors, windows, wall types and levels, with nearer walls hiding farther ones, as an
-  ordinary group of lines. Make them again after the plan changes. Stairs, roofs and furniture are not yet shown.
+- `SECTION` and `ELEVATION` generate the view after the second point. Draw a section line across the plan, looking to the left of the line as drawn. Draw an elevation line outside the building, parallel to the face. Draft looks towards the nearest facing wall. The result opens in a section or elevation tab, or its own file in a drawing set.
+- The view uses the floor elevations, wall and opening sizes, slab thickness and the depths of beams cut by the section. For single drawings, use the command again after plan geometry changes. Scripts can also supply a direction and placement point for a view on the plan.
 - `XREF` (File > Attach drawing underneath) lays another DXF under this one, grey and locked, at its own coordinates.
   `XREF Reload` reads it again and `XREF Detach` removes it.
 
 ## Live sync with ARTO
 
-A drawing opened or first saved in a folder that has a database (`.artodb`) joins it by itself, so a project made in
-ARTO Launcher needs no setting up. The launcher gives Draft the project's folder: its latest drawing opens, or a first
-one is made and saved.
+ARTO Launcher passes the selected project's drawing folder to Draft. Draft opens the architectural plan or creates the first
+plan from the project's shared floors. The project's single `.artodb` database is authoritative even if a copied DXF carries
+an old link. `SHEETS` returns to Launcher for project selection.
 
 Walls, doors, windows, fixtures and room floor areas reach ARTO without being marked. Each wall type gives one line, the
 area of one face less its openings, using the type's height, or lintel plus beam for a wall with no type. These are face
 areas in one estimate across all floors; volumes are not worked out. For a running length, such as a damp proof course,
 mark the walls with `TAKEOFF Length`.
 
-For a drawing of your own, `SYNC` (File > Sync with ARTO) makes a database (`.artodb`) beside the saved drawing and keeps it current as you work.
-In ARTO, link that file under Project details > Files and backups. Project details, levels, heights, wall and
-component types and specifications then go both ways, and the drawing's `TAKEOFF` items go into an estimate in ARTO.
-Both applications can be open at once. Keep the folder on a local disk: the database does not work reliably on a
-network share.
+`SYNC` refreshes the active project's link. Project details, levels, heights, wall and component types and specifications
+go both ways. The drawing's `TAKEOFF` items go into an estimate in ARTO.
 
 ## Metric and imperial
 
@@ -487,3 +518,18 @@ what is already drawn.
 `AUTODIM` (`ADIM`) adds dimension chains outside the walls of the current floor: openings, walls, then overall.
 `AUTODIM Rooms`, `Walls`, `Grid` and `Columns` dimension those instead, and `AUTODIM Clear` takes its dimensions out. Run again,
 it draws its own afresh.
+
+## Project navigation and quantities
+
+Building → Circulation → Staircase opens the stair designer. Views → Project tree (`PROJECTTREE`) groups floors, sections, elevations, stair details, foundations and schedules. Filter by branch or drawing name and press Enter on a view to open it. Project → Floor levels (`FLOORS`) edits floor heights.
+
+Quantities → List takeoff reads the measurements from the active drawing. Bill of quantities (`SCHEDULE BOQ`) includes measured items, frame concrete and shuttering, and preliminary stair reinforcement. The bill can be placed or exported like other schedules. For a Launcher-linked project, Draft also sends net slab concrete, slab soffit area and reinforcement mass by stair mark to the drawing takeoff in ARTO. Slab openings and shafts are deducted on the slab’s level. Reinforcement is summed before rounding. Use the Bars schedule for individual bar lengths and counts. Pricing is handled in ARTO. For split projects, each bill covers the currently open drawing.
+
+
+## Extract tagged slab bays and bars
+
+In Launcher open Draft and choose **Quantities → Extract slab bays and bars** or enter **PANELTAKEOFF**. Choose the beam face layer. Supply millimetres even for inch drawings. For example, Fe500/20,P1/150/10/150/200 gives grade and cover, then tag, thickness, diameter and X and Y pitches. Append comma-separated tag groups as needed.
+
+Draft infers rectangular bays from horizontal and vertical LINE faces around TEXT or MTEXT tags. Review each area before accepting. Interrupted lines, offsets, skew bays and unmarked openings can invalidate the inferred rectangle. Review native slab properties and TAKEOFF List. Only straight bottom mats are inferred. Enter approved extra bars, anchorage, bends and opening deductions separately.
+
+Save offers a separate copy under Draft working when unsupported DXF objects are skipped. Launcher reopens it under the same drawing identity. Keep the original intact. Reopen after concurrent changes. ARTO shows pending quantities under Draft priced BOQ. Freeze specifications and review SOR rates there before pricing.

@@ -126,8 +126,8 @@ public abstract class Design
     protected static double? NextLevel(Drawing drawing)
     {
         var here = drawing.Levels.FirstOrDefault(l => l.Name.Equals(drawing.CurrentLevel, StringComparison.OrdinalIgnoreCase));
-        if (here is null || Levels.IsView(here.Name)) return null;
-        var above = drawing.Levels.Where(l => l.Elevation > here.Elevation && !Levels.IsView(l.Name)).MinBy(l => l.Elevation);
+        if (here is null || !Levels.IsFloor(here.Name)) return null;
+        var above = drawing.Levels.Where(l => l.Elevation > here.Elevation && Levels.IsFloor(l.Name)).MinBy(l => l.Elevation);
         return above is null ? null : (above.Elevation - here.Elevation) * drawing.MetresPerUnit * 1000;
     }
 
@@ -155,10 +155,10 @@ public abstract class Design
     }
 
     /// <summary>One view in drawing units, its origin at a point.</summary>
-    public List<Entity> Made(Drawing drawing, Answers answers, string view, Pt at, double angle)
+    public List<Entity> Made(Drawing drawing, Answers answers, string view, Pt at, double angle, bool namedSection = false)
     {
         Summary(answers);
-        var sketch = new Sketch(drawing);
+        var sketch = new Sketch(drawing) { NamedSection = namedSection, Datum = namedSection ? at.Y : 0 };
         Draw(sketch, answers, view);
         return sketch.Placed(at, angle, $"@{Name}|{view}|{answers.Written()}");
     }
@@ -175,7 +175,7 @@ public abstract class Design
         : poly.Vertices.Select((v, i) => Pt.Cross(v.P - poly.Vertices[0].P, poly.Vertices[(i + 1) % poly.Vertices.Count].P - poly.Vertices[0].P)).Sum();
 
     /// <summary>Draws every view of a mark again with other sizes, each where it stands. Returns how many there were.</summary>
-    public static int Redraw(Drawing drawing, Placed changed, Answers answers)
+    public static int Redraw(Drawing drawing, Placed changed, Answers answers, bool refreshViews = true)
     {
         var views = In(drawing).Where(p => p.Design == changed.Design && p.Mark.Equals(changed.Mark, StringComparison.OrdinalIgnoreCase)).ToList();
         foreach (var view in views)
@@ -192,11 +192,14 @@ public abstract class Design
             var now = Ends(view.Anchor);
             var turned = (now.B - now.A).Angle - (was.B - was.A).Angle;
             var from = now.A - Xf.Rotate(default, turned).Vector(was.A);
-            var made = view.Design.Made(drawing, wanted, view.View, from, turned);
+            var made = view.Design.Made(drawing, wanted, view.View, from, turned, Levels.IsView(view.Anchor.Level));
             var group = view.Anchor.Group;
-            drawing.Remove(group.Length == 0 ? [view.Anchor.Id] : drawing.Entities.Where(e => e.Group == group && e.Level == view.Anchor.Level).Select(e => e.Id).ToList());
-            Place(drawing, made, view.Anchor.Level);
+            if (group.Length == 0) group = drawing.FreeGroup();
+            drawing.Remove(drawing.Entities.Where(e => e.Group == group && e.Level == view.Anchor.Level && e.Id != view.Anchor.Id).Select(e => e.Id).ToList());
+            drawing.Replace(made[0] with { Id = view.Anchor.Id, Group = group, Level = view.Anchor.Level });
+            foreach (var entity in made.Skip(1)) drawing.Add(entity with { Group = group, Level = view.Anchor.Level });
         }
+        if (refreshViews && changed.Design is StairDesign && views.Any(p => p.View == "Plan")) Levels.Annotate(drawing);
         return views.Count;
     }
 
@@ -210,6 +213,8 @@ public abstract class Design
 /// <summary>A drawing being made in millimetres about its own origin. Writing is held by its middle until it is placed.</summary>
 public sealed class Sketch(Drawing drawing)
 {
+    internal bool NamedSection { get; init; }
+    internal double Datum { get; init; }
     public const double Text = 125;
     private readonly List<Entity> made = [];
 
@@ -282,6 +287,9 @@ public sealed class Sketch(Drawing drawing)
 
     /// <summary>A size in the drawing's own way of writing.</summary>
     public string Size(double millimetres) => Standards.Show(drawing, millimetres);
+
+    internal string Elevation(double millimetres) =>
+        Commands.Elevation(drawing, Datum + millimetres / (drawing.MetresPerUnit * 1000));
 
     /// <summary>Everything drawn after this is turned over across the line through y.</summary>
     public void MirrorAcross(double y)

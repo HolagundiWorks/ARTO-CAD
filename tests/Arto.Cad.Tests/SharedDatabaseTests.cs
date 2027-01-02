@@ -20,6 +20,45 @@ public class SharedDatabaseTests
     }
 
     [Fact]
+    public void Structural_quantities_update_in_place_when_a_floor_opening_changes()
+    {
+        var session = new Session(Drawing.New());
+        Assert.True(session.Script(["SLAB Thickness 150 0,0 4000,3000", "STAIR 0,-9000 1,-9000"]).Ok);
+        var folder = Directory.CreateTempSubdirectory("arto-structure-").FullName;
+        try
+        {
+            var file = Path.Combine(folder, "House.artodb");
+            SharedDatabase.Create(file);
+            var sync = new SharedSync(file);
+            Dictionary<string, decimal> Publish()
+            {
+                sync.Sync(session.Drawing, "House.dxf", session.Change);
+                var sheet = Read(file).Single(pair => pair.Key.StartsWith("takeoff/", StringComparison.Ordinal));
+                using var data = System.Text.Json.JsonDocument.Parse(sheet.Value);
+                return data.RootElement.GetProperty("rows").EnumerateArray().ToDictionary(
+                    r => r.GetProperty("mark").GetString()!, r => r.GetProperty("quantity").GetDecimal());
+            }
+            var before = Publish();
+            var stale = new SharedSync(file);
+            var old = new Session(session.Drawing.Snapshot());
+            stale.Sync(old.Drawing, "House.dxf", old.Change);
+            Assert.Equal(12m, before["Slabs shuttering"]);
+            Assert.Equal(1.8m, before["Slabs concrete"]);
+            Assert.True(before["Stair ST1 reinforcement"] > 0);
+            Assert.True(session.Script(["FLOOROPENING 200,200 1200,1200"]).Ok);
+            var after = Publish();
+            Assert.Throws<InvalidOperationException>(() => stale.Sync(old.Drawing, "House.dxf", old.Change));
+            Assert.Equal(11m, after["Slabs shuttering"]);
+            Assert.Equal(1.65m, after["Slabs concrete"]);
+            Assert.Equal(before["Stair ST1 reinforcement"], after["Stair ST1 reinforcement"]);
+            var revision = SharedDatabase.Revision(file);
+            Publish();
+            Assert.Equal(revision, SharedDatabase.Revision(file));
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Fact]
     public void A_drawing_and_its_database_take_each_others_changes()
     {
         var folder = Directory.CreateTempSubdirectory("arto-db-").FullName;

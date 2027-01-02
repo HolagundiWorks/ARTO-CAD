@@ -24,7 +24,7 @@ public sealed partial class Mcp(Func<Session> session, SkiaSharp.SKTypeface? fon
                                                       CementBlock or RCC; P None, Single or Double plaster, counted and not drawn)
           DOOR D1 2000,0 1700,800                    (type code from get_standards, middle of the opening on the wall, a point on the swing side near the hinge)
           DOOR W 900 2000,0 1700,800                 (or a width of your own)
-          WINDOW W1 4000,0                           (cuts the wall and places the window)
+          WINDOW W1 4000,0                           (use the exact type code from get_standards when specified. WINDOW W 1200 4000,0 instead creates a fixed window by width)
           ROOM 3000,2000 Bedroom                     (a point inside the walls, then the name)
           ROOM Polyline 0,0 5000,0 5000,3000 0,3000  Store   (a room by its corners, two spaces, then the name; or Rectangle and two corners)
           FINISH 3000,2000 Floor 4500,3500 Vitrified tile    (a point on the surface; Floor, Wall, Ceiling or Skirting of a room, Area, Length
@@ -37,8 +37,8 @@ public sealed partial class Mcp(Func<Session> session, SkiaSharp.SKTypeface? fon
           GRID Columns ALL                           (the grid through the columns selected; GRID Add and GRID Remove change one line)
           COLUMN Size 230 450 Grid                   (a column at every grid intersection; or give centre points)
           LEVEL New First 3000 / LEVEL Set Ground / LEVEL Copy First / LEVEL Trace Ground   (floors; only the current one is edited)
-          STAIR R 3000 W 1200 Dogleg 2000,500 @1,0 9000,0  (rise, width, corner of the first step, direction of climbing, place of the
-                                                      section; or Straight, LShape, UShape. LIFT and ESCALATOR take a direction and a place too)
+          STAIR Dogleg Fit 0,0 3250,2000             (fit within a clear rectangle, using the next floor height. For a rectangle object use Fit Outline #id)
+          STAIR R 3000 W 1200 Dogleg 2000,500 @1,0  (rise, width, first step and direction. The section is automatic. LIFT and ESCALATOR take a direction and a place too)
           AUTONUMBER #12,#13  Prefix C- Digits 2     (numbers objects from the top left; end with a space)
           ELECTRICAL Number                          (numbers lights, fans, switches and sockets; SCHEDULE Circuits then works their load)
           LIBRARY ?                                  (lists the symbols: furniture, plumbing, electrical, HVAC, interior)

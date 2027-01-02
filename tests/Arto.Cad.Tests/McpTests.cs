@@ -27,6 +27,26 @@ public class McpTests
     }
 
     [Fact]
+    public void A_width_only_window_uses_the_clear_height_in_the_schedule_and_takeoff()
+    {
+        var session = new Session(Drawing.New());
+        var server = new Mcp(() => session);
+        var batch = Call(server, "run_commands", """
+            {"commands":["STANDARDS Height lintel 2250","STANDARDS Height sill 800",
+            "WALL T 230 0,0 6000,0 6000,4000 0,4000 C","WINDOW W 1200 3000,4000"]}
+            """);
+        Assert.False(batch.Error, batch.Text);
+        var schedule = JsonNode.Parse(Call(server, "get_schedules", """{"name":"Openings"}""").Text)!;
+        var row = schedule["Rows"]![0]!;
+        Assert.Equal("Fixed", row[1]!.GetValue<string>());
+        Assert.Equal("1450", row[3]!.GetValue<string>());
+        Assert.Equal("800", row[4]!.GetValue<string>());
+        var window = session.Drawing.Entities.OfType<InsertEntity>().Single();
+        Assert.Contains(Takeoff.Counted(session.Drawing), item => item.Mark.Contains("1200 x 1450 sill 800"));
+        Assert.Equal("1450", Properties.Of(session.Drawing, [window.Id]).Items.Single(item => item.Label == "Height (mm)").Value);
+    }
+
+    [Fact]
     public void Auto_dimensions_run_from_openings_to_overall_on_each_side()
     {
         var s = House();
